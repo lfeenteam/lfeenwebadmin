@@ -14,8 +14,15 @@ export const RIDE_LIVE_NO_ZONE = 'none';
 export const RIDE_LIVE_RULES = {
   /** The page re-reads itself this often while visible (the guide: 15 s; stale is 30 s). */
   refreshMs: 15_000,
-  /** One page holds every captain the map draws (the relay's maximum). */
+  /**
+   * The relay's page maximum. TAS-3861: the map reads drivers/live/map now; this is only used when
+   * that endpoint is missing (an admin API without it) and by the captains page.
+   */
   pageSize: 200,
+  /** TAS-3861: the pause after the map stops moving before its points are asked for. */
+  boundsDelayMs: 350,
+  /** TAS-3861: zones per page in the side panel. */
+  zonesPageSize: 5,
   /** Used when the relay doesn't send staleAfterSeconds. */
   staleAfterSeconds: 30,
   searchMax: 100,
@@ -93,4 +100,58 @@ export interface RideLiveQuery {
   search: string;
   pageNumber: number;
   pageSize: number;
+}
+
+// ── TAS-3861: zones with pages (drivers/live/zones) and the light map feed (drivers/live/map) ──
+
+/** GET api/admin/ride/drivers/live/zones: every active zone, busiest first (online + busy), then by code. */
+export interface RideLiveZonesQuery {
+  pageNumber: number;
+  /** 1..100 */
+  pageSize: number;
+  /** Zone name or code; empty = every zone. */
+  search: string;
+}
+
+export interface RideLiveZonesPage {
+  items: RideLiveZoneCount[];
+  pageNumber: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}
+
+/** The part of the map on screen, in degrees. */
+export interface RideLiveBounds {
+  north: number;
+  south: number;
+  east: number;
+  west: number;
+}
+
+/** GET api/admin/ride/drivers/live/map: the filters of drivers/live, and the bounds (all four or none). */
+export interface RideLiveMapQuery {
+  status: RideLiveFilter;
+  zone: string | null;
+  search: string;
+  bounds: RideLiveBounds | null;
+}
+
+/** A captain with a location; captains without one are only in the table. */
+export interface RideLiveMapPoint {
+  driverId: string;
+  nameAr: string | null;
+  nameEn: string | null;
+  availability: RideLiveAvailability;
+  isStale: boolean;
+  latitude: number;
+  longitude: number;
+  headingDegrees: number | null;
+}
+
+export interface RideLiveMapAnswer {
+  points: RideLiveMapPoint[];
+  /** More captains matched than the relay sends (2,000, most recently heard first). */
+  isTruncated: boolean;
+  generatedAtUtc: string | null;
 }

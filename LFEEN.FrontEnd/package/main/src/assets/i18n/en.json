@@ -1391,9 +1391,9 @@
         "loadError": "The dashboard couldn't load. Check your connection and try again.",
         "retry": "Try again",
         "elapsed": {
-          "minutes": "{{n}} min",
-          "hours": "{{n}} h",
-          "days": "{{n}} d"
+          "minutes": { "one": "{{count}} min", "other": "{{count}} min" },
+          "hours": { "one": "{{count}} h", "other": "{{count}} h" },
+          "days": { "one": "{{count}} d", "other": "{{count}} d" }
         },
         "period": {
           "label": "Period",
@@ -1680,13 +1680,50 @@
           "verified": "Identity verified through Nafath",
           "cols": {
             "captain": "Captain",
-            "city": "City",
+            "city": "Zone",
             "plate": "Plate",
-            "documents": "Documents complete",
+            "vehicle": "Vehicle",
+            "category": "Category",
+            "documents": "Documents",
+            "documentsComplete": "Documents complete",
+            "rating": "Rating & trips",
             "status": "Account status",
             "live": "Connection now",
             "changed": "Last status change",
             "actions": "Actions"
+          },
+          "trips": "{{n}} trips",
+          "docs": {
+            "valid": "Valid",
+            "expired": { "withDoc": "{{doc}} expired", "noDoc": "A document expired" },
+            "expiring": { "withDoc": "{{doc}} expires soon", "noDoc": "A document expires soon" },
+            "today": { "withDoc": "{{doc}} expires today", "noDoc": "A document expires today" },
+            "in": {
+              "withDoc": { "one": "{{doc}} expires in 1 day", "other": "{{doc}} expires in {{count}} days" },
+              "noDoc": { "one": "Expires in 1 day", "other": "Expires in {{count}} days" }
+            }
+          },
+          "sum": {
+            "approved": "Approved captains",
+            "approvedNote": "{{n}} approved this month",
+            "suspended": "Suspended",
+            "suspendedNote": "Not receiving trips",
+            "expiring": "Documents expiring in 30 days",
+            "expiringNote": "{{n}} of them within 7 days",
+            "expired": "Expired documents",
+            "expiredNote": "Captains with an expired document",
+            "pending": "Requests awaiting review",
+            "pendingNote": "{{renewals}} renewals · {{cars}} car requests"
+          },
+          "filters": {
+            "zone": "Zone",
+            "allZones": "All zones",
+            "category": "Category",
+            "allCategories": "All categories",
+            "documents": "Documents",
+            "allDocuments": "All states",
+            "docs": { "valid": "Valid", "expiring": "Expiring within 30 days", "expired": "Expired" },
+            "clear": "Clear filters"
           }
         },
         "tabs": {
@@ -2185,15 +2222,22 @@
           "aria": "Map of captain locations",
           "loading": "Loading the map…",
           "failed": "Couldn't load the map.",
-          "partial": "The map shows the {{shown}} most recently heard of {{total}} captains; the table below lists them all.",
+          "truncated": "The map shows only the {{n}} most recently heard captains. Zoom in or pick a zone to see the rest; the table below lists them all.",
+          "noneHere": "No captains in this part of the map. Move or zoom out to see others.",
           "withoutLocation": "{{n}} without a known location aren't on the map.",
-          "group": "{{n}} captains close together, click to zoom in"
+          "group": {
+            "one": "1 captain, click to zoom in",
+            "other": "{{count}} captains close together, click to zoom in"
+          }
         },
         "empty": {
           "none": "No captains are working right now.",
           "filtered": "No captains match this filter right now.",
           "noPins": {
-            "title": "{{n}} captains match, none with a location",
+            "title": {
+              "one": "1 captain matches, with no location",
+              "other": "{{count}} captains match, none with a location"
+            },
             "text": "Their apps haven't sent a location yet, so they can't be drawn on the map. They're listed in the side panel."
           }
         },
@@ -2218,7 +2262,8 @@
           "noLocationText": "Their app hasn't sent any location, so they aren't on the map and get no trip offers. Check the app is open and location permission is on.",
           "openTrip": "Open trip",
           "openTripRef": "Open trip #{{ref}}",
-          "openCaptain": "Captain profile"
+          "openCaptain": "Captain profile",
+          "detailFailed": "Couldn't load this captain's details right now. Open the captain profile to see them."
         },
         "list": {
           "label": "Captains list",
@@ -2244,8 +2289,12 @@
         "zones": {
           "title": "Zones",
           "sub": "Click a zone to show only its captains.",
-          "all": "Show all zones ({{n}})",
-          "less": "Show less",
+          "search": "Search by zone name or code",
+          "noMatch": "No zone with this name or code.",
+          "range": "{{from}}–{{to}} of {{total}}",
+          "pager": "Zone pages",
+          "prev": "Previous page",
+          "next": "Next page",
           "empty": "No active zones."
         },
         "blocker": {
@@ -2327,7 +2376,7 @@
           "suspendedDriver": "This report suspended the captain automatically",
           "noNote": "No note",
           "order": "Newest first",
-          "total": "{{count}} reports",
+          "total": { "zero": "No reports", "one": "{{count}} report", "other": "{{count}} reports" },
           "pager": "Mismatch report pages",
           "filters": {
             "label": "Filter reports",
@@ -2630,9 +2679,9 @@
           "other": "Other"
         },
         "age": {
-          "minutes": "{{n}} min",
-          "hours": "{{n}} h",
-          "days": "{{n}} d"
+          "minutes": { "one": "{{count}} min", "other": "{{count}} min" },
+          "hours": { "one": "{{count}} h", "other": "{{count}} h" },
+          "days": { "one": "{{count}} d", "other": "{{count}} d" }
         },
         "empty": {
           "active": {
@@ -3535,12 +3584,13 @@
           "trip": "Commission on a trip of {{fare}}",
           "search": "Search zones",
           "exceptionsOnly": "Exceptions only",
-          "count": "{{z}} of {{zt}} zones · {{c}} of {{ct}} categories",
+          "zonesOf": { "one": "{{n}} of 1 zone", "other": "{{n}} of {{count}} zones" },
+          "categoriesOf": { "one": "{{n}} of 1 category", "other": "{{n}} of {{count}} categories" },
           "noOptions": "No zones or categories yet",
           "noOptionsHint": "Add zones and categories on the zones & categories page first.",
           "caption": "The commission each category pays in each zone, and where it comes from",
-          "otherCategories": "{{n}} other categories",
-          "otherZones": "{{n}} other zones",
+          "otherCategories": { "one": "1 other category", "other": "{{count}} other categories" },
+          "otherZones": { "one": "1 other zone", "other": "{{count}} other zones" },
           "otherZonesHint": "follow the platform default and the category rules as they are",
           "hiddenHits": "{{n}} of them change with the new rule",
           "showAll": "Show all",
@@ -3873,7 +3923,7 @@
           "first": "Cash trips pause at",
           "second": "Going online blocked at",
           "age": "Oldest debt allowed",
-          "days": "{{n}} days",
+          "days": { "one": "1 day", "other": "{{count}} days" },
           "warning": "The captain is warned from {{percent}}% of the first limit ({{amount}} SAR).",
           "zones": "Zone limits",
           "addZone": "Zone limit",
@@ -3906,7 +3956,7 @@
           "owes": "Captain owes",
           "balance": "Balance",
           "warnFrom": "Warning from {{amount}} SAR",
-          "orAge": "or a debt older than {{n}} days",
+          "orAge": { "one": "or a debt older than 1 day", "other": "or a debt older than {{count}} days" },
           "oldest": "Oldest unpaid debt",
           "blockedFrom": "Blocked from going online on {{date}}",
           "noOldest": "No old debt",
@@ -4170,7 +4220,7 @@
           },
           "publishHint": "Publishing asks every captain to accept before they next go online.",
           "acceptedOf": "{{n}} of {{of}} approved captains",
-          "acceptedN": "{{n}} captains accepted",
+          "acceptedN": { "one": "1 captain accepted", "other": "{{count}} captains accepted" },
           "viewList": "View the list",
           "details": "Details",
           "createdBy": "Created by",
@@ -4247,6 +4297,8 @@
         "errors": {
           "unavailable": "Lfeen Ride isn't set up on this server.",
           "filterInvalid": "The filter isn't valid. Check the dates, zone and category.",
+          "zoneNotFound": "The selected zone wasn't found. Choose another zone or all zones.",
+          "categoryNotAvailable": "The selected category isn't available. Choose another category or all categories.",
           "forbidden": "You can't view Ride finance.",
           "network": "Couldn't reach the server. Check your connection and try again.",
           "general": "Something went wrong. Try again."
@@ -4331,7 +4383,6 @@
           "allZonesCategories": "All zones and categories",
           "total": "Total",
           "trips": "Trips: {{count}}",
-          "chartNote": "This chart follows the dates only; the zone and category filters apply to the downloaded files.",
           "footnote": "The zone is the pricing zone the trip was quoted in. Amounts in the files are in halalas, and column headers follow the admin's language.",
           "kinds": {
             "trips": { "title": "Trips and their money split", "text": "Each completed trip with its fare, VAT, Lfeen commission and the captain's net.", "basis": "By completion date" },
@@ -13240,6 +13291,7 @@
         "DemoActivationRequested": "Demo activation request",
         "DemoSignupOpened": "Demo link opened for the first time",
         "DemoSignupCompleted": "New signup from a demo link",
+        "DataMigrationRequestOpened": "Data migration request",
         "default": "Notification"
       }
     },

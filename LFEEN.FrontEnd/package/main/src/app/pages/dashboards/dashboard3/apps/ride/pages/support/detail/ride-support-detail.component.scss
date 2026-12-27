@@ -35,7 +35,7 @@
   font-size: 12px;
   font-weight: 800;
 
-  &.is-found { border-color: $ok-line; background: $ok-soft; color: $ok; }
+  &.is-found { border-color: $ok-line; background: $ok-soft; color: $ok-text; }
   &.is-not_found { border-color: $danger-line; background: $danger-soft; color: $danger; }
 }
 

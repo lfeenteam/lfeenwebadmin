@@ -1,6 +1,6 @@
 import {
   RIDE_FINANCE_PERIODS, RIDE_FINANCE_RULES, RideFinanceByMethod, RideFinanceDashboard, RideFinanceDebtReason, RideFinanceExportFilter,
-  RideFinanceExportKind, RideFinancePeriod,
+  RideFinanceExportKind, RideFinancePeriod, RideFinanceQuery,
 } from '../interfaces/ride-finance.model';
 import { daysInRange, isDay } from './ride-trips-normalize';
 
@@ -19,6 +19,34 @@ const num = (v: unknown): number => {
 };
 /** Whole halalas, never negative (every amount in this contract is a positive sum or count). */
 const amount = (v: unknown): number => Math.max(0, Math.round(num(v)));
+
+/** A number the relay sent, or null when the value isn't a number. */
+const finite = (v: unknown): number | null => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * TAS-3889: a derived percent from the relay. undefined = not sent (a relay older than REL-0942, or an
+ * unreadable value), so the page falls back to its own sum; null = the relay says there's nothing to
+ * divide by ("—"); else the percent to one decimal.
+ */
+function relayPercent(o: Record<string, any>, key: string): number | null | undefined {
+  const v = o[key];
+  if (v === undefined) return undefined;
+  if (v === null) return null;
+  const n = finite(v);
+  return n === null ? undefined : Math.round(n * 10) / 10;
+}
+
+/** TAS-3889: a signed halalas amount from the relay (ledger net); undefined when not sent or unreadable. */
+function relaySigned(o: Record<string, any>, key: string): number | undefined {
+  const n = finite(o[key]);
+  return n === null ? undefined : Math.round(n);
+}
+
+/** Adds { key: value } only when the relay sent the value, so an older relay's answer keeps its shape. */
+const sent = <T>(key: string, value: T | undefined): Record<string, T> => (value === undefined ? {} : { [key]: value });
 
 export const RIDE_PAYMENT_METHOD_ORDER = ['cash', 'transfer', 'card'] as const;
 export const RIDE_DEBT_REASON_ORDER = ['trip_balance', 'cancellation_fee', 'trip_fare'] as const;
@@ -72,6 +100,7 @@ export function toFinanceDashboard(raw: unknown): RideFinanceDashboard {
       vatHalalas: amount(money['vatHalalas']),
       commissionHalalas: amount(money['commissionHalalas']),
       driverNetHalalas: amount(money['driverNetHalalas']),
+      ...sent('averageCommissionPercent', relayPercent(money, 'averageCommissionPercent')),
     },
     byPaymentMethod,
     ledger: {
@@ -79,6 +108,7 @@ export function toFinanceDashboard(raw: unknown): RideFinanceDashboard {
       driversOwing: amount(ledger['driversOwing']),
       owedToDriversHalalas: amount(ledger['owedToDriversHalalas']),
       driversOwed: amount(ledger['driversOwed']),
+      ...sent('netHalalas', relaySigned(ledger, 'netHalalas')),
     },
     riderDebts: {
       openAmountHalalas: amount(debts['openAmountHalalas']),
@@ -92,6 +122,7 @@ export function toFinanceDashboard(raw: unknown): RideFinanceDashboard {
       pendingCount: amount(ep['pendingCount']),
       failedHalalas: amount(ep['failedHalalas']),
       failedCount: amount(ep['failedCount']),
+      ...sent('paidRatePercent', relayPercent(ep, 'paidRatePercent')),
     },
   };
 }
@@ -129,6 +160,11 @@ export interface RideFinanceFigures {
   ledgerNetHalalas: number;
 }
 
+/**
+ * TAS-3889: the average commission rate, the paid rate and the ledger net are the relay's (it owns
+ * those definitions). The sums below are only the fallback for a relay older than REL-0942 that
+ * doesn't send them yet; remove them once REL-0942 is live everywhere.
+ */
 export function financeFigures(d: RideFinanceDashboard): RideFinanceFigures {
   const m = d.money;
   const ep = d.electronicPayments;
@@ -137,12 +173,24 @@ export function financeFigures(d: RideFinanceDashboard): RideFinanceFigures {
     commissionShare: percentOf(m.commissionHalalas, m.fareHalalas),
     driverNetShare: percentOf(m.driverNetHalalas, m.fareHalalas),
     vatShare: percentOf(m.vatHalalas, m.fareHalalas),
-    averageCommissionRate: percentOf(m.commissionHalalas, m.fareExcludingVatHalalas),
+    averageCommissionRate: m.averageCommissionPercent !== undefined
+      ? m.averageCommissionPercent
+      : percentOf(m.commissionHalalas, m.fareExcludingVatHalalas),
     methodShares: d.byPaymentMethod.map((x) => ({ key: x.paymentMethodKey, share: percentOf(x.fareHalalas, m.fareHalalas) })),
-    paidRate: percentOf(ep.paidCount, electronicCount),
+    paidRate: ep.paidRatePercent !== undefined ? ep.paidRatePercent : percentOf(ep.paidCount, electronicCount),
     electronicCount,
-    ledgerNetHalalas: d.ledger.owedToDriversHalalas - d.ledger.owedByDriversHalalas,
+    ledgerNetHalalas: d.ledger.netHalalas !== undefined
+      ? d.ledger.netHalalas
+      : d.ledger.owedToDriversHalalas - d.ledger.owedByDriversHalalas,
   };
+}
+
+/** TAS-3889: the dashboard query of the reports page (custom range + zone / category when picked). */
+export function reportsQuery(filter: RideFinanceExportFilter): RideFinanceQuery {
+  const q: RideFinanceQuery = { period: 'custom', from: filter.from, to: filter.to };
+  if (filter.zone) q.zone = filter.zone;
+  if (filter.category) q.category = filter.category;
+  return q;
 }
 
 /** Who holds a trip's money: the captain for cash and transfer, Lfeen for card (TAS-3684). */

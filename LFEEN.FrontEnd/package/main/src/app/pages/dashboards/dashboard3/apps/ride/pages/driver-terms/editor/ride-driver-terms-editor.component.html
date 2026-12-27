@@ -49,7 +49,7 @@
             <span class="rd-pill rdt-state" [class.is-ok]="state() === 'current'" [class.is-warn]="state() === 'draft'">{{ 'd3.ride.driverTerms.state.' + state() | translate }}</span>
           </div>
           <p class="rs-sub">
-            @if (detail(); as d) { {{ d.titleAr }} }
+            @if (detail(); as d) { <bdi class="rdt-title-text">{{ title(d) }}</bdi> }
             @else { {{ 'd3.ride.driverTerms.editor.newHint' | translate: { v: nextNumber() } }} }
           </p>
         </div>
@@ -174,7 +174,7 @@
                   @if (stats(); as s) {
                     <strong>{{ 'd3.ride.driverTerms.editor.acceptedOf' | translate: { n: d.acceptedCount, of: s.approvedDriversCount } }}</strong>
                   } @else {
-                    <strong>{{ 'd3.ride.driverTerms.editor.acceptedN' | translate: { n: d.acceptedCount } }}</strong>
+                    <strong>{{ 'd3.ride.driverTerms.editor.acceptedN' | appPlural: d.acceptedCount }}</strong>
                   }
                   <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="toAcceptances()">{{ 'd3.ride.driverTerms.editor.viewList' | translate }}</button>
                 </span>

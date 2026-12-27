@@ -109,7 +109,7 @@
           <!-- Map -->
           <section #mapBox class="rl-map" [attr.aria-label]="'d3.ride.liveMap.map.label' | translate">
             <app-ride-live-map-canvas [pins]="pins()" [selectedId]="selectedId()" [showNames]="showNames()"
-                                      [frameKey]="frameKey()" (picked)="select($event)"></app-ride-live-map-canvas>
+                                      [frameKey]="pointsKey()" (picked)="select($event)" (viewChanged)="onView($event)"></app-ride-live-map-canvas>
 
             <!-- The legend filters the map too (same filter as the cards) -->
             <div class="rl-legend" role="group" [attr.aria-label]="'d3.ride.liveMap.legend.label' | translate">
@@ -127,17 +127,20 @@
                 <span class="rl-empty-icon" aria-hidden="true"><i-tabler name="car" class="icon-24"></i-tabler></span>
                 <strong>{{ (filter() === 'all' && !zone() ? 'd3.ride.liveMap.empty.none' : 'd3.ride.liveMap.empty.filtered') | translate }}</strong>
               </div>
-            } @else if (!pins().length) {
-              <!-- Captains match, but none has a location to draw: say so plainly. -->
+            } @else if (mapCurrent() && !pins().length && !bounded()) {
+              <!-- Captains match (the whole filter was asked), but none has a location to draw: say so plainly. -->
               <div class="rl-empty is-wide" role="status">
                 <span class="rl-empty-icon is-warn" aria-hidden="true"><i-tabler name="map-pin-off" class="icon-24"></i-tabler></span>
-                <strong>{{ 'd3.ride.liveMap.empty.noPins.title' | translate: { n: page.totalCount } }}</strong>
+                <strong>{{ 'd3.ride.liveMap.empty.noPins.title' | appPlural: page.totalCount }}</strong>
                 <span>{{ 'd3.ride.liveMap.empty.noPins.text' | translate }}</span>
               </div>
-            } @else if (withoutLocation() > 0 || page.totalCount > page.items.length) {
-              <p class="rl-map-note">
-                @if (page.totalCount > page.items.length) {
-                  {{ 'd3.ride.liveMap.map.partial' | translate: { shown: page.items.length, total: page.totalCount } }}
+            } @else if (mapCurrent() && (truncated() || withoutLocation() > 0 || !pins().length)) {
+              <p class="rl-map-note" role="status">
+                @if (!pins().length) {
+                  {{ 'd3.ride.liveMap.map.noneHere' | translate }}
+                }
+                @if (truncated()) {
+                  {{ 'd3.ride.liveMap.map.truncated' | translate: { n: points().length } }}
                 }
                 @if (withoutLocation() > 0) {
                   {{ 'd3.ride.liveMap.map.withoutLocation' | translate: { n: withoutLocation() } }}
@@ -170,6 +173,18 @@
                   @if (d.isStale) { · {{ 'd3.ride.liveMap.legend.stale' | translate }} }
                 </span>
 
+                @if (selectedPartial()) {
+                  <!-- Chosen on the map, not on the table's page: the full row is on its way (or failed). -->
+                  @if (detailFailed()) {
+                    <p class="rl-warn" role="status">{{ 'd3.ride.liveMap.panel.detailFailed' | translate }}</p>
+                  } @else {
+                    <dl class="rl-rows" aria-busy="true">
+                      <div><dt>{{ 'd3.ride.liveMap.panel.plate' | translate }}</dt><dd><span class="rd-skel rl-skel-line"></span></dd></div>
+                      <div><dt>{{ 'd3.ride.liveMap.panel.zone' | translate }}</dt><dd><span class="rd-skel rl-skel-line"></span></dd></div>
+                      <div><dt>{{ 'd3.ride.liveMap.panel.lastLocation' | translate }}</dt><dd><span class="rd-skel rl-skel-line"></span></dd></div>
+                    </dl>
+                  }
+                } @else {
                 <dl class="rl-rows">
                   @if (d.availability === 'busy') {
                     <div><dt>{{ 'd3.ride.liveMap.panel.captain' | translate }}</dt><dd>{{ name(d) }}</dd></div>
@@ -200,6 +215,7 @@
                 } @else if (d.isStale) {
                   <p class="rl-warn">{{ 'd3.ride.liveMap.panel.staleText' | translate: { n: staleSeconds() } }}</p>
                 }
+                }
 
                 <div class="rl-actions">
                   @if (d.availability === 'busy' && d.currentTripId) {
@@ -209,17 +225,23 @@
                 </div>
               </div>
             } @else {
-              <!-- Nobody chosen: the busiest zones (5, then "Show all" grows the card; no inner scroll). -->
+              <!-- Nobody chosen: the zones, busiest first, paged and searched by the relay (TAS-3861). -->
               <div class="rd-card rl-panel">
                 <div class="rl-panel-titles">
                   <h3 class="rl-panel-title">{{ 'd3.ride.liveMap.zones.title' | translate }}</h3>
                   <span class="rl-panel-sub">{{ 'd3.ride.liveMap.zones.sub' | translate }}</span>
                 </div>
-                <div class="rl-zones">
+                <label class="rl-search is-compact">
+                  <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
+                  <span class="rd-sr">{{ 'd3.ride.liveMap.zones.search' | translate }}</span>
+                  <input type="search" class="rl-zone-search" [value]="zoneSearchText()" [attr.maxlength]="searchMax"
+                         [placeholder]="'d3.ride.liveMap.zones.search' | translate" (input)="onZoneSearch($any($event.target).value)">
+                </label>
+                <div class="rl-zones" [class.is-loading]="zonesLoading()" [attr.aria-busy]="zonesLoading()">
                   <div class="rl-zones-head" aria-hidden="true">
                     <span></span><span>{{ 'd3.ride.liveMap.legend.online' | translate }}</span><span>{{ 'd3.ride.liveMap.legend.busy' | translate }}</span>
                   </div>
-                  @for (z of visibleZones(); track z.code) {
+                  @for (z of zones().items; track z.code) {
                     <button type="button" class="rl-zone" [class.is-on]="zone() === z.code" [attr.aria-pressed]="zone() === z.code"
                             (click)="setZone(zone() === z.code ? null : z.code)">
                       <span class="rl-zone-name">{{ zoneName(z) }}</span>
@@ -227,15 +249,25 @@
                       <span class="rl-zone-n is-busy">{{ z.busy }}</span>
                     </button>
                   } @empty {
-                    <p class="rd-muted">{{ 'd3.ride.liveMap.zones.empty' | translate }}</p>
-                  }
-                  @if (summary().zones.length > zonesShown) {
-                    <button type="button" class="rd-btn-link rl-more" [attr.aria-expanded]="allZones()" (click)="allZones.set(!allZones())">
-                      {{ (allZones() ? 'd3.ride.liveMap.zones.less' : 'd3.ride.liveMap.zones.all') | translate: { n: summary().zones.length } }}
-                      <i-tabler [name]="allZones() ? 'chevron-up' : 'chevron-down'" class="icon-14" aria-hidden="true"></i-tabler>
-                    </button>
+                    <p class="rd-muted">{{ (zoneSearch() ? 'd3.ride.liveMap.zones.noMatch' : 'd3.ride.liveMap.zones.empty') | translate }}</p>
                   }
                 </div>
+                @if (zones().totalPages > 1) {
+                  <div class="rl-zones-foot">
+                    <span>{{ 'd3.ride.liveMap.zones.range' | translate: { from: zonesFrom(), to: zonesTo(), total: zones().totalCount } }}</span>
+                    <nav class="rl-pager" [attr.aria-label]="'d3.ride.liveMap.zones.pager' | translate">
+                      <button type="button" class="rd-icon-btn" (click)="goZonePage(zones().pageNumber - 1)" [disabled]="zones().pageNumber <= 1"
+                              [attr.aria-label]="'d3.ride.liveMap.zones.prev' | translate">
+                        <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+                      </button>
+                      <span>{{ zones().pageNumber }} / {{ zones().totalPages }}</span>
+                      <button type="button" class="rd-icon-btn" (click)="goZonePage(zones().pageNumber + 1)" [disabled]="zones().pageNumber >= zones().totalPages"
+                              [attr.aria-label]="'d3.ride.liveMap.zones.next' | translate">
+                        <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+                      </button>
+                    </nav>
+                  </div>
+                }
                 <dl class="rl-rows is-compact">
                   <div><dt>{{ 'd3.ride.liveMap.zone.none' | translate }}</dt><dd>{{ summary().outsideZones }}</dd></div>
                   <div><dt>{{ 'd3.ride.liveMap.panel.noLocation' | translate }}</dt><dd>{{ summary().noLocation }}</dd></div>

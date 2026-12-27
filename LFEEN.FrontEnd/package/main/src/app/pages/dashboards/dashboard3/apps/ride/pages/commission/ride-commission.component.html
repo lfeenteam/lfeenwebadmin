@@ -123,7 +123,7 @@
                   <input type="checkbox" [checked]="exceptionsOnly()" (change)="setExceptionsOnly($any($event.target).checked)">
                   <span>{{ 'd3.ride.commission.matrix.exceptionsOnly' | translate }}</span>
                 </label>
-                <span class="rd-muted rc-mx-count">{{ 'd3.ride.commission.matrix.count' | translate: { z: matrix().rows.length, zt: zones().length, c: matrix().shown.length, ct: categories().length } }}</span>
+                <span class="rd-muted rc-mx-count">{{ 'd3.ride.commission.matrix.zonesOf' | appPlural: zones().length : { n: matrix().rows.length } }} · {{ 'd3.ride.commission.matrix.categoriesOf' | appPlural: categories().length : { n: matrix().shown.length } }}</span>
               </div>
 
               @if (!zones().length || !categories().length) {
@@ -142,7 +142,7 @@
                         @if (matrix().rest.length) {
                           <th scope="col">
                             <button type="button" class="rc-colmore" (click)="setExceptionsOnly(false)" [attr.title]="categoryNames(matrix().rest)">
-                              {{ 'd3.ride.commission.matrix.otherCategories' | translate: { n: matrix().rest.length } }} <span>{{ 'd3.ride.commission.matrix.showAll' | translate }}</span>
+                              {{ 'd3.ride.commission.matrix.otherCategories' | appPlural: matrix().rest.length }} <span>{{ 'd3.ride.commission.matrix.showAll' | translate }}</span>
                             </button>
                           </th>
                         }
@@ -168,7 +168,7 @@
                             <td>
                               <button type="button" class="rc-cell is-rest" [class.is-none]="!cell.rule" [class.is-on]="cell.selected" [class.is-hit]="cell.hit"
                                       [attr.aria-pressed]="cell.selected" (click)="selectCell(cell.zone, cell.category)"
-                                      [attr.aria-label]="zoneName(cell.zone) + ' · ' + ('d3.ride.commission.matrix.otherCategories' | translate: { n: matrix().rest.length }) + ': ' + cell.value">
+                                      [attr.aria-label]="zoneName(cell.zone) + ' · ' + ('d3.ride.commission.matrix.otherCategories' | appPlural: matrix().rest.length) + ': ' + cell.value">
                                 @if (cell.scheduled) { <i class="rc-cell-dot" [attr.title]="'d3.ride.commission.matrix.scheduled' | translate"></i> }
                                 <span class="rc-cell-v"><bdi dir="ltr">{{ cell.value }}</bdi>@if (mode() === 'trip' && cell.rule) {<app-ride-riyal></app-ride-riyal>}</span>
                                 <span class="rc-cell-d">{{ cell.detail || ' ' }}</span>
@@ -185,7 +185,7 @@
                           <td [attr.colspan]="matrix().shown.length + (matrix().rest.length ? 2 : 1)">
                             <button type="button" class="rc-rowmore" (click)="setExceptionsOnly(false)">
                               <span>
-                                <strong>{{ 'd3.ride.commission.matrix.otherZones' | translate: { n: hiddenZones().length } }}</strong>
+                                <strong>{{ 'd3.ride.commission.matrix.otherZones' | appPlural: hiddenZones().length }}</strong>
                                 {{ 'd3.ride.commission.matrix.otherZonesHint' | translate }}
                                 @if (matrix().hiddenHits) { · <b class="rc-warn">{{ 'd3.ride.commission.matrix.hiddenHits' | translate: { n: matrix().hiddenHits } }}</b> }
                               </span>
@@ -213,7 +213,7 @@
                 <div>
                   <span class="rc-eyebrow">{{ 'd3.ride.commission.inspector.title' | translate }}</span>
                   @if (ins.rest) {
-                    <h3>{{ zoneName(ins.zone) }} · {{ 'd3.ride.commission.matrix.otherCategories' | translate: { n: ins.rest.length } }}</h3>
+                    <h3>{{ zoneName(ins.zone) }} · {{ 'd3.ride.commission.matrix.otherCategories' | appPlural: ins.rest.length }}</h3>
                     <p class="rc-insp-sub">{{ 'd3.ride.commission.inspector.restHint' | translate: { names: categoryNames(ins.rest) } }}</p>
                   } @else {
                     <h3>{{ zoneName(ins.zone) }} · {{ categoryName(ins.category) }}</h3>

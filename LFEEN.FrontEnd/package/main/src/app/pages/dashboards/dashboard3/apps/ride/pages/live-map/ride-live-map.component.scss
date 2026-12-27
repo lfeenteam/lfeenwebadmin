@@ -279,7 +279,19 @@ $busy-soft: var(--d3-blue-50);
 .rl-panel-title.is-sm { font-size: 14px; }
 .rl-zones-title { padding-top: 12px; border-top: 1px solid $line; }
 
-.rl-more { align-self: flex-start; gap: 4px; margin: 6px 10px 0; }
+// TAS-3861: the zones' own search and pages (from the relay).
+.rl-search.is-compact { width: 100%; height: 38px; }
+.rl-zones-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
+  color: $sub;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
 
 // ── Captains table under the map (the ones the map can't show too) ──────────
 .rl-table-card { display: flex; flex-direction: column; gap: 12px; padding: 18px 0 0; border-radius: 16px; overflow: hidden; }
@@ -433,7 +445,7 @@ $busy-soft: var(--d3-blue-50);
   &.is-warn { background: $warn-soft; color: $warn-text; }
 }
 
-.rl-zones { display: flex; flex-direction: column; }
+.rl-zones { display: flex; flex-direction: column; transition: opacity 140ms ease; &.is-loading { opacity: 0.55; } }
 
 .rl-zones-head, .rl-zone {
   display: grid;

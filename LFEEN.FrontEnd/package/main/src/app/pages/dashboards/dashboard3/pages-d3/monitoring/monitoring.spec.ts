@@ -6,7 +6,39 @@ import {
   EMPTY_STATS, MonitoringOverview, classifyError, clampHours, fillHourlySeries, healthOf, isDbBound, latencyPos,
   p95Level, slowCause, statsForArea, statusLevel,
 } from './monitoring.model';
-import { AXIS_LABEL_GAP, axisLabelsForWidth, fmtDayLabel, fmtMs, fmtPercent } from './monitoring-format';
+import { AXIS_LABEL_GAP, axisLabelsForWidth, countAxis, fmtDayLabel, fmtMs, fmtPercent } from './monitoring-format';
+
+describe('requests axis of the hourly chart (BUG-4997)', () => {
+  const ticks = (a: { max: number; tickAmount: number }) =>
+    Array.from({ length: a.tickAmount + 1 }, (_, i) => (a.max / a.tickAmount) * i);
+
+  it('counts 0…5 by one for one or two requests (was 0/1.25/2.5/3.75/5)', () => {
+    expect(countAxis(1)).toEqual({ max: 5, tickAmount: 5 });
+    expect(countAxis(2)).toEqual({ max: 5, tickAmount: 5 });
+    expect(ticks(countAxis(2))).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('keeps the 25% headroom and the old round tops on busy charts', () => {
+    expect(countAxis(132)).toEqual({ max: 200, tickAmount: 4 });
+    expect(countAxis(30)).toEqual({ max: 40, tickAmount: 4 });
+    expect(countAxis(5000)).toEqual({ max: 8000, tickAmount: 4 });
+  });
+
+  it('never gives a fractional tick, whatever the busiest hour', () => {
+    for (let n = 0; n <= 5000; n++) {
+      const a = countAxis(n);
+      expect(a.max).toBeGreaterThanOrEqual(Math.max(4, n) * 1.25);
+      expect(a.tickAmount).toBeGreaterThanOrEqual(1);
+      expect(a.tickAmount).toBeLessThanOrEqual(5);
+      expect(ticks(a).every(Number.isInteger)).withContext(`busiest ${n}`).toBeTrue();
+    }
+  });
+
+  it('falls back to 0…5 for an empty or broken series', () => {
+    expect(countAxis(0)).toEqual({ max: 5, tickAmount: 5 });
+    expect(countAxis(NaN)).toEqual({ max: 5, tickAmount: 5 });
+  });
+});
 
 describe('monitoring model helpers (TAS-2944)', () => {
   it('colours p95: green under 500ms, amber up to 2000ms, red above', () => {

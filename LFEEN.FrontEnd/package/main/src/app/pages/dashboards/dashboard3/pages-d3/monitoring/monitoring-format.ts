@@ -132,3 +132,19 @@ export function axisLabelsForWidth(
   // Nothing fits (a very narrow chart): the sparsest step; never a crowded axis.
   return fallback ?? points.map(() => '');
 }
+
+/**
+ * The requests axis (a count): 25% headroom over the busiest hour (at least 4), split into
+ * 3–5 whole steps of 1, 2, 2.5 (from 25 up) or 5 × 10ⁿ, so every tick is a whole number and a
+ * bar's height reads right: busiest 1 → 0…5 by 1, 165 → 0…200 by 50 (BUG-4997).
+ */
+export function countAxis(maxCount: number): { max: number; tickAmount: number } {
+  const target = Math.max(4, Number.isFinite(maxCount) ? maxCount : 0) * 1.25;
+  for (let mag = 1; ; mag *= 10) {
+    for (const m of mag === 1 ? [1, 2, 5] : [1, 2, 2.5, 5]) {
+      const step = m * mag;
+      const ticks = Math.ceil(target / step);
+      if (ticks <= 5) return { max: ticks * step, tickAmount: ticks };
+    }
+  }
+}

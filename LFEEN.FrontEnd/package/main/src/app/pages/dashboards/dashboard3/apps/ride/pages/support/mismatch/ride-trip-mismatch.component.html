@@ -163,7 +163,7 @@
       <div class="rs-foot">
         <span>
           {{ 'd3.ride.support.mismatch.order' | translate }}
-          @if (data(); as d) { · {{ 'd3.ride.support.mismatch.total' | translate: { count: d.totalCount } }} }
+          @if (data(); as d) { · {{ 'd3.ride.support.mismatch.total' | appPlural: d.totalCount }} }
         </span>
         @if ((data()?.totalPages ?? 1) > 1) {
           <nav class="rs-pager" [attr.aria-label]="'d3.ride.support.mismatch.pager' | translate">

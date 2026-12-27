@@ -7,6 +7,7 @@ import { ToastrService } from 'ngx-toastr';
 import { Subscription, combineLatest, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { hasPermission } from 'src/app/guards/page-access';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { LoginService } from '../../../../../services/login/login.service';
 import {
   RIDE_DRIVER_TERMS_RULES, RideDriverTermsAcceptancesPage, RideDriverTermsBody, RideDriverTermsDetail, RideDriverTermsField,
@@ -18,7 +19,7 @@ import {
 } from '../../../utils/ride-driver-terms-errors';
 import {
   RideDriverTermsFieldIssue, checkDriverTermsBody, currentTermsVersion, draftTermsVersion, readTermsVersion,
-  sameDriverTermsBody, termsBaseUrl, termsDate, termsPercent, termsState, termsTime, trimDriverTermsBody,
+  sameDriverTermsBody, termsBaseUrl, termsDate, termsPercent, termsState, termsTime, termsTitle, trimDriverTermsBody,
 } from '../ride-driver-terms-format';
 import { RideDriverTermsPublishDialogComponent } from '../publish/ride-driver-terms-publish-dialog.component';
 
@@ -38,7 +39,7 @@ const EMPTY: RideDriverTermsBody = { titleAr: '', titleEn: '', bodyAr: '', bodyE
 @Component({
   selector: 'app-ride-driver-terms-editor',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule, RideDriverTermsPublishDialogComponent],
+  imports: [TranslateModule, AppPluralPipe, TablerIconsModule, RideDriverTermsPublishDialogComponent],
   templateUrl: './ride-driver-terms-editor.component.html',
   styleUrls: ['../../safety/ride-safety.component.scss', '../ride-driver-terms.component.scss'],
 })
@@ -320,6 +321,11 @@ export class RideDriverTermsEditorComponent implements OnInit {
 
   time(utc: string | null): string {
     return termsTime(this.translate, utc);
+  }
+
+  /** The header's title in the page's language (not the editing tab's: that is lang()). */
+  title(t: { titleAr: string; titleEn: string }): string {
+    return termsTitle(this.translate, t);
   }
 
   percent(part: number, whole: number): number {

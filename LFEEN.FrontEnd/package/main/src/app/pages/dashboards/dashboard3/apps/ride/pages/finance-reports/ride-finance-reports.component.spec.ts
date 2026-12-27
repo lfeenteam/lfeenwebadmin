@@ -153,4 +153,79 @@ describe('RideFinanceReportsComponent (TAS-3724, A-037)', () => {
     const { el } = await open();
     expect(el.querySelectorAll('.rr-filter-row .rt-pill').length).toBe(4);
   });
+
+  describe('TAS-3889: the chart follows the zone and category', () => {
+    it('asks again with the zone, then with the zone and category, as they are picked', async () => {
+      const { component } = await open();
+      const range = { period: 'custom', from: component.from(), to: component.to() };
+      component.setZone('riyadh');
+      expect(api.dashboard).toHaveBeenCalledWith({ ...range, zone: 'riyadh' } as any);
+      component.setCategory('economy');
+      expect(api.dashboard).toHaveBeenCalledWith({ ...range, zone: 'riyadh', category: 'economy' } as any);
+      component.setZone(null);
+      expect(api.dashboard.calls.mostRecent().args[0]).toEqual({ ...range, category: 'economy' } as any);
+    });
+
+    it('does not ask again when the same zone or category is picked', async () => {
+      const { component } = await open();
+      component.setZone('riyadh');
+      const calls = api.dashboard.calls.count();
+      component.setZone('riyadh');
+      component.setCategory(null);
+      expect(api.dashboard.calls.count()).toBe(calls);
+    });
+
+    it('keeps the zone and category when the dates change', async () => {
+      const { component } = await open();
+      component.setZone('riyadh');
+      component.onDate('from', shiftDay(riyadhToday(), -6));
+      expect(api.dashboard.calls.mostRecent().args[0]).toEqual(
+        { period: 'custom', from: shiftDay(riyadhToday(), -6), to: riyadhToday(), zone: 'riyadh' } as any);
+    });
+
+    it('names the picked zone / category above the chart and no longer says it follows the dates only', async () => {
+      const { harness, component, el } = await open();
+      expect(el.querySelector('.rr-hint')?.textContent).toContain('d3.ride.finance.reports.allZonesCategories');
+      component.setZone('riyadh');
+      harness.detectChanges();
+      expect(el.querySelector('.rr-hint')?.textContent).toContain('الرياض');
+      expect(el.querySelector('.rr-hint')?.textContent).toContain('d3.ride.finance.reports.allCategories');
+      expect(el.textContent).not.toContain('chartNote');
+    });
+
+    it('shows an unknown zone (404 ZONE_NOT_FOUND) under the filters and drops the previous figures', async () => {
+      const { harness, component, el } = await open();
+      expect(component.summary()).not.toBeNull();
+      api.dashboard.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404, error: { errorCode: 'ZONE_NOT_FOUND' } })));
+      component.setZone('riyadh');
+      harness.detectChanges();
+      expect(component.blocked()).toBeNull();
+      expect(component.summary()).toBeNull();
+      expect(component.filterError()?.messageKey).toBe('d3.ride.finance.errors.zoneNotFound');
+      expect(el.querySelector('.rr-filters .rd-alert')?.textContent).toContain('d3.ride.finance.errors.zoneNotFound');
+      expect(el.querySelector('.rr-chart-filter-error')).not.toBeNull();
+    });
+
+    it('clears the refusal and shows the chart again once a valid zone is picked', async () => {
+      const { harness, component, el } = await open();
+      api.dashboard.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { errorCode: 'CATEGORY_NOT_AVAILABLE' } })));
+      component.setCategory('economy');
+      expect(component.filterError()).not.toBeNull();
+      api.dashboard.and.returnValue(of(SUMMARY));
+      component.setCategory(null);
+      harness.detectChanges();
+      expect(component.filterError()).toBeNull();
+      expect(component.summaryStatus()).toBe('ready');
+      expect(el.querySelectorAll('.rr-bar-row').length).toBe(2);
+    });
+
+    it('keeps the last chart on a server error (not a filter refusal) with the retry', async () => {
+      const { component } = await open();
+      api.dashboard.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      component.setZone('riyadh');
+      expect(component.filterError()).toBeNull();
+      expect(component.summaryStatus()).toBe('error');
+      expect(component.summary()).not.toBeNull();
+    });
+  });
 });

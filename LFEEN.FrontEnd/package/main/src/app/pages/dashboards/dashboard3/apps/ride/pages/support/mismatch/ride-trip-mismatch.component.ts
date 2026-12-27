@@ -6,6 +6,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { Subscription } from 'rxjs';
 import { SingleDateCalendarComponent } from '../../../../../pages-d3/all-bookings/components/single-date-calendar/single-date-calendar.component';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import {
   RIDE_MISMATCH_RULES, RIDE_MISMATCH_TRIP_STATUSES, RideMismatchPage, RideMismatchReport,
 } from '../../../interfaces/ride-trip-mismatch.model';
@@ -67,7 +68,7 @@ export function mismatchRangeDays(from: string | null, to: string | null): numbe
 @Component({
   selector: 'app-ride-trip-mismatch',
   standalone: true,
-  imports: [MatMenuModule, TranslateModule, TablerIconsModule, SingleDateCalendarComponent],
+  imports: [MatMenuModule, TranslateModule, AppPluralPipe, TablerIconsModule, SingleDateCalendarComponent],
   templateUrl: './ride-trip-mismatch.component.html',
   styleUrls: ['../../safety/ride-safety.component.scss', './ride-trip-mismatch.component.scss'],
 })

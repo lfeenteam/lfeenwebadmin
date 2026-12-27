@@ -5,10 +5,11 @@ import { map, mergeMap } from 'rxjs/operators';
 import { environment } from '../../../../../../../environments/environment';
 import { RideDriversServiceStatus } from '../interfaces/ride-drivers.model';
 import {
-  RIDE_LIVE_FILTERS, RIDE_LIVE_NO_ZONE, RIDE_LIVE_RULES, RideLiveDriver, RideLivePage, RideLiveQuery, RideLiveZoneCount,
+  RIDE_LIVE_FILTERS, RIDE_LIVE_NO_ZONE, RIDE_LIVE_RULES, RideLiveBounds, RideLiveDriver, RideLiveMapAnswer, RideLiveMapQuery,
+  RideLivePage, RideLiveQuery, RideLiveZoneCount, RideLiveZonesPage, RideLiveZonesQuery,
 } from '../interfaces/ride-live-drivers.model';
 import { toServiceStatus } from '../utils/ride-drivers-normalize';
-import { toLivePage } from '../utils/ride-live-drivers-normalize';
+import { mapAnswerFromLivePage, pageZones, toLiveMapAnswer, toLivePage, toLiveZonesPage } from '../utils/ride-live-drivers-normalize';
 
 /**
  * TAS-3542: true = the live map works on local sample data with no request to the admin API (a demo,
@@ -21,7 +22,14 @@ export abstract class RideLiveDriversApi {
   /** Whether Lfeen Ride is connected (the captains pages' status endpoint). */
   abstract status(): Observable<RideDriversServiceStatus>;
   abstract live(query: RideLiveQuery): Observable<RideLivePage>;
+  /** TAS-3861: zone counts, paged and searched by the relay (drivers/live/zones). */
+  abstract zones(query: RideLiveZonesQuery): Observable<RideLiveZonesPage>;
+  /** TAS-3861: every captain with a location for the map, inside the bounds when given (drivers/live/map). */
+  abstract map(query: RideLiveMapQuery): Observable<RideLiveMapAnswer>;
 }
+
+/** Degrees sent to the relay: 6 decimals (~10 cm) keep the URL short. */
+const deg = (n: number): string => String(Math.round(n * 1e6) / 1e6);
 
 /** The admin API relay. */
 @Injectable()
@@ -42,6 +50,27 @@ export class RideLiveDriversHttpService extends RideLiveDriversApi {
     const search = q.search.trim();
     if (search) params = params.set('search', search);
     return this.http.get<unknown>(`${this.base}/live`, { params }).pipe(map((raw) => toLivePage(raw, q)));
+  }
+
+  zones(q: RideLiveZonesQuery): Observable<RideLiveZonesPage> {
+    let params = new HttpParams().set('pageNumber', String(q.pageNumber)).set('pageSize', String(q.pageSize));
+    const search = q.search.trim();
+    if (search) params = params.set('search', search);
+    return this.http.get<unknown>(`${this.base}/live/zones`, { params }).pipe(map((raw) => toLiveZonesPage(raw, q)));
+  }
+
+  map(q: RideLiveMapQuery): Observable<RideLiveMapAnswer> {
+    let params = new HttpParams().set('status', q.status);
+    if (q.zone) params = params.set('zone', q.zone);
+    const search = q.search.trim();
+    if (search) params = params.set('search', search);
+    // The relay takes the four bounds together or none of them.
+    if (q.bounds) {
+      params = params
+        .set('north', deg(q.bounds.north)).set('south', deg(q.bounds.south))
+        .set('east', deg(q.bounds.east)).set('west', deg(q.bounds.west));
+    }
+    return this.http.get<unknown>(`${this.base}/live/map`, { params }).pipe(map(toLiveMapAnswer));
   }
 }
 
@@ -99,6 +128,12 @@ function sample(s: Sample, now: number): RideLiveDriver {
   };
 }
 
+function inBounds(d: RideLiveDriver, b: RideLiveBounds): boolean {
+  if (d.latitude === null || d.longitude === null) return false;
+  const lngOk = b.west <= b.east ? d.longitude >= b.west && d.longitude <= b.east : d.longitude >= b.west || d.longitude <= b.east;
+  return d.latitude >= b.south && d.latitude <= b.north && lngOk;
+}
+
 /** Local sample source (same filters, order and error codes as the relay). */
 @Injectable()
 export class RideLiveDriversLocalService extends RideLiveDriversApi {
@@ -108,19 +143,10 @@ export class RideLiveDriversLocalService extends RideLiveDriversApi {
 
   live(q: RideLiveQuery): Observable<RideLivePage> {
     return this.later(() => {
-      const zoneOk = !q.zone || q.zone === RIDE_LIVE_NO_ZONE || ZONES.some((z) => z.code === q.zone);
-      if (!(RIDE_LIVE_FILTERS as readonly string[]).includes(q.status) || !zoneOk || q.search.length > RIDE_LIVE_RULES.searchMax) {
-        return fail(400, 'VALIDATION_ERROR');
-      }
+      if (!this.validFilters(q)) return fail(400, 'VALIDATION_ERROR');
       const now = Date.now();
       const all = SAMPLES.map((s) => sample(s, now));
-      const term = q.search.trim().toLowerCase();
-      const items = all
-        .filter((d) => q.status === 'all' || (q.status === 'stale' ? d.isStale : d.availability === q.status))
-        .filter((d) => !q.zone || (q.zone === RIDE_LIVE_NO_ZONE ? !d.zoneCode : d.zoneCode === q.zone))
-        .filter((d) => !term || [d.nameAr, d.nameEn, d.plateNumber].some((v) => (v ?? '').toLowerCase().includes(term)))
-        // Newest location first, no location last.
-        .sort((a, b) => (a.heardSecondsAgo ?? Infinity) - (b.heardSecondsAgo ?? Infinity));
+      const items = this.filtered(all, q);
       const start = (q.pageNumber - 1) * q.pageSize;
       return of({
         summary: {
@@ -130,11 +156,7 @@ export class RideLiveDriversLocalService extends RideLiveDriversApi {
           stale: all.filter((d) => d.isStale).length,
           noLocation: all.filter((d) => d.latitude === null).length,
           outsideZones: all.filter((d) => d.latitude !== null && !d.zoneCode).length,
-          zones: ZONES.map((z) => ({
-            ...z,
-            online: all.filter((d) => d.zoneCode === z.code && d.availability === 'online').length,
-            busy: all.filter((d) => d.zoneCode === z.code && d.availability === 'busy').length,
-          })),
+          zones: this.zoneCounts(all),
         },
         items: items.slice(start, start + q.pageSize),
         pageNumber: q.pageNumber,
@@ -147,6 +169,56 @@ export class RideLiveDriversLocalService extends RideLiveDriversApi {
         generatedAtUtc: new Date(now).toISOString(),
       });
     });
+  }
+
+  zones(q: RideLiveZonesQuery): Observable<RideLiveZonesPage> {
+    return this.later(() => {
+      if (q.pageNumber < 1 || q.pageSize < 1 || q.pageSize > 100 || q.search.length > RIDE_LIVE_RULES.searchMax) {
+        return fail(400, 'VALIDATION_ERROR');
+      }
+      const all = SAMPLES.map((s) => sample(s, Date.now()));
+      return of(pageZones(this.zoneCounts(all), q));
+    });
+  }
+
+  map(q: RideLiveMapQuery): Observable<RideLiveMapAnswer> {
+    return this.later(() => {
+      const b = q.bounds;
+      if (!this.validFilters(q) || (b && !(b.north >= b.south && Math.abs(b.north) <= 90 && Math.abs(b.south) <= 90))) {
+        return fail(400, 'VALIDATION_ERROR');
+      }
+      const now = Date.now();
+      const items = this.filtered(SAMPLES.map((s) => sample(s, now)), q).filter((d) => !b || inBounds(d, b));
+      const answer = mapAnswerFromLivePage({
+        summary: { total: 0, online: 0, busy: 0, stale: 0, noLocation: 0, outsideZones: 0, zones: [] },
+        items, pageNumber: 1, pageSize: items.length, totalCount: items.length, totalPages: 1, isCapped: false,
+        locationsAvailable: true, staleAfterSeconds: RIDE_LIVE_RULES.staleAfterSeconds, generatedAtUtc: new Date(now).toISOString(),
+      });
+      return of(answer);
+    });
+  }
+
+  private validFilters(q: Pick<RideLiveQuery, 'status' | 'zone' | 'search'>): boolean {
+    const zoneOk = !q.zone || q.zone === RIDE_LIVE_NO_ZONE || ZONES.some((z) => z.code === q.zone);
+    return (RIDE_LIVE_FILTERS as readonly string[]).includes(q.status) && zoneOk && q.search.length <= RIDE_LIVE_RULES.searchMax;
+  }
+
+  /** The relay's filters and order: newest location first, no location last. */
+  private filtered(all: RideLiveDriver[], q: Pick<RideLiveQuery, 'status' | 'zone' | 'search'>): RideLiveDriver[] {
+    const term = q.search.trim().toLowerCase();
+    return all
+      .filter((d) => q.status === 'all' || (q.status === 'stale' ? d.isStale : d.availability === q.status))
+      .filter((d) => !q.zone || (q.zone === RIDE_LIVE_NO_ZONE ? !d.zoneCode : d.zoneCode === q.zone))
+      .filter((d) => !term || [d.nameAr, d.nameEn, d.plateNumber].some((v) => (v ?? '').toLowerCase().includes(term)))
+      .sort((a, b) => (a.heardSecondsAgo ?? Infinity) - (b.heardSecondsAgo ?? Infinity));
+  }
+
+  private zoneCounts(all: RideLiveDriver[]): RideLiveZoneCount[] {
+    return ZONES.map((z) => ({
+      ...z,
+      online: all.filter((d) => d.zoneCode === z.code && d.availability === 'online').length,
+      busy: all.filter((d) => d.zoneCode === z.code && d.availability === 'busy').length,
+    }));
   }
 
   private later<T>(fn: () => Observable<T>): Observable<T> {

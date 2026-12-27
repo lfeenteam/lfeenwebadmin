@@ -6,10 +6,13 @@ import { map, mergeMap } from 'rxjs/operators';
 import { environment } from '../../../../../../../environments/environment';
 import {
   RIDE_MAX_CARS, RIDE_REASON_MAX, RIDE_VEHICLE_FILE_TYPES, RideCarInsurance, RideDriverCar, RideDriverDetail, RideDriverDocument,
-  RideDriverFilter, RideDriverPage, RideDriverRenewal, RideDriverVehicle, RideDriversQuery, RideDriversServiceStatus, RideVehicleChange,
+  RideDocumentsStatus, RideDriverFilter, RideDriverPage, RideDriverRenewal, RideDriverVehicle, RideDriversQuery,
+  RideDriversServiceStatus, RideDriversSummary, RideVehicleChange,
 } from '../interfaces/ride-drivers.model';
 import { RideVehicleCategory } from '../interfaces/ride-zones.model';
-import { toDriverDetail, toDriverPage, toServiceStatus, toVehicleCategories, vehicleLabel } from '../utils/ride-drivers-normalize';
+import {
+  toDriverDetail, toDriverPage, toDriversSummary, toServiceStatus, toVehicleCategories, vehicleLabel,
+} from '../utils/ride-drivers-normalize';
 
 /**
  * TAS-3518: true = the captains pages work on local sample data with no request to the admin
@@ -22,6 +25,8 @@ export const RIDE_DRIVERS_LOCAL_DATA = false;
 export abstract class RideDriversApi {
   abstract status(): Observable<RideDriversServiceStatus>;
   abstract list(query: RideDriversQuery): Observable<RideDriverPage>;
+  /** TAS-3849: the captains page's cards (drivers/summary), over every captain whatever the filters. */
+  abstract summary(): Observable<RideDriversSummary>;
   abstract get(driverId: string): Observable<RideDriverDetail>;
   abstract documentFile(driverId: string, type: string): Observable<Blob>;
   abstract renewalFile(driverId: string, type: string): Observable<Blob>;
@@ -76,7 +81,15 @@ export class RideDriversHttpService extends RideDriversApi {
       .set('pageNumber', String(q.pageNumber))
       .set('pageSize', String(q.pageSize));
     if (q.search.trim()) params = params.set('search', q.search.trim());
+    // TAS-3849: sent only when chosen. The zone goes as `city` (the relay's name for the Ride zone code).
+    if (q.zone) params = params.set('city', q.zone);
+    if (q.category) params = params.set('category', q.category);
+    if (q.documents) params = params.set('documents', q.documents);
     return this.http.get<unknown>(this.base, { params }).pipe(map((raw) => toDriverPage(raw, q.pageNumber, q.pageSize)));
+  }
+
+  summary(): Observable<RideDriversSummary> {
+    return this.http.get<unknown>(`${this.base}/summary`).pipe(map(toDriversSummary));
   }
 
   get(driverId: string): Observable<RideDriverDetail> {
@@ -394,6 +407,24 @@ function localDocsPercent(d: LocalDriver): number {
   return Math.round((Math.min(ok, all) / all) * 100);
 }
 
+/** TAS-3849: every sample captain with a car works in Riyadh. */
+const localZone = (d: LocalDriver): string | null => (d.vehicle ? 'riyadh' : null);
+
+/** The documents Ride tracks for expiry: the licence and the car papers. */
+const TRACKED_DOCS = ['driving_license', 'vehicle_insurance', 'vehicle_registration', 'vehicle_inspection'];
+
+/** TAS-3849: like the relay's documentsStatus + nearest*: from the nearest expiry (30-day window). */
+function localDocsState(d: LocalDriver): { status: RideDocumentsStatus | null; type: string | null; on: string | null; days: number | null } {
+  const tracked = d.documents
+    .filter((x) => TRACKED_DOCS.includes(x.type) && x.expiresInDays !== null)
+    .sort((a, b) => (a.expiresInDays ?? 0) - (b.expiresInDays ?? 0));
+  const nearest = tracked[0];
+  if (!nearest) return { status: null, type: null, on: null, days: null };
+  const days = nearest.expiresInDays;
+  const status: RideDocumentsStatus = nearest.isExpired || (days ?? 0) < 0 ? 'expired' : (days ?? 99) <= 30 ? 'expiring' : 'valid';
+  return { status, type: nearest.type, on: nearest.expiresOn, days };
+}
+
 const fail = (status: number, errorCode: string, message: string) =>
   new HttpErrorResponse({ status, error: { success: false, errorCode, message } });
 
@@ -425,28 +456,69 @@ export class RideDriversLocalService extends RideDriversApi {
           : q.status === 'vehicle_change_pending' ? d.vehicleChangePending
           : d.statusKey === q.status)
         .filter((d) => !term || d.name.toLowerCase().includes(term) || (d.vehicle?.plateNumber ?? '').toLowerCase().includes(term))
+        // TAS-3849: the zone, category and documents filters, like the relay.
+        .filter((d) => !q.zone || localZone(d) === q.zone)
+        .filter((d) => !q.category || d.vehicle?.categoryKey === q.category)
+        .filter((d) => !q.documents || localDocsState(d).status === q.documents)
         .sort((a, b) => a.atUtc.localeCompare(b.atUtc));
       const start = (q.pageNumber - 1) * q.pageSize;
       return {
-        items: matches.slice(start, start + q.pageSize).map((d) => ({
-          driverId: d.driverId,
-          name: d.name,
-          nameAr: d.name,
-          nameEn: d.nameEn,
-          identityVerified: d.isVerified,
-          statusKey: d.statusKey,
-          plateNumber: d.vehicle?.plateNumber || null,
-          vehicleLabel: vehicleLabel(d.vehicle),
-          atUtc: d.atUtc,
-          renewalPending: d.documents.some((x) => x.renewal?.status === 'pending'),
-          cityZoneCode: d.vehicle ? 'riyadh' : null,
-          documentsPercent: localDocsPercent(d),
-        })),
+        items: matches.slice(start, start + q.pageSize).map((d) => {
+          const docs = localDocsState(d);
+          return {
+            driverId: d.driverId,
+            name: d.name,
+            nameAr: d.name,
+            nameEn: d.nameEn,
+            identityVerified: d.isVerified,
+            statusKey: d.statusKey,
+            plateNumber: d.vehicle?.plateNumber || null,
+            vehicleLabel: vehicleLabel(d.vehicle),
+            atUtc: d.atUtc,
+            renewalPending: d.documents.some((x) => x.renewal?.status === 'pending'),
+            cityZoneCode: localZone(d),
+            documentsPercent: localDocsPercent(d),
+            vehicleMake: d.vehicle?.make || null,
+            vehicleModel: d.vehicle?.model || null,
+            vehicleYear: d.vehicle?.year || null,
+            categoryKey: d.vehicle?.categoryKey ?? null,
+            categoryNameAr: d.vehicle?.categoryNameAr ?? null,
+            categoryNameEn: d.vehicle?.categoryNameEn ?? null,
+            documentsStatus: docs.status,
+            nearestExpiryDocType: docs.type,
+            nearestExpiresOn: docs.on,
+            nearestExpiresInDays: docs.days,
+            phone: `05•••••${d.driverId.slice(-3)}`,
+            // Like drivers/live: the local list leaves the connection, rating and trips to other sources.
+            availability: null,
+            rating: null,
+            tripCount: null,
+          };
+        }),
         totalCount: matches.length,
         pageNumber: q.pageNumber,
         pageSize: q.pageSize,
         // Like the relay today: no per-status counts in the answer.
         counts: null,
+      };
+    });
+  }
+
+  summary(): Observable<RideDriversSummary> {
+    return this.reply(() => {
+      const statusCounts: Partial<Record<string, number>> = {};
+      for (const d of this.drivers) statusCounts[d.statusKey] = (statusCounts[d.statusKey] ?? 0) + 1;
+      const approved = this.drivers.filter((d) => d.statusKey === 'approved');
+      const states = approved.map(localDocsState);
+      const month = new Date().toISOString().slice(0, 7);
+      return {
+        statusCounts,
+        approvedThisMonth: approved.filter((d) => d.atUtc.startsWith(month)).length,
+        documentsExpiringIn30Days: states.filter((s) => s.status === 'expiring').length,
+        documentsExpiringIn7Days: states.filter((s) => s.status === 'expiring' && (s.days ?? 99) <= 7).length,
+        documentsExpired: states.filter((s) => s.status === 'expired').length,
+        vehicleChangePending: this.drivers.filter((d) => d.vehicleChangePending).length,
+        renewalPending: this.drivers.filter((d) => d.documents.some((x) => x.renewal?.status === 'pending')).length,
       };
     });
   }

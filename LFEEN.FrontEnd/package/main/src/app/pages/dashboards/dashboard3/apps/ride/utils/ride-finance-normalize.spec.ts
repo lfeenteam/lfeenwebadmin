@@ -1,5 +1,6 @@
 import {
-  defaultExportFileName, exportFileName, exportRangeProblem, financeFigures, moneyHolder, percentOf, percentText, sar, toFinanceDashboard,
+  defaultExportFileName, exportFileName, exportRangeProblem, financeFigures, moneyHolder, percentOf, percentText, reportsQuery, sar,
+  toFinanceDashboard,
 } from './ride-finance-normalize';
 
 /** The QA check on the test site (22/12, period=week): 10 trips, cash 8 + transfer 2. */
@@ -78,6 +79,73 @@ describe('ride-finance-normalize (TAS-3724)', () => {
     it('signs the ledger net: negative when captains owe Lfeen more than it owes them', () => {
       const d = toFinanceDashboard({ ledger: { owedByDriversHalalas: 900, owedToDriversHalalas: 100 } });
       expect(financeFigures(d).ledgerNetHalalas).toBe(-800);
+    });
+  });
+
+  describe('TAS-3889: the three figures the relay sends (REL-0942)', () => {
+    const withRelayFigures = (money: object, ledger: object, ep: object) => ({
+      ...QA_WEEK,
+      money: { ...QA_WEEK.money, ...money },
+      ledger: { ...QA_WEEK.ledger, ...ledger },
+      electronicPayments: { ...QA_WEEK.electronicPayments, ...ep },
+    });
+
+    it('uses the relay values over the page\'s own sums', () => {
+      // Deliberately different from what the page would work out (15 / 84.8 / 830000).
+      const d = toFinanceDashboard(withRelayFigures({ averageCommissionPercent: 14.9 }, { netHalalas: 829999 }, { paidRatePercent: 84.7 }));
+      expect(d.money.averageCommissionPercent).toBe(14.9);
+      expect(d.ledger.netHalalas).toBe(829999);
+      expect(d.electronicPayments.paidRatePercent).toBe(84.7);
+      const f = financeFigures(d);
+      expect(f.averageCommissionRate).toBe(14.9);
+      expect(f.paidRate).toBe(84.7);
+      expect(f.ledgerNetHalalas).toBe(829999);
+    });
+
+    it('keeps the relay null ("nothing to divide by") as "—" without working it out again', () => {
+      const d = toFinanceDashboard(withRelayFigures({ averageCommissionPercent: null }, { netHalalas: 0 }, { paidRatePercent: null }));
+      const f = financeFigures(d);
+      expect(f.averageCommissionRate).toBeNull();
+      expect(f.paidRate).toBeNull();
+      expect(percentText(f.paidRate)).toBe('—');
+      expect(f.ledgerNetHalalas).toBe(0); // 0 from the relay is a real value, not a fallback
+    });
+
+    it('falls back to the page\'s own sums when an older relay leaves them out', () => {
+      const d = toFinanceDashboard(QA_WEEK);
+      expect('averageCommissionPercent' in d.money).toBeFalse();
+      expect('netHalalas' in d.ledger).toBeFalse();
+      expect('paidRatePercent' in d.electronicPayments).toBeFalse();
+      const f = financeFigures(d);
+      expect(f.averageCommissionRate).toBe(15);
+      expect(f.paidRate).toBe(84.8);
+      expect(f.ledgerNetHalalas).toBe(830000);
+    });
+
+    it('keeps the sign of a negative net and reads numbers sent as text', () => {
+      const d = toFinanceDashboard(withRelayFigures({ averageCommissionPercent: '20.04' }, { netHalalas: -800 }, { paidRatePercent: '50' }));
+      expect(d.ledger.netHalalas).toBe(-800);
+      expect(d.money.averageCommissionPercent).toBe(20);
+      expect(d.electronicPayments.paidRatePercent).toBe(50);
+    });
+
+    it('falls back instead of showing a wrong figure when a value is unreadable', () => {
+      const d = toFinanceDashboard(withRelayFigures({ averageCommissionPercent: 'abc' }, { netHalalas: null }, { paidRatePercent: {} }));
+      const f = financeFigures(d);
+      expect(f.averageCommissionRate).toBe(15);
+      expect(f.ledgerNetHalalas).toBe(830000);
+      expect(f.paidRate).toBe(84.8);
+    });
+  });
+
+  describe('reportsQuery (TAS-3889)', () => {
+    it('asks for the custom range and adds zone / category only when picked', () => {
+      expect(reportsQuery({ from: '2026-12-01', to: '2026-12-22', zone: null, category: null }))
+        .toEqual({ period: 'custom', from: '2026-12-01', to: '2026-12-22' });
+      expect(reportsQuery({ from: '2026-12-01', to: '2026-12-22', zone: 'riyadh', category: 'economy' }))
+        .toEqual({ period: 'custom', from: '2026-12-01', to: '2026-12-22', zone: 'riyadh', category: 'economy' });
+      expect(reportsQuery({ from: '2026-12-01', to: '2026-12-22', category: 'economy' }))
+        .toEqual({ period: 'custom', from: '2026-12-01', to: '2026-12-22', category: 'economy' });
     });
   });
 

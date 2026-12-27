@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
@@ -21,7 +21,7 @@ import { RideDriverTermsAcceptancesComponent, readTermsPage } from './acceptance
 import { RideDriverTermsEditorComponent } from './editor/ride-driver-terms-editor.component';
 import {
   checkDriverTermsBody, currentTermsVersion, draftTermsVersion, readTermsVersion, sameDriverTermsBody, termsBaseUrl,
-  termsPercent, termsState,
+  termsPercent, termsState, termsTitle,
 } from './ride-driver-terms-format';
 import { RideDriverTermsComponent } from './ride-driver-terms.component';
 
@@ -371,7 +371,7 @@ describe('RideDriverTermsEditorComponent: one version (TAS-3736)', () => {
     fixture.detectChanges();
   };
 
-  function setup(params: Record<string, string>, permissions = WRITE, query: Record<string, string> = {}, tweak?: (a: ReturnType<typeof fakeApi>) => void) {
+  function setup(params: Record<string, string>, permissions = WRITE, query: Record<string, string> = {}, tweak?: (a: ReturnType<typeof fakeApi>) => void, uiLang?: 'ar' | 'en') {
     api = fakeApi();
     tweak?.(api);
     ctx = baseProviders(api, permissions, `${BASE}/${params['version'] ?? 'new'}`);
@@ -379,9 +379,28 @@ describe('RideDriverTermsEditorComponent: one version (TAS-3736)', () => {
       imports: [RideDriverTermsEditorComponent, TranslateModule.forRoot(), TablerIconsModule.pick({})],
       providers: [...ctx.providers, { provide: ActivatedRoute, useValue: route(params, query) }],
     });
+    if (uiLang) TestBed.inject(TranslateService).use(uiLang);
     fixture = TestBed.createComponent(RideDriverTermsEditorComponent);
     fixture.detectChanges();
   }
+
+  // BUG-5095: the header shows the title in the page's language, whatever editing tab is open.
+  it('the header title follows the page language: English on /en, Arabic on /ar, isolated in <bdi>', () => {
+    setup({ version: '2' }, WRITE, {}, undefined, 'en');
+    const sub = () => el().querySelector('.rs-sub bdi.rdt-title-text')!.textContent!.trim();
+    expect(sub()).toBe('Terms 2');
+    tab('en');
+    tab('ar');
+    expect(sub()).toBe('Terms 2');
+    TestBed.resetTestingModule();
+    setup({ version: '2' }, WRITE, {}, undefined, 'ar');
+    expect(sub()).toBe('شروط 2');
+  });
+
+  it('on /en a version with no English title shows the Arabic one', () => {
+    setup({ version: '2' }, WRITE, {}, (a) => a.get.and.returnValue(of(detail(2, { titleEn: '' }))), 'en');
+    expect(el().querySelector('.rs-sub bdi.rdt-title-text')!.textContent!.trim()).toBe('شروط 2');
+  });
 
   it('a published version is read only, with its acceptances and "new version from this text"', () => {
     setup({ version: '2' }, WRITE, {}, (a) => a.list.and.returnValue(of([summary(2), summary(1)])));
@@ -508,6 +527,20 @@ describe('RideDriverTermsEditorComponent: one version (TAS-3736)', () => {
   });
 });
 
+// ── Title in the page's language (BUG-5095) ──────────────────────────────────
+
+describe('termsTitle (BUG-5095)', () => {
+  const t = (currentLang: string) => ({ currentLang }) as TranslateService;
+
+  it('English on /en, Arabic otherwise; each falls back to the other; "—" when both are empty', () => {
+    expect(termsTitle(t('en'), { titleAr: 'شروط', titleEn: 'Terms' })).toBe('Terms');
+    expect(termsTitle(t('ar'), { titleAr: 'شروط', titleEn: 'Terms' })).toBe('شروط');
+    expect(termsTitle(t('en'), { titleAr: 'شروط', titleEn: '   ' })).toBe('شروط');
+    expect(termsTitle(t('ar'), { titleAr: '', titleEn: 'Terms' })).toBe('Terms');
+    expect(termsTitle(t('en'), { titleAr: '', titleEn: '' })).toBe('—');
+  });
+});
+
 // ── Acceptances ───────────────────────────────────────────────────────────────
 
 describe('RideDriverTermsAcceptancesComponent (TAS-3736)', () => {
@@ -522,14 +555,16 @@ describe('RideDriverTermsAcceptancesComponent (TAS-3736)', () => {
       { driverId: 'c0ffee00-0000-4000-8000-000000000001', driverName: null, acceptedAtUtc: '2026-12-20T11:00:00Z', platform: 'android', appVersion: null, ipAddress: null },
     ],
     totalCount: 42, pageSize: 20, totalPages: 3,
-  })) {
+  }), opts: { uiLang?: 'ar' | 'en'; tweak?: (a: ReturnType<typeof fakeApi>) => void } = {}) {
     api = fakeApi();
     api.acceptances.and.returnValue(of(page));
+    opts.tweak?.(api);
     ctx = baseProviders(api, READ, `${BASE}/${version}/acceptances`);
     TestBed.configureTestingModule({
       imports: [RideDriverTermsAcceptancesComponent, TranslateModule.forRoot(), TablerIconsModule.pick({})],
       providers: [...ctx.providers, { provide: ActivatedRoute, useValue: route({ version }, query) }],
     });
+    if (opts.uiLang) TestBed.inject(TranslateService).use(opts.uiLang);
     fixture = TestBed.createComponent(RideDriverTermsAcceptancesComponent);
     fixture.detectChanges();
   }
@@ -559,6 +594,23 @@ describe('RideDriverTermsAcceptancesComponent (TAS-3736)', () => {
   it('an earlier version says which one is in force now', () => {
     setup('1');
     expect(el().querySelector('.rdt-previous-note')).not.toBeNull();
+  });
+
+  // BUG-5095: the title under "Version N acceptances" follows the page language and is isolated from the sentence.
+  it('on /en the title is the English one, in <bdi>, before "published on"', () => {
+    setup('2', {}, undefined, { uiLang: 'en' });
+    const sub = el().querySelector('.rs-sub')!;
+    expect(sub.querySelector('bdi.rdt-title-text')!.textContent!.trim()).toBe('Terms 2');
+    expect(sub.textContent).not.toContain('شروط 2');
+    expect(sub.textContent).toContain('d3.ride.driverTerms.acc.publishedOn');
+  });
+
+  it('on /en with no English title it falls back to the Arabic one; on /ar it is the Arabic one', () => {
+    setup('2', {}, undefined, { uiLang: 'en', tweak: (a) => a.get.and.returnValue(of(detail(2, { titleEn: '  ' }))) });
+    expect(el().querySelector('.rs-sub bdi.rdt-title-text')!.textContent!.trim()).toBe('شروط 2');
+    TestBed.resetTestingModule();
+    setup('2', {}, undefined, { uiLang: 'ar' });
+    expect(el().querySelector('.rs-sub bdi.rdt-title-text')!.textContent!.trim()).toBe('شروط 2');
   });
 
   it('an unknown version shows "not found"', () => {

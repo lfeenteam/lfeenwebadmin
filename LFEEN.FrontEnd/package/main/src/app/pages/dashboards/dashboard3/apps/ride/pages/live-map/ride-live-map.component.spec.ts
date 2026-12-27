@@ -9,10 +9,42 @@ import { map } from 'rxjs/operators';
 import { GoogleMapsLoaderService } from 'src/app/services/google-maps-loader.service';
 import { RideLiveDriversApi, RideLiveDriversLocalService } from '../../services/ride-live-drivers.service';
 import { RideTripsApi, RideTripsLocalService } from '../../services/ride-trips.service';
-import { groupIconSvg, groupPins, pinIcon } from './ride-live-map-canvas.component';
-import { RideLiveMapComponent, agoKey, readLiveState } from './ride-live-map.component';
+import { groupIconSvg, groupPins, pinIcon, viewBounds } from './ride-live-map-canvas.component';
+import { RideLiveMapComponent, agoKey, isMissingEndpoint, readLiveState, sameBounds } from './ride-live-map.component';
 
 const WAIT = 300;
+/** Past the map's pause after it stops moving. */
+const VIEW_WAIT = 400;
+/** Past the search pause and the answer. */
+const SEARCH_AND_ANSWER = 400 + WAIT;
+/** Around Jeddah (the samples' d8 and d9). */
+const JEDDAH = { north: 21.7, south: 21.4, east: 39.3, west: 39.0 };
+/** An empty part of the desert. */
+const EMPTY = { north: 20.1, south: 20.0, east: 45.1, west: 45.0 };
+
+describe('live map helpers (TAS-3861)', () => {
+  it('reads the map view as north / south / east / west, none across the 180° line', () => {
+    const ll = (lat: number, lng: number) => ({ lat: () => lat, lng: () => lng });
+    expect(viewBounds({ getNorthEast: () => ll(24.9, 46.9), getSouthWest: () => ll(24.5, 46.5) }))
+      .toEqual({ north: 24.9, south: 24.5, east: 46.9, west: 46.5 });
+    expect(viewBounds({ getNorthEast: () => ll(10, -170), getSouthWest: () => ll(0, 170) })).toBeNull();
+    expect(viewBounds(undefined)).toBeNull();
+  });
+
+  it('treats views ~10 m apart as the same', () => {
+    expect(sameBounds(JEDDAH, { ...JEDDAH, north: 21.70001 })).toBeTrue();
+    expect(sameBounds(JEDDAH, { ...JEDDAH, north: 21.75 })).toBeFalse();
+    expect(sameBounds(null, null)).toBeTrue();
+    expect(sameBounds(null, JEDDAH)).toBeFalse();
+  });
+
+  it('knows a missing endpoint (404 / 405) from Ride being off', () => {
+    expect(isMissingEndpoint(new HttpErrorResponse({ status: 404 }))).toBeTrue();
+    expect(isMissingEndpoint(new HttpErrorResponse({ status: 405 }))).toBeTrue();
+    expect(isMissingEndpoint(new HttpErrorResponse({ status: 404, error: { errorCode: 'RIDE_ADMIN_NOT_CONFIGURED' } }))).toBeFalse();
+    expect(isMissingEndpoint(new HttpErrorResponse({ status: 500 }))).toBeFalse();
+  });
+});
 
 describe('readLiveState (TAS-3542)', () => {
   it('opens every captain for missing or unknown values', () => {
@@ -114,7 +146,8 @@ describe('RideLiveMapComponent: the live operations map (TAS-3542)', () => {
     params.next({ status: 'busy' });
     tick(WAIT);
     fixture.detectChanges();
-    expect(cmp().items().every((d) => d.availability === 'busy')).toBeTrue();
+    expect(cmp().rows().every((d) => d.availability === 'busy')).toBeTrue();
+    expect(cmp().points().every((p) => p.availability === 'busy')).toBeTrue();
     el().querySelectorAll<HTMLButtonElement>('.rl-card')[2].click();
     expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { status: null } }));
     discardPeriodicTasks();
@@ -144,14 +177,53 @@ describe('RideLiveMapComponent: the live operations map (TAS-3542)', () => {
     discardPeriodicTasks();
   }));
 
-  it('without a chosen captain, the panel lists the busiest zones first and a zone filters', fakeAsync(() => {
-    setup();
+  it('without a chosen captain, the panel lists the zones from drivers/live/zones, busiest first, and a zone filters', fakeAsync(() => {
+    setup((a) => spyOn(a, 'zones').and.callThrough());
+    expect(api.zones).toHaveBeenCalledWith({ pageNumber: 1, pageSize: 5, search: '' });
     const zones = el().querySelectorAll<HTMLButtonElement>('.rl-zone');
     expect(zones.length).toBe(3);
     expect(zones[0].textContent).toContain('الرياض'); // 7 captains, then Jeddah 2, Dammam 0
-    expect(el().querySelector('.rl-more')).toBeNull(); // 3 zones: no "Show all"
+    expect(el().querySelector('.rl-zones-foot')).toBeNull(); // 3 zones: one page
     zones[0].click();
     expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { zone: 'riyadh' } }));
+    discardPeriodicTasks();
+  }));
+
+  it('pages and searches the zones through the relay', fakeAsync(() => {
+    setup((a) => {
+      const real = a.zones.bind(a);
+      // One zone per page, so there are 3 pages.
+      spyOn(a, 'zones').and.callFake((q) => real({ ...q, pageSize: 1 }));
+    });
+    const zones = api.zones as jasmine.Spy;
+    expect(el().querySelector('.rl-zones-foot .rl-pager')?.textContent).toContain('1 / 3');
+    zones.calls.reset();
+    el().querySelectorAll<HTMLButtonElement>('.rl-zones-foot .rd-icon-btn')[1].click();
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(zones).toHaveBeenCalledOnceWith(jasmine.objectContaining({ pageNumber: 2 }));
+    expect(el().querySelector('.rl-zone')?.textContent).toContain('جدة');
+    zones.calls.reset();
+    cmp().onZoneSearch('الدمام');
+    tick(200);
+    expect(zones).not.toHaveBeenCalled();
+    tick(200);
+    expect(zones).toHaveBeenCalledOnceWith(jasmine.objectContaining({ pageNumber: 1, search: 'الدمام' }));
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(Array.from(el().querySelectorAll('.rl-zone')).map((z) => z.textContent)).toEqual([jasmine.stringContaining('الدمام')]);
+    cmp().onZoneSearch('mars');
+    tick(SEARCH_AND_ANSWER);
+    fixture.detectChanges();
+    expect(el().querySelector('.rl-zones .rd-muted')?.textContent).toContain('d3.ride.liveMap.zones.noMatch');
+    discardPeriodicTasks();
+  }));
+
+  it('without drivers/live/zones (404), pages the summary\'s zones here as before', fakeAsync(() => {
+    setup((a) => spyOn(a, 'zones').and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 }))));
+    expect(cmp().status()).toBe('ready');
+    expect(el().querySelectorAll('.rl-zone').length).toBe(3);
+    expect(el().querySelector('.rl-zone')?.textContent).toContain('الرياض');
     discardPeriodicTasks();
   }));
 
@@ -184,33 +256,119 @@ describe('RideLiveMapComponent: the live operations map (TAS-3542)', () => {
     discardPeriodicTasks();
   }));
 
-  it('asks the relay for each table page (10 rows), while the map keeps its 200', fakeAsync(() => {
+  it('asks drivers/live once for the counts with the table page (10 rows), and the map from drivers/live/map', fakeAsync(() => {
     setup((a) => {
       const real = a.live.bind(a);
       // Pretend there are 25 captains: 3 pages of 10 for the table.
-      spyOn(a, 'live').and.callFake((q) => (q.pageSize === 10
-        ? real({ ...q, pageNumber: 1 }).pipe(map((p) => ({ ...p, pageNumber: q.pageNumber, totalCount: 25, totalPages: 3 })))
-        : real(q)));
+      spyOn(a, 'live').and.callFake((q) => real({ ...q, pageNumber: 1 })
+        .pipe(map((p) => ({ ...p, pageNumber: q.pageNumber, totalCount: 25, totalPages: 3 }))));
+      spyOn(a, 'map').and.callThrough();
     });
     const live = api.live as jasmine.Spy;
-    expect(live).toHaveBeenCalledWith(jasmine.objectContaining({ pageNumber: 1, pageSize: 200 }));
-    expect(live).toHaveBeenCalledWith(jasmine.objectContaining({ pageNumber: 1, pageSize: 10 }));
+    // No more 200-captain request: one drivers/live of 10, and the map's own request for the whole filter.
+    expect(live).toHaveBeenCalledOnceWith(jasmine.objectContaining({ pageNumber: 1, pageSize: 10 }));
+    expect(api.map).toHaveBeenCalledOnceWith({ status: 'all', zone: null, search: '', bounds: null });
+    expect(cmp().pins().length).toBe(9); // every sample with a location (d10 has none)
     expect(el().querySelector('.rl-pager')?.textContent).toContain('1 / 3');
     live.calls.reset();
     cmp().goListPage(2);
     tick(WAIT);
     fixture.detectChanges();
     // Only the table asks again, for page 2.
-    expect(live).toHaveBeenCalledTimes(1);
-    expect(live).toHaveBeenCalledWith(jasmine.objectContaining({ pageNumber: 2, pageSize: 10 }));
+    expect(live).toHaveBeenCalledOnceWith(jasmine.objectContaining({ pageNumber: 2, pageSize: 10 }));
     expect(el().querySelector('.rl-pager')?.textContent).toContain('2 / 3');
     expect(el().querySelector('.rl-table-foot')?.textContent).toContain('d3.ride.liveMap.list.range');
     discardPeriodicTasks();
   }));
 
-  it('a table row past the map\'s 200 still gets its car on the map when chosen', fakeAsync(() => {
+  it('once framed, asks for the part on screen after the map stops: one request for the last stop', fakeAsync(() => {
+    setup((a) => spyOn(a, 'map').and.callThrough());
+    const mapSpy = api.map as jasmine.Spy;
+    mapSpy.calls.reset();
+    cmp().onView(EMPTY);
+    tick(100);
+    cmp().onView(JEDDAH); // still moving: only this stop counts
+    tick(VIEW_WAIT);
+    expect(mapSpy).toHaveBeenCalledOnceWith({ status: 'all', zone: null, search: '', bounds: JEDDAH });
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(cmp().bounded()).toBeTrue();
+    expect(cmp().points().map((p) => p.driverId).sort()).toEqual(['d8', 'd9']);
+    // The map settles again on the same place: nothing new is asked.
+    mapSpy.calls.reset();
+    cmp().onView({ ...JEDDAH, north: JEDDAH.north + 0.00001 });
+    tick(VIEW_WAIT);
+    expect(mapSpy).not.toHaveBeenCalled();
+    // The 15 s refresh keeps the part on screen.
+    tick(15_000);
+    expect(mapSpy).toHaveBeenCalledWith(jasmine.objectContaining({ bounds: JEDDAH }));
+    discardPeriodicTasks();
+  }));
+
+  it('a new filter asks the map for the whole filter again (so it frames it), not the old part', fakeAsync(() => {
+    setup((a) => spyOn(a, 'map').and.callThrough());
+    cmp().onView(JEDDAH);
+    tick(VIEW_WAIT + WAIT);
+    const mapSpy = api.map as jasmine.Spy;
+    mapSpy.calls.reset();
+    params.next({ status: 'busy' });
+    tick(WAIT);
+    expect(mapSpy).toHaveBeenCalledOnceWith({ status: 'busy', zone: null, search: '', bounds: null });
+    expect(cmp().pointsKey()).toBe('busy||');
+    discardPeriodicTasks();
+  }));
+
+  it('says when the part on screen has no captains', fakeAsync(() => {
     setup();
-    const far = { ...cmp().items()[0], driverId: 'far-away', latitude: 26.4, longitude: 50.1 };
+    cmp().onView(EMPTY);
+    tick(VIEW_WAIT + WAIT);
+    fixture.detectChanges();
+    expect(el().querySelector('.rl-empty.is-wide')).toBeNull();
+    expect(el().querySelector('.rl-map-note')?.textContent).toContain('d3.ride.liveMap.map.noneHere');
+    discardPeriodicTasks();
+  }));
+
+  it('shows a note when the map\'s answer is cut (isTruncated)', fakeAsync(() => {
+    setup((a) => {
+      const real = a.map.bind(a);
+      spyOn(a, 'map').and.callFake((q) => real(q).pipe(map((ans) => ({ ...ans, isTruncated: true }))));
+    });
+    expect(el().querySelector('.rl-map-note')?.textContent).toContain('d3.ride.liveMap.map.truncated');
+    discardPeriodicTasks();
+  }));
+
+  it('without drivers/live/map (404), the map reads drivers/live\'s 200 as before', fakeAsync(() => {
+    setup((a) => {
+      spyOn(a, 'map').and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      spyOn(a, 'live').and.callThrough();
+    });
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(api.live).toHaveBeenCalledWith(jasmine.objectContaining({ pageNumber: 1, pageSize: 200 }));
+    expect(cmp().pins().length).toBe(9);
+    expect(cmp().status()).toBe('ready');
+    // The view no longer asks anything (the 200 are the whole filter).
+    (api.map as jasmine.Spy).calls.reset();
+    cmp().onView(JEDDAH);
+    tick(VIEW_WAIT);
+    expect(api.map).not.toHaveBeenCalled();
+    discardPeriodicTasks();
+  }));
+
+  it('a failed map request keeps the cars shown', fakeAsync(() => {
+    setup();
+    const before = cmp().pins().length;
+    spyOn(api, 'map').and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    tick(15_000);
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(cmp().pins().length).toBe(before);
+    discardPeriodicTasks();
+  }));
+
+  it('a table row whose car is outside the map\'s answer still gets its car on the map when chosen', fakeAsync(() => {
+    setup();
+    const far = { ...cmp().rows()[0], driverId: 'far-away', latitude: 26.4, longitude: 50.1 };
     cmp().table.set({ ...cmp().table()!, items: [far] });
     expect(cmp().pins().some((p) => p.id === 'far-away')).toBeFalse();
     cmp().showOnMap('far-away');
@@ -218,17 +376,49 @@ describe('RideLiveMapComponent: the live operations map (TAS-3542)', () => {
     discardPeriodicTasks();
   }));
 
+  it('a car chosen on the map that is not on the table page: its full row is read by name, matched by id', fakeAsync(() => {
+    setup();
+    // The table shows another page: Turki (d8) is only a map point.
+    cmp().table.set({ ...cmp().table()!, items: [] });
+    const live = spyOn(api, 'live').and.callThrough();
+    cmp().select('d8');
+    fixture.detectChanges();
+    expect(cmp().selectedPartial()).toBeTrue();
+    expect(el().querySelector('.rl-panel .rl-rows[aria-busy="true"]')).not.toBeNull();
+    expect(live).toHaveBeenCalledWith(jasmine.objectContaining({ status: 'all', zone: null, search: 'تركي الحربي', pageNumber: 1 }));
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(cmp().selectedPartial()).toBeFalse();
+    expect(cmp().selected()?.plateNumber).toBe('ت ر ك 6634');
+    expect(el().querySelector('.rl-panel')?.textContent).toContain('ت ر ك 6634');
+    discardPeriodicTasks();
+  }));
+
+  it('says so when a map-chosen captain\'s details can\'t be read, and keeps the profile button', fakeAsync(() => {
+    setup();
+    cmp().table.set({ ...cmp().table()!, items: [] });
+    spyOn(api, 'live').and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    cmp().select('d8');
+    fixture.detectChanges();
+    expect(el().querySelector('.rl-panel .rl-warn')?.textContent).toContain('d3.ride.liveMap.panel.detailFailed');
+    el().querySelector<HTMLButtonElement>('.rl-actions .rd-btn-ghost')!.click();
+    expect(navigate).toHaveBeenCalledWith(['../captains', 'd8'], jasmine.anything());
+    discardPeriodicTasks();
+  }));
+
   it('searches by name or plate after a pause, and the map follows', fakeAsync(() => {
     setup();
     const live = spyOn(api, 'live').and.callThrough();
+    const mapSpy = spyOn(api, 'map').and.callThrough();
     cmp().onSearch('خالد');
     tick(200);
     expect(live).not.toHaveBeenCalled();
     tick(200);
     expect(live).toHaveBeenCalledWith(jasmine.objectContaining({ search: 'خالد' }));
+    expect(mapSpy).toHaveBeenCalledWith(jasmine.objectContaining({ search: 'خالد', bounds: null }));
     tick(WAIT);
     fixture.detectChanges();
-    expect(cmp().items().map((d) => d.driverId)).toEqual(['d1']);
+    expect(cmp().rows().map((d) => d.driverId)).toEqual(['d1']);
     expect(cmp().pins().length).toBe(1);
     discardPeriodicTasks();
   }));
@@ -261,7 +451,7 @@ describe('RideLiveMapComponent: the live operations map (TAS-3542)', () => {
     const spy = spyOn(api, 'live').and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     tick(15_000);
     fixture.detectChanges();
-    expect(spy).toHaveBeenCalledTimes(2); // the map's answer and the table's page
+    expect(spy).toHaveBeenCalledTimes(1); // the counts with the table's page (the map has its own request)
     expect(cmp().status()).toBe('ready');
     expect(cmp().stale()).toBeTrue();
     expect(el().querySelector('.rl-card')).not.toBeNull();
@@ -272,9 +462,13 @@ describe('RideLiveMapComponent: the live operations map (TAS-3542)', () => {
     setup((a) => {
       spyOn(a, 'status').and.returnValue(of({ enabled: false }));
       spyOn(a, 'live').and.callThrough();
+      spyOn(a, 'map').and.callThrough();
+      spyOn(a, 'zones').and.callThrough();
     });
     expect(cmp().status()).toBe('unavailable');
     expect(api.live).not.toHaveBeenCalled();
+    expect(api.map).not.toHaveBeenCalled();
+    expect(api.zones).not.toHaveBeenCalled();
     expect(el().querySelector('.rd-blocker')).not.toBeNull();
     discardPeriodicTasks();
   }));

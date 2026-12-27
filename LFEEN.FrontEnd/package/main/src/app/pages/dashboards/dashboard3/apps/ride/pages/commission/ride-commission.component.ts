@@ -11,6 +11,7 @@ import { catchError, debounceTime, distinctUntilChanged, map, switchMap } from '
 // The admin's localized calendar (Arabic months and weekdays, RTL), as on the pricing page.
 import { SingleDateCalendarComponent } from '../../../../pages-d3/all-bookings/components/single-date-calendar/single-date-calendar.component';
 import { hasPermission } from 'src/app/guards/page-access';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { LoginService } from '../../../../services/login/login.service';
 import {
   RIDE_COMMISSION_PRECEDENCE, RIDE_COMMISSION_RULES, RIDE_COMMISSION_SCOPES, RideCommissionPreview, RideCommissionRule, RideCommissionRuleCreate,
@@ -67,7 +68,7 @@ const EXAMPLE_FARE = RIDE_COMMISSION_RULES.exampleFareRiyals * 100;
 @Component({
   selector: 'app-ride-commission',
   standalone: true,
-  imports: [A11yModule, TranslateModule, TablerIconsModule, MatMenuModule, SingleDateCalendarComponent, RideRiyalComponent],
+  imports: [A11yModule, TranslateModule, AppPluralPipe, TablerIconsModule, MatMenuModule, SingleDateCalendarComponent, RideRiyalComponent],
   templateUrl: './ride-commission.component.html',
   styleUrl: './ride-commission.component.scss',
 })

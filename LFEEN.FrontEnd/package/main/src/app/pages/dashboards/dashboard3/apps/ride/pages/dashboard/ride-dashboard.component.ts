@@ -5,6 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { combineLatest, of } from 'rxjs';
 import { catchError, map, startWith, switchMap } from 'rxjs/operators';
 import { RideDashboardService } from '../../services/ride-dashboard.service';
@@ -159,9 +160,9 @@ export class RideDashboardComponent {
   private elapsed(utc: string | null): string | null {
     if (!utc) return null;
     const minutes = Math.max(1, Math.round((Date.now() - new Date(utc).getTime()) / 60000));
-    if (minutes < 60) return this.translate.instant('d3.ride.dashboard.elapsed.minutes', { n: minutes });
+    if (minutes < 60) return translatePlural(this.translate, 'd3.ride.dashboard.elapsed.minutes', minutes);
     const hours = Math.round(minutes / 60);
-    if (hours < 24) return this.translate.instant('d3.ride.dashboard.elapsed.hours', { n: hours });
-    return this.translate.instant('d3.ride.dashboard.elapsed.days', { n: Math.round(hours / 24) });
+    if (hours < 24) return translatePlural(this.translate, 'd3.ride.dashboard.elapsed.hours', hours);
+    return translatePlural(this.translate, 'd3.ride.dashboard.elapsed.days', Math.round(hours / 24));
   }
 }

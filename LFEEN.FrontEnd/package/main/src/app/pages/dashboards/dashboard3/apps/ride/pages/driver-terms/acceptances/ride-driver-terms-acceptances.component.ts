@@ -11,7 +11,7 @@ import { RideDriverTermsApi } from '../../../services/ride-driver-terms.service'
 import { RideDriverTermsPageStatus, driverTermsPageStatus, parseRideDriverTermsError } from '../../../utils/ride-driver-terms-errors';
 import { shortRef } from '../../../utils/ride-safety-normalize';
 import { rideSafetyInitials } from '../../safety/ride-safety-format';
-import { currentTermsVersion, readTermsVersion, termsBaseUrl, termsDate, termsPercent, termsState, termsTime } from '../ride-driver-terms-format';
+import { currentTermsVersion, readTermsVersion, termsBaseUrl, termsDate, termsPercent, termsState, termsTime, termsTitle } from '../ride-driver-terms-format';
 
 /** ?page= as a whole number ≥ 1 (anything else is page 1). */
 export function readTermsPage(v: unknown): number {
@@ -150,5 +150,9 @@ export class RideDriverTermsAcceptancesComponent implements OnInit {
 
   time(utc: string | null): string {
     return termsTime(this.translate, utc);
+  }
+
+  title(t: { titleAr: string; titleEn: string }): string {
+    return termsTitle(this.translate, t);
   }
 }

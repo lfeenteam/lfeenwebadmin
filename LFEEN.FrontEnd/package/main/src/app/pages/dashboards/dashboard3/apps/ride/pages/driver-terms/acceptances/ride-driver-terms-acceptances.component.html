@@ -28,7 +28,7 @@
             @if (status() === 'loading') { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
           </div>
           <p class="rs-sub">
-            {{ d.titleAr }}
+            <bdi class="rdt-title-text">{{ title(d) }}</bdi>
             @if (d.publishedAtUtc) { · {{ 'd3.ride.driverTerms.acc.publishedOn' | translate: { date: date(d.publishedAtUtc) } }} }
           </p>
         </div>

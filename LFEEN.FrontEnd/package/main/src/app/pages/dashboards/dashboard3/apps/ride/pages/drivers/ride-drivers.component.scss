@@ -1,4 +1,6 @@
 @use './drivers-ui' as *;
+// TAS-3849: the filter pills and their menus (rt-pill / rt-menu-*), shared with pricing and commission.
+@use '../trips/trips-ui' as *;
 
 // TAS-3518 captains list, "row cards" layout: compact tabs next to the search, one card per
 // captain, "Show more" under the list. Motion fades only (nothing moves, so no scrollbar flashes).
@@ -58,6 +60,41 @@ $blue-soft: var(--d3-blue-50);
   &.is-ok { background: $ok-soft; color: $ok; }
   &.is-blue { background: $blue-soft; color: $blue; }
   &.is-warn { background: $warn-soft; color: $warn; }
+  &.is-bad { background: $danger-soft; color: $danger; }
+}
+
+// TAS-3849: the documents cards filter the table by their state (pressed again = off).
+button.rdl-kpi {
+  width: 100%;
+  color: $ink;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+
+  &:hover { border-color: $line-strong; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  &.is-active { border-color: $ink; box-shadow: inset 0 0 0 1px $ink; }
+}
+
+// ── Captains view: zone / category / documents filters (TAS-3849) ───────────
+.rdl-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+// The documents menu's colour dot (same tones as the row badge).
+.rdl-docs-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+
+  &[data-docs='valid'] { background: $ok; }
+  &[data-docs='expiring'] { background: $warn; }
+  &[data-docs='expired'] { background: $danger; }
 }
 
 // ── Captains view: the table ─────────────────────────────────────────────────
@@ -149,6 +186,51 @@ $blue-soft: var(--d3-blue-50);
 }
 
 .rdl-docs-pct { min-width: 36px; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+// TAS-3849: vehicle, category, documents badge, rating.
+.rdl-vehicle { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.rdl-vehicle-name { font-weight: 700; white-space: nowrap; }
+.rdl-phone { font-variant-numeric: tabular-nums; }
+
+.rdl-cat {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: $soft;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rdl-docs-cell { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+
+.rdl-docs-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &.is-ok { background: $ok-soft; color: $ok-text; }
+  &.is-warn { background: $warn-soft; color: $warn-text; }
+  &.is-bad { background: $danger-soft; color: $danger; }
+}
+
+// Under a badge the completion is secondary (grey); alone it keeps its tone and bar as before.
+.rdl-docs-badge + .rdl-docs .rdl-docs-pct { color: $sub; font-weight: 700; }
+
+.rdl-rating { white-space: nowrap; }
+.rdl-rating .rdl-meta { display: block; }
+.rdl-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+
+  i-tabler { color: var(--d3-amber-500, #f59e0b); }
+}
 
 .rdl-live {
   display: inline-flex;

@@ -19,6 +19,11 @@ export interface RideFinanceError {
 
 export const RIDE_ADMIN_NOT_CONFIGURED = 'RIDE_ADMIN_NOT_CONFIGURED';
 export const ADMIN_TRIPS_FILTER_INVALID = 'ADMIN_TRIPS_FILTER_INVALID';
+/** The finance relay's own code for a bad period / range (BUG-4700). */
+export const ADMIN_FINANCE_FILTER_INVALID = 'ADMIN_FINANCE_FILTER_INVALID';
+/** TAS-3889: an unknown zone (404) or category (400), on the dashboard and the exports alike. */
+export const ZONE_NOT_FOUND = 'ZONE_NOT_FOUND';
+export const CATEGORY_NOT_AVAILABLE = 'CATEGORY_NOT_AVAILABLE';
 
 export function parseRideFinanceError(err: unknown, body?: Record<string, unknown> | null): RideFinanceError {
   const http = err instanceof HttpErrorResponse ? err : null;
@@ -31,7 +36,10 @@ export function parseRideFinanceError(err: unknown, body?: Record<string, unknow
   });
 
   if (errorCode === RIDE_ADMIN_NOT_CONFIGURED) return make('unavailable', 'unavailable');
-  if (errorCode === ADMIN_TRIPS_FILTER_INVALID) return make('filter', 'filterInvalid');
+  if (errorCode === ADMIN_TRIPS_FILTER_INVALID || errorCode === ADMIN_FINANCE_FILTER_INVALID) return make('filter', 'filterInvalid');
+  // Checked before the status: ZONE_NOT_FOUND is a 404 and would otherwise read as a server error.
+  if (errorCode === ZONE_NOT_FOUND) return make('filter', 'zoneNotFound');
+  if (errorCode === CATEGORY_NOT_AVAILABLE) return make('filter', 'categoryNotAvailable');
   if (status === 403) return make('forbidden', 'forbidden');
   if (status === 400) return make('filter', 'filterInvalid');
   if (status === 0) return make('general', 'network');

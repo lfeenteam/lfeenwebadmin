@@ -1,8 +1,10 @@
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
+import { Observable } from 'rxjs';
+import { dataIntegrationErrorMessage } from '../data-integration-errors';
 
 export interface DataIntegrationNoteDialogData {
   /** Translation keys (or translated text). */
@@ -18,6 +20,14 @@ export interface DataIntegrationNoteDialogData {
   singleLine?: boolean;
   value?: string;
   maxLength: number;
+  /**
+   * BUG-5081: the dialog sends the step itself. It stays open (busy, can't be dismissed) until the reply:
+   * success closes it with the text; a failure shows the error inside it and keeps the text for a retry.
+   * Without it the dialog closes at once with the text (the caller sends the step).
+   */
+  submit?: (text: string) => Observable<unknown>;
+  /** A failure a retry can't fix (the request changed elsewhere): the dialog closes with undefined instead. */
+  closeOnError?: (err: unknown) => boolean;
 }
 
 export const NOTE_DIALOG_A11Y = { ariaLabelledBy: 'di-note-title', ariaDescribedBy: 'di-note-message' } as const;
@@ -35,7 +45,7 @@ export const NOTE_DIALOG_A11Y = { ariaLabelledBy: 'di-note-title', ariaDescribed
       <div class="d3c__body">
         <div class="d3c__head">
           <span class="d3c__icon"><i-tabler [name]="data.icon"></i-tabler></span>
-          <button type="button" class="d3c__close" (click)="ref.close()" [attr.aria-label]="'common.close' | translate">
+          <button type="button" class="d3c__close" [disabled]="saving" (click)="dismiss()" [attr.aria-label]="'common.close' | translate">
             <i-tabler name="x"></i-tabler>
           </button>
         </div>
@@ -49,19 +59,25 @@ export const NOTE_DIALOG_A11Y = { ariaLabelledBy: 'di-note-title', ariaDescribed
             @if (!data.required) { <span class="di-optional">({{ 'd3.dataIntegration.dialog.optional' | translate }})</span> }
           </label>
           @if (data.singleLine) {
-            <input id="di-note-input" type="text" autocomplete="off" [maxlength]="data.maxLength"
+            <input id="di-note-input" type="text" autocomplete="off" [maxlength]="data.maxLength" [readonly]="saving"
                    [(ngModel)]="text" (keydown.enter)="confirm()" cdkFocusInitial />
           } @else {
-            <textarea id="di-note-input" rows="4" [maxlength]="data.maxLength" [(ngModel)]="text" cdkFocusInitial></textarea>
+            <textarea id="di-note-input" rows="4" [maxlength]="data.maxLength" [readonly]="saving"
+                      [(ngModel)]="text" cdkFocusInitial></textarea>
           }
           <small class="di-counter">{{ text.length }} / {{ data.maxLength }}</small>
         </div>
+        @if (error) {
+          <p class="d3c__error" role="alert"><i-tabler name="alert-circle"></i-tabler><span>{{ error }}</span></p>
+        }
       </div>
       <div class="d3c__footer">
-        <button type="button" class="d3c__btn d3c__btn--primary" [disabled]="blocked" (click)="confirm()">
+        <button type="button" class="d3c__btn d3c__btn--primary" [class.is-busy]="saving" [attr.aria-busy]="saving"
+                [disabled]="blocked" (click)="confirm()">
+          @if (saving) { <span class="d3c__spin" aria-hidden="true"></span> }
           {{ data.confirmLabel | translate }}
         </button>
-        <button type="button" class="d3c__btn d3c__btn--ghost" (click)="ref.close()">{{ 'common.cancel' | translate }}</button>
+        <button type="button" class="d3c__btn d3c__btn--ghost" [disabled]="saving" (click)="dismiss()">{{ 'common.cancel' | translate }}</button>
       </div>
     </section>
   `,
@@ -79,14 +95,49 @@ export const NOTE_DIALOG_A11Y = { ariaLabelledBy: 'di-note-title', ariaDescribed
 export class DataIntegrationNoteDialogComponent {
   readonly ref = inject(MatDialogRef<DataIntegrationNoteDialogComponent, string | undefined>);
   readonly data = inject<DataIntegrationNoteDialogData>(MAT_DIALOG_DATA);
+  private readonly translate = inject(TranslateService);
+  /** Whatever the caller set (Esc / backdrop), restored after a send. */
+  private readonly baseDisableClose = !!this.ref.disableClose;
   text = this.data.value ?? '';
+  saving = false;
+  error: string | null = null;
 
   get blocked(): boolean {
-    return this.data.required && !this.text.trim();
+    return this.saving || (this.data.required && !this.text.trim());
+  }
+
+  dismiss(): void {
+    if (!this.saving) this.ref.close();
   }
 
   confirm(): void {
     if (this.blocked) return;
-    this.ref.close(this.text.trim());
+    const text = this.text.trim();
+    if (!this.data.submit) {
+      this.ref.close(text);
+      return;
+    }
+    this.setSaving(true);
+    this.error = null;
+    this.data.submit(text).subscribe({
+      next: () => {
+        this.setSaving(false);
+        this.ref.close(text);
+      },
+      error: (err: unknown) => {
+        this.setSaving(false);
+        if (this.data.closeOnError?.(err)) {
+          this.ref.close();
+          return;
+        }
+        this.error = dataIntegrationErrorMessage(err, this.translate, 'd3.dataIntegration.errors.actionFailed');
+      },
+    });
+  }
+
+  /** While sending: no Esc / backdrop / X / cancel, so the reply always lands in the open dialog. */
+  private setSaving(on: boolean): void {
+    this.saving = on;
+    this.ref.disableClose = on || this.baseDisableClose;
   }
 }

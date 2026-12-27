@@ -15,6 +15,12 @@ export interface RideFinanceQuery {
   from?: string | null;
   /** yyyy-MM-dd (Riyadh day, included); only with period = custom. */
   to?: string | null;
+  /**
+   * TAS-3889: quote zone code and vehicle category key, the same meaning as the exports. They narrow
+   * money, byPaymentMethod and electronicPayments; ledger and riderDebts stay an unfiltered snapshot.
+   */
+  zone?: string | null;
+  category?: string | null;
 }
 
 /** The completed trips of the period that carry a money split (TAS-3683). */
@@ -25,6 +31,11 @@ export interface RideFinanceMoney {
   vatHalalas: number;
   commissionHalalas: number;
   driverNetHalalas: number;
+  /**
+   * TAS-3889: commission ÷ fare before VAT × 100, one decimal, from the relay; null when the fare is 0.
+   * Left out (undefined) by a relay older than REL-0942, and then the page works it out itself.
+   */
+  averageCommissionPercent?: number | null;
 }
 
 export type RidePaymentMethodKey = 'cash' | 'transfer' | 'card' | string;
@@ -45,6 +56,11 @@ export interface RideFinanceLedger {
   /** Sum of the positive balances: what Lfeen owes captains (card trips, mostly). */
   owedToDriversHalalas: number;
   driversOwed: number;
+  /**
+   * TAS-3889: owedToDrivers − owedByDrivers from the relay (> 0 Lfeen owes captains). Left out by a
+   * relay older than REL-0942, and then the page works it out itself.
+   */
+  netHalalas?: number;
 }
 
 export type RideRiderDebtReason = 'trip_balance' | 'cancellation_fee' | 'trip_fare' | string;
@@ -70,6 +86,11 @@ export interface RideFinanceElectronicPayments {
   pendingCount: number;
   failedHalalas: number;
   failedCount: number;
+  /**
+   * TAS-3889: paid ÷ (paid + pending + failed) × 100 by count, from the relay; null when there are no
+   * links. Left out by a relay older than REL-0942, and then the page works it out itself.
+   */
+  paidRatePercent?: number | null;
 }
 
 export interface RideFinanceDashboard {

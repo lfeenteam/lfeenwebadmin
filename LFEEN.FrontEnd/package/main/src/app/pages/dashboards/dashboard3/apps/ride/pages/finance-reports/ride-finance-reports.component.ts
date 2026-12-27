@@ -16,7 +16,7 @@ import {
 } from '../../interfaces/ride-finance.model';
 import { RIDE_FINANCE_LOCAL_DATA, RideFinanceApi } from '../../services/ride-finance.service';
 import { RideFinanceError, parseRideFinanceError } from '../../utils/ride-finance-errors';
-import { defaultExportFileName, exportRangeProblem, percentOf, percentText, sar } from '../../utils/ride-finance-normalize';
+import { defaultExportFileName, exportRangeProblem, percentOf, percentText, reportsQuery, sar } from '../../utils/ride-finance-normalize';
 import { daysInRange, riyadhToday, shiftDay } from '../../utils/ride-trips-normalize';
 
 type DownloadState = 'idle' | 'busy' | 'done';
@@ -50,7 +50,7 @@ export const RIDE_FINANCE_REPORTS: ReportView[] = [
 /**
  * TAS-3724 (design A-037): Lfeen Ride's financial reports. One range (+ zone / category) for four CSV
  * files the relay builds (UTF-8 with BOM, headers in the admin's language), and the fare by payment
- * method for the same range. Read only (RideFinance.View).
+ * method for the same range, zone and category (TAS-3889). Read only (RideFinance.View).
  */
 @Component({
   selector: 'app-ride-finance-reports',
@@ -92,7 +92,7 @@ export class RideFinanceReportsComponent {
 
   readonly summary = signal<RideFinanceDashboard | null>(null);
   readonly summaryStatus = signal<'loading' | 'ready' | 'error'>('loading');
-  private summary$ = new Subject<{ from: string; to: string }>();
+  private summary$ = new Subject<RideFinanceExportFilter>();
 
   readonly rangeProblem = computed(() => exportRangeProblem(this.from(), this.to()));
   readonly days = computed(() => (this.rangeProblem() ? 0 : daysInRange(this.from(), this.to())));
@@ -125,9 +125,10 @@ export class RideFinanceReportsComponent {
 
     this.summary$
       .pipe(
-        switchMap(({ from, to }) => {
+        switchMap((filter) => {
           this.summaryStatus.set('loading');
-          return this.api.dashboard({ period: 'custom', from, to }).pipe(
+          // TAS-3889: the chart follows the zone and category too, like the four files.
+          return this.api.dashboard(reportsQuery(filter)).pipe(
             map((d) => ({ d, err: null as RideFinanceError | null })),
             catchError((err) => of({ d: null, err: parseRideFinanceError(err) }))
           );
@@ -141,6 +142,12 @@ export class RideFinanceReportsComponent {
           return;
         }
         if (err?.target === 'unavailable' || err?.target === 'forbidden') this.blocked.set(err.target);
+        else if (err?.target === 'filter') {
+          // A refused zone / category: say why under the filters, and drop the figures of the previous
+          // filter so the chart never shows one zone's money under another zone's name.
+          this.filterError.set(err);
+          this.summary.set(null);
+        }
         this.summaryStatus.set('error');
       });
     this.loadSummary();
@@ -153,18 +160,32 @@ export class RideFinanceReportsComponent {
   }
 
   setZone(code: string | null): void {
+    if (code === this.zone()) return;
     this.zone.set(code);
     this.filterError.set(null);
+    this.loadSummary();
   }
 
   setCategory(code: string | null): void {
+    if (code === this.category()) return;
     this.category.set(code);
     this.filterError.set(null);
+    this.loadSummary();
   }
 
   loadSummary(): void {
     if (this.rangeProblem()) return;
-    this.summary$.next({ from: this.from(), to: this.to() });
+    this.summary$.next(this.filter());
+  }
+
+  /** What the chart covers: the picked zone / category, else all of them. */
+  chartScope(): string {
+    const zone = this.zone();
+    const category = this.category();
+    if (!zone && !category) return this.translate.instant('d3.ride.finance.reports.allZonesCategories');
+    const z = zone ? this.zoneName(zone) : this.translate.instant('d3.ride.finance.reports.allZones');
+    const c = category ? this.categoryName(category) : this.translate.instant('d3.ride.finance.reports.allCategories');
+    return `${z} · ${c}`;
   }
 
   stateOf(kind: RideFinanceExportKind): DownloadState {

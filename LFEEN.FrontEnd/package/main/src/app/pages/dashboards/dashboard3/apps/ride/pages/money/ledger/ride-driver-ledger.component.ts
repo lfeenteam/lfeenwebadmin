@@ -7,6 +7,7 @@ import { ToastrService } from 'ngx-toastr';
 import { Subscription } from 'rxjs';
 import { distinctUntilChanged, map } from 'rxjs/operators';
 import { hasPermission } from 'src/app/guards/page-access';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { LoginService } from '../../../../../services/login/login.service';
 import { RIDE_MONEY_RULES, RideDriverLedger, RideLedgerEntry } from '../../../interfaces/ride-money.model';
 import { RideMoneyApi } from '../../../services/ride-money.service';
@@ -32,7 +33,7 @@ type LedgerForm = 'payment' | 'adjustment' | null;
 @Component({
   selector: 'app-ride-driver-ledger',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule, RideRiyalComponent],
+  imports: [TranslateModule, AppPluralPipe, TablerIconsModule, RideRiyalComponent],
   templateUrl: './ride-driver-ledger.component.html',
   styleUrls: ['../../safety/ride-safety.component.scss', '../ride-money.component.scss', './ride-driver-ledger.component.scss'],
 })

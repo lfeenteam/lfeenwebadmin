@@ -1,4 +1,5 @@
 import { TranslateService } from '@ngx-translate/core';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 /** TAS-3673: display helpers shared by the lost items & complaints list and one case's page. */
 
@@ -17,10 +18,11 @@ export function rideSupportAge(translate: TranslateService, fromUtc: string | nu
   const t = Date.parse(fromUtc ?? '');
   if (Number.isNaN(t)) return '';
   const m = Math.max(0, Math.floor((nowMs - t) / 60_000));
-  if (m < 60) return translate.instant('d3.ride.support.age.minutes', { n: Math.max(1, m) });
+  // Plural forms by count (BUG-4993): دقيقة، ساعتين، 3 ساعات، 11 ساعة / 1 h, 3 h.
+  if (m < 60) return translatePlural(translate, 'd3.ride.support.age.minutes', Math.max(1, m));
   const h = Math.floor(m / 60);
-  if (h < 24) return translate.instant('d3.ride.support.age.hours', { n: h });
-  return translate.instant('d3.ride.support.age.days', { n: Math.floor(h / 24) });
+  if (h < 24) return translatePlural(translate, 'd3.ride.support.age.hours', h);
+  return translatePlural(translate, 'd3.ride.support.age.days', Math.floor(h / 24));
 }
 
 /** The captain's answer applies to a rider's lost item only. */

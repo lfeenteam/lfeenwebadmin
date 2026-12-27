@@ -5,6 +5,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
 import { Observable } from 'rxjs';
 import { hasPermission } from 'src/app/guards/page-access';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { LoginService } from '../../../../../services/login/login.service';
 import { RIDE_MONEY_RULES, RideDebtLimitValues, RideDebtLimits } from '../../../interfaces/ride-money.model';
 import { RideMoneyApi } from '../../../services/ride-money.service';
@@ -26,7 +27,7 @@ type LimitTarget = string;
 @Component({
   selector: 'app-ride-money-limits',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule, RideRiyalComponent],
+  imports: [TranslateModule, AppPluralPipe, TablerIconsModule, RideRiyalComponent],
   templateUrl: './ride-money-limits.component.html',
   styleUrls: ['../../safety/ride-safety.component.scss', '../ride-money.component.scss', './ride-money-limits.component.scss'],
 })

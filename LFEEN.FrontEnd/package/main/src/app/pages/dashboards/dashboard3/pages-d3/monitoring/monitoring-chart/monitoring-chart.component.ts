@@ -9,7 +9,7 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import { ThemeService } from 'src/app/services/theme.service';
 import { MonitoringSeriesPoint, P95_GOOD_MS, P95_WARN_MS } from '../monitoring.model';
-import { axisLabelsForWidth, fmtHourLabel, fmtInt, fmtMs } from '../monitoring-format';
+import { axisLabelsForWidth, countAxis, fmtHourLabel, fmtInt, fmtMs } from '../monitoring-format';
 
 interface ChartOptions {
   series: ApexAxisChartSeries;
@@ -174,8 +174,9 @@ export class MonitoringChartComponent {
       grid: this.theme.color(GRID_TOKEN),
     };
 
-    // Requests get 25% headroom; the ms axis always has the 2 s line in view.
-    const reqMax = niceMax(Math.max(4, ...requests) * 1.25);
+    // Requests get 25% headroom in whole steps (BUG-4997); the ms axis always has the 2 s line in view.
+    const reqAxis = countAxis(Math.max(0, ...requests));
+    const reqMax = reqAxis.max;
     const msMax = niceMax(Math.max(MIN_MS_AXIS, ...p95, ...(showAvg ? avg : [])) * 1.05);
     // Error dots sit just above the base line, on the requests axis.
     const dotY = reqMax * 0.035;
@@ -189,7 +190,9 @@ export class MonitoringChartComponent {
     const colors = [c.requests, c.p95, ...(showAvg ? [c.avg] : []), ...(showErrors ? [c.error] : [])];
     const strokeWidths = [0, 2.5, ...(showAvg ? [2] : []), ...(showErrors ? [0] : [])];
     const dashes = [0, 0, ...(showAvg ? [5] : []), ...(showErrors ? [0] : [])];
-    const markerSizes = [0, 0, ...(showAvg ? [0] : []), ...(showErrors ? [5] : [])];
+    // A line can't be drawn through a single point: with one hour only, p95 / average show as dots (BUG-4997).
+    const lineMarker = points.length === 1 ? 5 : 0;
+    const markerSizes = [0, lineMarker, ...(showAvg ? [lineMarker] : []), ...(showErrors ? [5] : [])];
 
     const labelStyle = { colors: c.axis, fontSize: '11px', fontWeight: 600 };
     const animate = !reducedMotion() && points.length <= 48;
@@ -254,7 +257,7 @@ export class MonitoringChartComponent {
           seriesName: requestsName,
           min: 0,
           max: reqMax,
-          tickAmount: 4,
+          tickAmount: reqAxis.tickAmount,
           labels: { style: labelStyle, formatter: v => fmtInt(v, lang) },
         },
         {

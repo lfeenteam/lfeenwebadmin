@@ -83,6 +83,9 @@ export const RIDE_ROUTES: Routes = [
       { provide: RideDriversApi, useClass: RIDE_DRIVERS_LOCAL_DATA ? RideDriversLocalService : RideDriversHttpService },
       // TAS-3849: the captains view shows who is online now (drivers/live, the live map's API).
       { provide: RideLiveDriversApi, useClass: RIDE_LIVE_LOCAL_DATA ? RideLiveDriversLocalService : RideLiveDriversHttpService },
+      // TAS-3849: zone names and the zone filter (api/admin/ride/zones); without its permission the
+      // page falls back to the names drivers/live gives.
+      { provide: RideZonesApi, useClass: RIDE_ZONES_LOCAL_DATA ? RideZonesLocalService : RideZonesHttpService },
     ],
     children: (['approvals', 'captains'] as const).map((view) => ({
       path: view,

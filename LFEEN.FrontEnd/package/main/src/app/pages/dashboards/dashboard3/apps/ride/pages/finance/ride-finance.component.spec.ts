@@ -75,6 +75,19 @@ describe('RideFinanceComponent (TAS-3724, A-024)', () => {
     expect(el.querySelector('.rf-ring .rf-donut-center b')?.textContent?.trim()).toBe('84.8%');
   });
 
+  it('TAS-3889: shows the relay\'s average rate, paid rate and ledger net when it sends them', async () => {
+    api.dashboard.and.returnValue(of(toFinanceDashboard({
+      ...JSON.parse(JSON.stringify(DATA)),
+      money: { ...DATA.money, averageCommissionPercent: 19.9 },
+      ledger: { ...DATA.ledger, netHalalas: -5000 },
+      electronicPayments: { ...DATA.electronicPayments, paidRatePercent: 80 },
+    })));
+    const { component, el } = await open();
+    expect(component.figures()?.averageCommissionRate).toBe(19.9);
+    expect(el.querySelector('.rf-ring .rf-donut-center b')?.textContent?.trim()).toBe('80.0%');
+    expect(component.ledgerNet()).toEqual({ abs: 5000, key: 'driversOwe' });
+  });
+
   it('reads the period from the URL', async () => {
     await open('/finance?period=week');
     expect(api.dashboard).toHaveBeenCalledWith({ period: 'week' });

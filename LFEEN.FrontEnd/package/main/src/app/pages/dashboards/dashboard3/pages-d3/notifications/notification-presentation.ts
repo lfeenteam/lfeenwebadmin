@@ -44,6 +44,9 @@ const TYPE_PRESENTATION: Record<string, TypePresentation> = {
   // Superseded by DemoSignupOpened (the API no longer sends it) — kept so notifications
   // already stored with this type still render under Reviews (BUG-2876).
   DemoSignupCompleted:           { category: 'reviews',    icon: 'user-plus',        severity: 'info' },
+  // A host sent their old system's file and the request awaits the team (referenceType
+  // DataMigrationRequest, TAS-3894) — same icon as «طلبات نقل البيانات» in the menu (BUG-5127).
+  DataMigrationRequestOpened:    { category: 'reviews',    icon: 'file-import',      severity: 'warning' },
 };
 
 // Types with their own look that belong to no tab, so no tab's server filter changes (they show
@@ -136,6 +139,8 @@ const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> 
   // RideTripMismatchReported: referenceId = the report's id. There is no single-report endpoint, so
   // it opens the mismatch tab with that report marked (TAS-3734).
   TripMismatchReport:    id => ({ commands: ['ride', 'support'], queryParams: { tab: 'mismatch', report: id } }),
+  // DataMigrationRequestOpened: referenceId = the request's id — its detail page (TAS-3900, BUG-5127).
+  DataMigrationRequest:  id => ({ commands: ['data-migration-requests', id] }),
 };
 
 /** Reference types whose GUID must be looked up to reach the item itself. */

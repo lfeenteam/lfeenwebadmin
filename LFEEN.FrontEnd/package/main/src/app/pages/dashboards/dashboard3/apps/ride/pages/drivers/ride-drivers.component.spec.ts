@@ -5,10 +5,12 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { delay, map } from 'rxjs/operators';
+import { RideDriverListItem } from '../../interfaces/ride-drivers.model';
 import { RideLiveDriver, RideLivePage } from '../../interfaces/ride-live-drivers.model';
 import { RideLiveDriversApi } from '../../services/ride-live-drivers.service';
+import { RideZonesApi } from '../../services/ride-zones.service';
 import { RideDriversApi, RideDriversLocalService, RideDriversQueue } from '../../services/ride-drivers.service';
-import { RideDriversComponent, readState } from './ride-drivers.component';
+import { RideDriversComponent, countOf, readState } from './ride-drivers.component';
 
 /** The local source answers after 300 ms. */
 const WAIT = 350;
@@ -23,6 +25,17 @@ function livePage(): RideLivePage {
     items: [driver('d-1005', 'online'), driver('d-1006', 'busy', 't-88231'), driver('d-1011', 'busy')],
     pageNumber: 1, pageSize: 200, totalCount: 3, totalPages: 1, isCapped: false, locationsAvailable: true,
     staleAfterSeconds: 30, generatedAtUtc: '2026-12-23T08:00:00Z',
+  };
+}
+
+/** A list row with nothing but the required fields (an older relay's answer). */
+function emptyRow(): RideDriverListItem {
+  return {
+    driverId: 'x', name: '—', nameAr: null, nameEn: null, identityVerified: null, statusKey: 'approved', plateNumber: null,
+    vehicleLabel: null, atUtc: null, renewalPending: false, cityZoneCode: null, documentsPercent: null,
+    vehicleMake: null, vehicleModel: null, vehicleYear: null, categoryKey: null, categoryNameAr: null, categoryNameEn: null,
+    documentsStatus: null, nearestExpiryDocType: null, nearestExpiresOn: null, nearestExpiresInDays: null,
+    phone: null, availability: null, rating: null, tripCount: null,
   };
 }
 
@@ -47,6 +60,7 @@ describe('RideDriversComponent (TAS-3518)', () => {
     prepare?: (api: RideDriversLocalService) => void,
     view: 'approvals' | 'captains' = 'approvals',
     beforeCreate?: () => void,
+    extraProviders: unknown[] = [],
   ) {
     query = new BehaviorSubject(convertToParamMap(params));
     api = new RideDriversLocalService();
@@ -67,6 +81,7 @@ describe('RideDriversComponent (TAS-3518)', () => {
         { provide: RideLiveDriversApi, useValue: liveApi },
         { provide: ActivatedRoute, useValue: { queryParamMap: query, snapshot: { data: { driversView: view } } } },
         { provide: Router, useValue: { navigate } },
+        ...(extraProviders as never[]),
       ],
     });
     beforeCreate?.();
@@ -85,7 +100,7 @@ describe('RideDriversComponent (TAS-3518)', () => {
     setup();
     tick(WAIT);
     fixture.detectChanges();
-    expect(component.state()).toEqual({ view: 'approvals', filter: 'pending_review', q: '', page: 1 });
+    expect(component.state()).toEqual({ view: 'approvals', filter: 'pending_review', q: '', page: 1, zone: null, category: null, docs: null });
     expect(rows().length).toBe(3);
     expect(status).toHaveBeenCalledTimes(1);
     expect(list).toHaveBeenCalledTimes(1); // no counting from the frontend
@@ -120,10 +135,10 @@ describe('RideDriversComponent (TAS-3518)', () => {
   }));
 
   it('shows each captain as a card and adds the next page with "Show more"', fakeAsync(() => {
-    const item = (i: number) => ({
-      driverId: `d${i}`, name: `كابتن ${i}`, nameAr: `كابتن ${i}`, nameEn: null, identityVerified: i !== 3,
-      statusKey: 'pending_review', plateNumber: `ا ب ${i}`, vehicleLabel: null, atUtc: null, renewalPending: false,
-      cityZoneCode: null, documentsPercent: null,
+    const item = (i: number): RideDriverListItem => ({
+      ...emptyRow(),
+      driverId: `d${i}`, name: `كابتن ${i}`, nameAr: `كابتن ${i}`, identityVerified: i !== 3,
+      statusKey: 'pending_review', plateNumber: `ا ب ${i}`,
     });
     const page = (n: number, from: number, count: number) => of({
       items: Array.from({ length: count }, (_, k) => item(from + k)), totalCount: 25, pageNumber: n, pageSize: 20, counts: null,
@@ -177,8 +192,8 @@ describe('RideDriversComponent (TAS-3518)', () => {
     tick(WAIT);
     fixture.detectChanges();
     expect(el().querySelector('.rdl-table')).not.toBeNull();
-    expect(el().querySelectorAll('.rdl-kpi').length).toBe(4);
-    expect(el().querySelector('.rdl-kpi-value')?.textContent?.trim()).toBe('3'); // 1 available + 2 busy
+    expect(el().querySelectorAll('.rdl-kpis.is-live .rdl-kpi').length).toBe(4);
+    expect(el().querySelector('.rdl-kpis.is-live .rdl-kpi-value')?.textContent?.trim()).toBe('3'); // 1 available + 2 busy
     const row = (id: string) => rows()[component.rows().findIndex((r) => r.driverId === id)];
     expect(row('d-1005').querySelector('.rdl-live')?.getAttribute('data-live')).toBe('online');
     expect(row('d-1006').querySelector('.rdl-live')?.getAttribute('data-live')).toBe('trip'); // busy with a trip id
@@ -201,7 +216,7 @@ describe('RideDriversComponent (TAS-3518)', () => {
     tick(WAIT);
     fixture.detectChanges();
     expect(component.live()).toBeNull();
-    expect(el().querySelector('.rdl-kpis')).toBeNull();
+    expect(el().querySelector('.rdl-kpis.is-live')).toBeNull();
     expect(rows()[0].querySelector('.rdl-live')).toBeNull();
     expect(rows().length).toBe(4);
     flush();
@@ -267,7 +282,8 @@ describe('RideDriversComponent (TAS-3518)', () => {
   }));
 
   it('falls back to the view\'s first filter for an unknown status in the URL', () => {
-    expect(readState(convertToParamMap({ status: 'pending_review', page: '-3' }), 'captains')).toEqual({ view: 'captains', filter: 'approved', q: '', page: 1 });
+    expect(readState(convertToParamMap({ status: 'pending_review', page: '-3' }), 'captains'))
+      .toEqual({ view: 'captains', filter: 'approved', q: '', page: 1, zone: null, category: null, docs: null });
     expect(readState(convertToParamMap({ status: 'renewal_pending' }), 'approvals').filter).toBe('renewal_pending');
   });
 
@@ -309,6 +325,245 @@ describe('RideDriversComponent (TAS-3518)', () => {
     expect(component.ago(before(60))).toBe('1 hour ago');
     expect(component.ago(before(120))).toBe('2 hours ago');
     expect(component.ago(before(48 * 60))).toBe('2 days ago');
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  // ── TAS-3849: the rest of the redesign ────────────────────────────────────
+
+  it('TAS-3849: shows the summary cards from drivers/summary (captains only)', fakeAsync(() => {
+    const summary = spyOn(RideDriversLocalService.prototype, 'summary').and.callThrough();
+    setup({}, undefined, 'captains');
+    expect(summary).toHaveBeenCalledTimes(1);
+    const cards = el().querySelectorAll('.rdl-kpis.is-summary .rdl-kpi');
+    // approved, suspended, expiring, expired, requests.
+    expect(cards.length).toBe(5);
+    // Local data: 4 approved (d-1005, d-1006, d-1010, d-1011), 1 suspended.
+    expect(cards[0].querySelector('.rdl-kpi-value')?.textContent?.trim()).toBe('4');
+    expect(cards[1].querySelector('.rdl-kpi-value')?.textContent?.trim()).toBe('1');
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: the approvals view asks nothing of drivers/summary', fakeAsync(() => {
+    const summary = spyOn(RideDriversLocalService.prototype, 'summary').and.callThrough();
+    setup();
+    expect(summary).not.toHaveBeenCalled();
+    expect(el().querySelector('.rdl-kpis.is-summary')).toBeNull();
+    expect(el().querySelector('.rdl-filters')).toBeNull();
+    flush();
+  }));
+
+  it('TAS-3849: a failed summary hides its cards only; the list still works', fakeAsync(() => {
+    setup({}, (a) => spyOn(a, 'summary').and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 }))), 'captains');
+    expect(component.summary()).toBeNull();
+    expect(el().querySelector('.rdl-kpis.is-summary')).toBeNull();
+    expect(rows().length).toBe(4);
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: hides a card the relay sends no number for', fakeAsync(() => {
+    setup({}, (a) => spyOn(a, 'summary').and.returnValue(of({
+      statusCounts: {}, approvedThisMonth: 42, documentsExpiringIn30Days: null, documentsExpiringIn7Days: null,
+      documentsExpired: 9, vehicleChangePending: null, renewalPending: null,
+    })), 'captains');
+    const cards = el().querySelectorAll('.rdl-kpis.is-summary .rdl-kpi');
+    expect(cards.length).toBe(1); // expired only: no status counts at all
+    expect(cards[0].querySelector('.rdl-kpi-value')?.textContent?.trim()).toBe('9');
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: a status the relay leaves out of statusCounts / counts is 0 (suspended card and tab)', fakeAsync(() => {
+    setup({}, (a) => {
+      spyOn(a, 'summary').and.returnValue(of({
+        statusCounts: { approved: 9, onboarding: 1 }, approvedThisMonth: 3, documentsExpiringIn30Days: 0, documentsExpiringIn7Days: 0,
+        documentsExpired: 0, vehicleChangePending: 0, renewalPending: 1,
+      }));
+      const real = a.list.bind(a);
+      spyOn(a, 'list').and.callFake((q) => real(q).pipe(map((p) => ({ ...p, counts: { approved: 9 } }))));
+    }, 'captains');
+    const values = Array.from(el().querySelectorAll('.rdl-kpis.is-summary .rdl-kpi-value')).map((v) => v.textContent?.trim());
+    expect(values).toEqual(['9', '0', '0', '0', '1']); // approved, suspended, expiring, expired, pending
+    expect(component.count('suspended')).toBe('0');
+    expect(component.count('approved')).toBe('9');
+    expect(component.count('closed')).toBeNull(); // not a counted status: stays unknown
+    expect(component.count('all')).toBeNull();
+    expect(countOf({}, 'suspended')).toBeNull(); // nothing arrived yet
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: the zone / category / documents filters go to the URL and the request', fakeAsync(() => {
+    const list = spyOn(RideDriversLocalService.prototype, 'list').and.callThrough();
+    setup({}, undefined, 'captains');
+    component.setExtraFilter('docs', 'expired');
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: jasmine.objectContaining({ docs: 'expired' }) }));
+    expect(list.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ documents: 'expired' }));
+    // d-1006 is not "expired" (its active car is valid); d-1010's insurance expired.
+    expect(component.rows().map((r) => r.driverId)).toEqual(['d-1010']);
+
+    component.setExtraFilter('category', 'comfort');
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(list.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ documents: 'expired', category: 'comfort' }));
+    expect(rows().length).toBe(0);
+    expect(el().querySelector('.rdl-empty')).not.toBeNull();
+
+    component.clearExtraFilters();
+    tick(WAIT);
+    fixture.detectChanges();
+    const last = list.calls.mostRecent().args[0];
+    expect(last.documents).toBeUndefined();
+    expect(last.category).toBeUndefined();
+    expect(rows().length).toBe(4);
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: reads the extra filters from the URL for captains only', () => {
+    const p = convertToParamMap({ zone: 'riyadh', category: 'economy', docs: 'expiring' });
+    expect(readState(p, 'captains')).toEqual(jasmine.objectContaining({ zone: 'riyadh', category: 'economy', docs: 'expiring' }));
+    expect(readState(p, 'approvals')).toEqual(jasmine.objectContaining({ zone: null, category: null, docs: null }));
+    expect(readState(convertToParamMap({ docs: 'whatever' }), 'captains').docs).toBeNull();
+  });
+
+  it('TAS-3849: the table shows vehicle, category, documents badge and phone; hides the empty rating column', fakeAsync(() => {
+    setup({}, undefined, 'captains');
+    tick(WAIT);
+    fixture.detectChanges();
+    const head = Array.from(el().querySelectorAll('.rdl-table thead th')).map((th) => th.getAttribute('data-col'));
+    expect(head).toContain('vehicle');
+    expect(head).toContain('category');
+    expect(head).toContain('documents');
+    expect(head).not.toContain('rating'); // no rating / trips in the local list
+    const row = (id: string) => rows()[component.rows().findIndex((r) => r.driverId === id)];
+    expect(row('d-1005').textContent).toContain('هيونداي إلنترا 2022');
+    expect(row('d-1005').querySelector('.rdl-cat')?.textContent?.trim()).toBe('عائلي XL');
+    expect(row('d-1005').querySelector('.rdl-phone')).not.toBeNull();
+    expect(row('d-1005').querySelector('.rdl-docs-badge')?.classList).toContain('is-ok');
+    expect(row('d-1010').querySelector('.rdl-docs-badge')?.classList).toContain('is-bad');
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: shows the rating column once the relay sends a rating', fakeAsync(() => {
+    setup({}, (a) => {
+      const real = a.list.bind(a);
+      spyOn(a, 'list').and.callFake((q) => real(q).pipe(map((p) => ({
+        ...p, items: p.items.map((r, i) => (i === 0 ? { ...r, rating: 4.83, tripCount: 1240 } : r)),
+      }))));
+    }, 'captains');
+    expect(el().querySelector('.rdl-table thead th[data-col="rating"]')).not.toBeNull();
+    expect(rows()[0].querySelector('.rdl-stars')?.textContent?.trim()).toBe('4.8');
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: the documents badge reads the state and the nearest expiry', fakeAsync(() => {
+    setup({}, undefined, 'captains');
+    const t = TestBed.inject(TranslateService);
+    t.setTranslation('ar', { d3: { ride: { drivers: {
+      docs: { driving_license: 'رخصة القيادة' },
+      board: { docs: {
+        valid: 'سارية',
+        expired: { withDoc: '{{doc}} منتهية', noDoc: 'وثيقة منتهية' },
+        expiring: { withDoc: '{{doc}} تنتهي قريبًا', noDoc: 'وثيقة تنتهي قريبًا' },
+        today: { withDoc: '{{doc}} تنتهي اليوم', noDoc: 'وثيقة تنتهي اليوم' },
+        in: {
+          withDoc: { one: '{{doc}} تنتهي خلال يوم', two: '{{doc}} تنتهي خلال يومين', few: '{{doc}} تنتهي خلال {{count}} أيام', many: '{{doc}} تنتهي خلال {{count}} يومًا', other: '{{doc}} تنتهي خلال {{count}} يوم' },
+          noDoc: { one: 'تنتهي خلال يوم', two: 'تنتهي خلال يومين', few: 'تنتهي خلال {{count}} أيام', many: 'تنتهي خلال {{count}} يومًا', other: 'تنتهي خلال {{count}} يوم' },
+        },
+      } },
+    } } } });
+    t.use('ar');
+    const r = (extra: Partial<RideDriverListItem>) => ({ ...emptyRow(), ...extra });
+    expect(component.docsBadge(r({}))).toBeNull();
+    expect(component.docsBadge(r({ documentsStatus: 'valid' }))).toEqual({ tone: 'is-ok', text: 'سارية' });
+    expect(component.docsBadge(r({ documentsStatus: 'expiring', nearestExpiryDocType: 'driving_license', nearestExpiresInDays: 12 })))
+      .toEqual({ tone: 'is-warn', text: 'رخصة القيادة تنتهي خلال 12 يومًا' });
+    expect(component.docsBadge(r({ documentsStatus: 'expiring', nearestExpiresInDays: 2 }))?.text).toBe('تنتهي خلال يومين');
+    expect(component.docsBadge(r({ documentsStatus: 'expiring', nearestExpiresInDays: 0, nearestExpiryDocType: 'driving_license' }))?.text)
+      .toBe('رخصة القيادة تنتهي اليوم');
+    expect(component.docsBadge(r({ documentsStatus: 'expired', nearestExpiryDocType: 'driving_license' })))
+      .toEqual({ tone: 'is-bad', text: 'رخصة القيادة منتهية' });
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: the list\'s availability comes first; drivers/live only tells a trip from busy', fakeAsync(() => {
+    setup({}, undefined, 'captains');
+    tick(WAIT);
+    const r = (extra: Partial<RideDriverListItem>) => ({ ...emptyRow(), ...extra });
+    // d-1005 is online in drivers/live, but the list says offline: the list wins.
+    expect(component.liveOf(r({ driverId: 'd-1005', availability: 'offline' }))).toBe('offline');
+    expect(component.liveOf(r({ driverId: 'd-1006', availability: 'busy' }))).toBe('trip'); // trip id in drivers/live
+    expect(component.liveOf(r({ driverId: 'd-1011', availability: 'busy' }))).toBe('busy');
+    expect(component.liveOf(r({ driverId: 'd-9999', availability: 'online' }))).toBe('online');
+    // Without the list's availability: drivers/live decides as before.
+    expect(component.liveOf(r({ driverId: 'd-9999' }))).toBe('offline');
+    // Not approved: nothing.
+    expect(component.liveOf(r({ driverId: 'd-1005', statusKey: 'suspended', availability: 'online' }))).toBeNull();
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: shows the connection from the list even when drivers/live fails', fakeAsync(() => {
+    liveApi.live.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    setup({}, (a) => {
+      const real = a.list.bind(a);
+      spyOn(a, 'list').and.callFake((q) => real(q).pipe(map((p) => ({
+        ...p, items: p.items.map((x) => ({ ...x, availability: 'online' as const })),
+      }))));
+    }, 'captains');
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(component.live()).toBeNull();
+    expect(rows()[0].querySelector('.rdl-live')?.getAttribute('data-live')).toBe('online');
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: zone names come from the zones API, and its failure falls back to drivers/live', fakeAsync(() => {
+    const zones = { listZones: jasmine.createSpy('listZones').and.returnValue(of([
+      { code: 'riyadh', nameAr: 'منطقة الرياض', nameEn: 'Riyadh', isActive: true },
+      { code: 'jeddah', nameAr: 'جدة', nameEn: 'Jeddah', isActive: false },
+    ])) };
+    setup({}, undefined, 'captains', undefined, [{ provide: RideZonesApi, useValue: zones }]);
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(zones.listZones).toHaveBeenCalledTimes(1);
+    expect(component.zoneName('riyadh')).toBe('منطقة الرياض');
+    expect(component.zoneOptions().map((z) => z.code)).toEqual(jasmine.arrayWithExactContents(['riyadh', 'jeddah']));
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: zone names follow a language switch without a reload', fakeAsync(() => {
+    setup({}, undefined, 'captains');
+    tick(WAIT);
+    fixture.detectChanges();
+    const t = TestBed.inject(TranslateService);
+    t.use('ar');
+    expect(component.zoneName('riyadh')).toBe('الرياض');
+    t.use('en');
+    fixture.detectChanges();
+    expect(component.zoneName('riyadh')).toBe('Riyadh');
+    expect(component.zoneOptions()[0].name).toBe('Riyadh');
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: a refused zones API leaves the live names', fakeAsync(() => {
+    const zones = { listZones: jasmine.createSpy('listZones').and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 }))) };
+    setup({}, undefined, 'captains', undefined, [{ provide: RideZonesApi, useValue: zones }]);
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(component.zoneName('riyadh')).toBe('الرياض');
+    expect(rows().length).toBe(4);
     flush();
     discardPeriodicTasks();
   }));

@@ -13,6 +13,9 @@ $paper: var(--d3-ink-0);
 $ok: var(--d3-green-600);
 $ok-soft: var(--d3-green-50);
 $ok-line: var(--d3-green-200);
+// Text on $ok-soft: green-600 there is 3.15:1 (under WCAG AA 4.5), green-700 is 4.79:1 (BUG-4994).
+// Icons, dots and borders keep $ok.
+$ok-text: var(--d3-green-700);
 $danger: var(--d3-danger-text);
 $danger-soft: var(--d3-red-50);
 $danger-line: var(--d3-red-200);

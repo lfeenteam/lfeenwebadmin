@@ -4,7 +4,7 @@ import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../../../../environments/environment';
 import { RideDriverDetail, RideDriverPage } from '../interfaces/ride-drivers.model';
-import { toDriverDetail, toDriverPage, toServiceStatus } from '../utils/ride-drivers-normalize';
+import { toDriverDetail, toDriverPage, toDriversSummary, toServiceStatus } from '../utils/ride-drivers-normalize';
 import { RideDriversHttpService, RideDriversLocalService, RideDriversQueue } from './ride-drivers.service';
 
 describe('Ride drivers data (TAS-3518)', () => {
@@ -44,6 +44,37 @@ describe('Ride drivers data (TAS-3518)', () => {
       expect(b.request.params.get('search')).toBe('أ ب ج');
       expect(b.request.params.get('status')).toBe('renewal_pending');
       b.flush([]);
+    });
+
+    it('TAS-3849: sends the zone (as city), category and documents filters only when set', () => {
+      service.list({ status: 'approved', search: '', pageNumber: 1, pageSize: 20 }).subscribe();
+      const a = http.expectOne((r) => r.url === base);
+      expect(a.request.params.has('city')).toBeFalse();
+      expect(a.request.params.has('category')).toBeFalse();
+      expect(a.request.params.has('documents')).toBeFalse();
+      a.flush({ items: [] });
+
+      service.list({ status: 'approved', search: '', pageNumber: 1, pageSize: 20, zone: 'riyadh', category: 'economy', documents: 'expiring' }).subscribe();
+      const b = http.expectOne((r) => r.url === base);
+      expect(b.request.params.get('city')).toBe('riyadh');
+      expect(b.request.params.get('category')).toBe('economy');
+      expect(b.request.params.get('documents')).toBe('expiring');
+      b.flush({ items: [] });
+    });
+
+    it('TAS-3849: reads drivers/summary', () => {
+      let got: unknown;
+      service.summary().subscribe((s) => (got = s));
+      const req = http.expectOne(`${base}/summary`);
+      expect(req.request.method).toBe('GET');
+      req.flush({ success: true, data: {
+        statusCounts: { approved: 3418, suspended: 27 }, approvedThisMonth: 42, documentsExpiringIn30Days: 120,
+        documentsExpiringIn7Days: 18, documentsExpired: 9, vehicleChangePending: 4, renewalPending: 11,
+      } });
+      expect(got).toEqual({
+        statusCounts: { approved: 3418, suspended: 27 }, approvedThisMonth: 42, documentsExpiringIn30Days: 120,
+        documentsExpiringIn7Days: 18, documentsExpired: 9, vehicleChangePending: 4, renewalPending: 11,
+      });
     });
 
     it('opens files as blobs and encodes the id and the type', () => {
@@ -263,6 +294,37 @@ describe('Ride drivers data (TAS-3518)', () => {
       expect(toDriverPage({ items: [], counts: { pending_review: 3, rejected: '7' } }, 1, 20).counts).toEqual({ pending_review: 3, rejected: 7 });
       expect(toDriverPage({ items: [], statusCounts: [{ status: 'onboarding', count: 14 }, { status: 'x' }] }, 1, 20).counts).toEqual({ onboarding: 14 });
       expect(toDriverPage({ items: [], totalCount: 2 }, 1, 20).counts).toBeNull();
+    });
+
+    it('TAS-3849: reads the new row fields (REL-0957), and null for each one an older relay leaves out', () => {
+      const [row] = toDriverPage({ items: [{
+        driverId: 'd1', nameAr: 'ماجد', statusKey: 'approved', plateNumber: 'ح ط ي 6602',
+        vehicleMake: 'Toyota', vehicleModel: 'Camry', vehicleYear: 2022,
+        categoryKey: 'economy', categoryNameAr: 'اقتصادي', categoryNameEn: 'Economy',
+        documentsStatus: 'Expiring', nearestExpiryDocType: 'driving_license', nearestExpiresOn: '2027-01-08', nearestExpiresInDays: 12,
+        phone: '05•••••123', availabilityKey: 'busy', rating: 4.83, tripCount: 1240,
+      }] }, 1, 20).items;
+      expect(row).toEqual(jasmine.objectContaining({
+        vehicleMake: 'Toyota', vehicleModel: 'Camry', vehicleYear: 2022, vehicleLabel: 'Toyota Camry 2022',
+        categoryKey: 'economy', categoryNameAr: 'اقتصادي', categoryNameEn: 'Economy',
+        documentsStatus: 'expiring', nearestExpiryDocType: 'driving_license', nearestExpiresOn: '2027-01-08', nearestExpiresInDays: 12,
+        phone: '05•••••123', availability: 'busy', rating: 4.83, tripCount: 1240,
+      }));
+
+      const [old] = toDriverPage({ items: [{ driverId: 'd2', statusKey: 'approved', documentsStatus: 'unknown', availabilityKey: 'away' }] }, 1, 20).items;
+      expect(old).toEqual(jasmine.objectContaining({
+        vehicleMake: null, categoryKey: null, documentsStatus: null, nearestExpiresInDays: null,
+        phone: null, availability: null, rating: null, tripCount: null,
+      }));
+    });
+
+    it('TAS-3849: reads drivers/summary leniently', () => {
+      expect(toDriversSummary({})).toEqual({
+        statusCounts: {}, approvedThisMonth: null, documentsExpiringIn30Days: null, documentsExpiringIn7Days: null,
+        documentsExpired: null, vehicleChangePending: null, renewalPending: null,
+      });
+      expect(toDriversSummary({ statusCounts: [{ status: 'approved', count: 5 }], documentsExpired: '3' }))
+        .toEqual(jasmine.objectContaining({ statusCounts: { approved: 5 }, documentsExpired: 3 }));
     });
   });
 

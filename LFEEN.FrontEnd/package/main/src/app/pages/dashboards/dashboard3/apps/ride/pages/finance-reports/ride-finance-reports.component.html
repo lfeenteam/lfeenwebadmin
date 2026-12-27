@@ -154,16 +154,21 @@
         <div class="rr-chart-head">
           <span class="rr-report-icon is-sm"><i-tabler name="chart-bar" class="icon-16" aria-hidden="true"></i-tabler></span>
           <h3 class="rd-card-title">{{ 'd3.ride.finance.reports.chartTitle' | translate }}</h3>
-          <span class="rr-hint">{{ dayLabel(from()) }} – {{ dayLabel(to()) }} · {{ 'd3.ride.finance.reports.allZonesCategories' | translate }}</span>
+          <span class="rr-hint">{{ dayLabel(from()) }} – {{ dayLabel(to()) }} · {{ chartScope() }}</span>
         </div>
         @if (summaryStatus() === 'loading' && !summary()) {
           <div class="rr-bars" aria-hidden="true">
             @for (s of [1, 2, 3]; track s) { <span class="rd-skel" style="height: 28px"></span> }
           </div>
         } @else if (summaryStatus() === 'error' && !summary()) {
-          <p class="rr-muted">{{ 'd3.ride.finance.errors.general' | translate }}
-            <button type="button" class="rd-btn rd-btn-sm rd-btn-link" (click)="loadSummary()">{{ 'd3.ride.finance.retry' | translate }}</button>
-          </p>
+          @if (filterError()) {
+            <!-- A refused zone / category: the reason is under the filters; retrying the same filter would fail again. -->
+            <p class="rr-muted rr-chart-filter-error">{{ filterError()!.messageKey | translate }}</p>
+          } @else {
+            <p class="rr-muted">{{ 'd3.ride.finance.errors.general' | translate }}
+              <button type="button" class="rd-btn rd-btn-sm rd-btn-link" (click)="loadSummary()">{{ 'd3.ride.finance.retry' | translate }}</button>
+            </p>
+          }
         } @else if (summary()) {
           <div class="rr-bars" [class.is-reloading]="summaryStatus() === 'loading'">
             <div class="rr-total">
@@ -185,7 +190,6 @@
             }
           </div>
         }
-        <p class="rr-note"><i-tabler name="info-circle" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.reports.chartNote' | translate }}</p>
       </div>
 
       <p class="rr-note"><i-tabler name="info-circle" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.reports.footnote' | translate }}</p>

@@ -16,6 +16,30 @@ describe('parseRideFinanceError (TAS-3724)', () => {
     expect(e.message).toBe('Unknown zone: xyz');
   });
 
+  it('maps the finance relay\'s own ADMIN_FINANCE_FILTER_INVALID (400) to the filter', () => {
+    const e = parseRideFinanceError(http(400, { errorCode: 'ADMIN_FINANCE_FILTER_INVALID', message: 'Bad range' }));
+    expect(e.target).toBe('filter');
+    expect(e.messageKey).toBe('d3.ride.finance.errors.filterInvalid');
+    expect(e.message).toBe('Bad range');
+  });
+
+  it('TAS-3889: maps an unknown zone (404 ZONE_NOT_FOUND) to the filter, not to a server error', () => {
+    const e = parseRideFinanceError(http(404, { errorCode: 'ZONE_NOT_FOUND' }));
+    expect(e.target).toBe('filter');
+    expect(e.messageKey).toBe('d3.ride.finance.errors.zoneNotFound');
+  });
+
+  it('TAS-3889: maps an unknown category (400 CATEGORY_NOT_AVAILABLE) to the filter', () => {
+    const e = parseRideFinanceError(http(400, { errorCode: 'CATEGORY_NOT_AVAILABLE', message: 'الفئة غير متاحة' }));
+    expect(e.target).toBe('filter');
+    expect(e.messageKey).toBe('d3.ride.finance.errors.categoryNotAvailable');
+    expect(e.message).toBe('الفئة غير متاحة');
+  });
+
+  it('still reads a 404 without a known code as a server error', () => {
+    expect(parseRideFinanceError(http(404, null)).target).toBe('general');
+  });
+
   it('maps 403 to forbidden, 0 to network, anything else to general', () => {
     expect(parseRideFinanceError(http(403, null)).target).toBe('forbidden');
     expect(parseRideFinanceError(http(0, null)).messageKey).toBe('d3.ride.finance.errors.network');

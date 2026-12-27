@@ -1,7 +1,7 @@
 import {
-  RideCarInsurance, RideDriverCar, RideDriverDecision, RideDriverDetail, RideDriverDocument, RideDriverListItem, RideDriverPage,
-  RideDriverRenewal, RideDriverStep, RideDriverVehicle, RideDriversServiceStatus, RideStepProblem,
-  RideVehicleChange, RideVehicleChangeFile,
+  RIDE_DOCUMENTS_STATUSES, RideCarInsurance, RideDriverAvailability, RideDriverCar, RideDriverDecision, RideDriverDetail,
+  RideDriverDocument, RideDriverListItem, RideDriverPage, RideDriverRenewal, RideDriverStep, RideDriverVehicle,
+  RideDriversServiceStatus, RideDriversSummary, RideStepProblem, RideVehicleChange, RideVehicleChangeFile,
 } from '../interfaces/ride-drivers.model';
 import { RideVehicleCategory } from '../interfaces/ride-zones.model';
 import { toDriverMismatchSummary } from './ride-trip-mismatch-normalize';
@@ -99,6 +99,10 @@ export function toDriverListItem(raw: unknown): RideDriverListItem | null {
   // The relay sends nameAr / nameEn (TAS-3518, seen on the test site).
   const nameAr = str(o['nameAr'], core?.['nameAr']);
   const nameEn = str(o['nameEn'], core?.['nameEn']);
+  const make = str(o['vehicleMake'], o['make'], vehicle?.['make']);
+  const model = str(o['vehicleModel'], o['model'], vehicle?.['model']);
+  const year = num(o['vehicleYear'], o['year'], vehicle?.['year']);
+  const category = obj(o['category']);
   return {
     driverId: id,
     name: str(nameAr, o['fullName'], o['name'], o['displayName'], o['driverName'], core?.['fullName'], core?.['name'], core?.['displayName'], nameEn) ?? '—',
@@ -107,17 +111,49 @@ export function toDriverListItem(raw: unknown): RideDriverListItem | null {
     identityVerified: bool(o['identityVerified'], o['isVerified'], core?.['identityVerified'], core?.['isVerified']),
     statusKey: str(o['statusKey'], status?.['statusKey'], typeof o['status'] === 'string' ? o['status'] : null) ?? 'unknown',
     plateNumber: str(o['plateNumber'], vehicle?.['plateNumber']),
-    vehicleLabel: vehicleLabel({
-      make: str(o['make'], o['vehicleMake'], vehicle?.['make']),
-      model: str(o['model'], o['vehicleModel'], vehicle?.['model']),
-      year: num(o['year'], o['vehicleYear'], vehicle?.['year']),
-    }),
+    vehicleLabel: vehicleLabel({ make, model, year }),
     atUtc: str(o['statusChangedAtUtc'], o['submittedAtUtc'], o['submittedAt'], o['updatedAtUtc'], o['lastUpdatedAtUtc'], o['createdAtUtc']),
     renewalPending:
       bool(o['hasPendingRenewal'], o['renewalPending'], o['hasRenewalPending']) ??
       docs.some((d) => obj(obj(d)?.['renewal'])?.['status'] === 'pending'),
     cityZoneCode: str(o['cityZoneCode'], o['zoneCode']),
     documentsPercent: percent(num(o['documentsCompletionPercent'])),
+    vehicleMake: make,
+    vehicleModel: model,
+    vehicleYear: year,
+    categoryKey: str(o['categoryKey'], category?.['key'], vehicle?.['categoryKey']),
+    categoryNameAr: str(o['categoryNameAr'], category?.['nameAr'], vehicle?.['categoryNameAr']),
+    categoryNameEn: str(o['categoryNameEn'], category?.['nameEn'], vehicle?.['categoryNameEn']),
+    documentsStatus: oneOf(str(o['documentsStatus']), RIDE_DOCUMENTS_STATUSES),
+    nearestExpiryDocType: str(o['nearestExpiryDocType']),
+    nearestExpiresOn: str(o['nearestExpiresOn']),
+    nearestExpiresInDays: num(o['nearestExpiresInDays']),
+    phone: str(o['phone'], o['phoneNumber'], core?.['phone'], core?.['phoneNumber']),
+    availability: oneOf(str(o['availabilityKey'], o['availability']), AVAILABILITY),
+    rating: num(o['rating'], o['averageRating']),
+    tripCount: num(o['tripCount'], o['tripsCount'], o['completedTrips']),
+  };
+}
+
+const AVAILABILITY: readonly RideDriverAvailability[] = ['online', 'busy', 'offline'];
+
+/** The value when it is one of the known ones (lower-cased), else null. */
+function oneOf<T extends string>(value: string | null, known: readonly T[]): T | null {
+  const v = value?.toLowerCase() as T | undefined;
+  return v && known.includes(v) ? v : null;
+}
+
+/** TAS-3849: GET drivers/summary → the page's cards; any number the relay leaves out is null. */
+export function toDriversSummary(raw: unknown): RideDriversSummary {
+  const o = obj(unwrap(raw)) ?? {};
+  return {
+    statusCounts: toCounts(o['statusCounts'] ?? o['counts']) ?? {},
+    approvedThisMonth: num(o['approvedThisMonth']),
+    documentsExpiringIn30Days: num(o['documentsExpiringIn30Days']),
+    documentsExpiringIn7Days: num(o['documentsExpiringIn7Days']),
+    documentsExpired: num(o['documentsExpired']),
+    vehicleChangePending: num(o['vehicleChangePending']),
+    renewalPending: num(o['renewalPending']),
   };
 }
 

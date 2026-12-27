@@ -59,6 +59,13 @@ export function readTermsVersion(v: unknown): number | null {
   return typeof v === 'string' && /^\d+$/.test(v) && Number.isSafeInteger(n) && n >= 1 ? n : null;
 }
 
+/** The title in the page's language: English on /en (Arabic when it is empty), Arabic otherwise; '—' when both are empty. */
+export function termsTitle(translate: TranslateService, t: Pick<RideDriverTermsBody, 'titleAr' | 'titleEn'>): string {
+  const ar = t.titleAr?.trim() ?? '';
+  const en = t.titleEn?.trim() ?? '';
+  return (translate.currentLang === 'en' ? en || ar : ar || en) || '—';
+}
+
 /** "20 ديسمبر 2026" in Riyadh time; '—' when missing. */
 export function termsDate(translate: TranslateService, utc: string | null): string {
   const t = Date.parse(utc ?? '');

@@ -7,7 +7,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { Observable } from 'rxjs';
+import { Observable, defer, finalize, tap } from 'rxjs';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { hasPermission } from 'src/app/guards/page-access';
@@ -30,6 +30,9 @@ type Busy = 'take' | 'import' | 'ready' | 'cancel' | 'download' | null;
 
 /** Core's limits for the note / reason (cleaned and clipped at 500). */
 const NOTE_MAX = 500;
+
+/** The request changed elsewhere (closed, taken, import gone). */
+const isStale = (err: HttpErrorResponse | null | undefined): boolean => err?.status === 409 || err?.status === 404;
 
 /**
  * One «انقلولي بياناتي» request (TAS-3900): the host's notes, the file (download), every step (who / what / when),
@@ -139,9 +142,9 @@ export class MigrationRequestDetailComponent implements OnInit {
       icon: 'send',
       required: false,
       maxLength: NOTE_MAX,
+      ...this.sentByDialog('ready', note => this.service.ready(this.id, note || null)),
     }).subscribe(note => {
-      if (note === undefined) return;
-      this.run('ready', this.service.ready(this.id, note || null), 'd3.dataIntegration.toast.ready');
+      if (note !== undefined) this.stepDone('d3.dataIntegration.toast.ready');
     });
   }
 
@@ -155,9 +158,9 @@ export class MigrationRequestDetailComponent implements OnInit {
       icon: 'lock',
       required: true,
       maxLength: NOTE_MAX,
+      ...this.sentByDialog('cancel', note => this.service.cancel(this.id, note)),
     }).subscribe(note => {
-      if (!note) return;
-      this.run('cancel', this.service.cancel(this.id, note), 'd3.dataIntegration.toast.cancelled');
+      if (note !== undefined) this.stepDone('d3.dataIntegration.toast.cancelled');
     });
   }
 
@@ -181,19 +184,42 @@ export class MigrationRequestDetailComponent implements OnInit {
     call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busy = null;
-        this.toastr.success(this.translate.instant(successKey));
-        // The step's reply has no events[]: read the request again for the new step.
-        this.load();
+        this.stepDone(successKey);
       },
       error: (err: HttpErrorResponse) => this.failed(err),
     });
+  }
+
+  private stepDone(successKey: string): void {
+    this.toastr.success(this.translate.instant(successKey));
+    // The step's reply has no events[]: read the request again for the new step.
+    this.load();
+  }
+
+  /**
+   * BUG-5081: a step with a note is sent from its dialog, which stays open until the reply and keeps the text on a
+   * failure (shown inside it). The page's button shows busy meanwhile. 409 / 404 (the request changed elsewhere):
+   * a retry can't help, so the dialog closes and the page says why and shows the request as it is now.
+   */
+  private sentByDialog(kind: Exclude<Busy, null>, call: (note: string) => Observable<MigrationRequest>)
+    : Pick<DataIntegrationNoteDialogData, 'submit' | 'closeOnError'> {
+    return {
+      submit: note => defer(() => {
+        this.busy = kind;
+        return call(note);
+      }).pipe(
+        tap({ error: (err: HttpErrorResponse) => { if (isStale(err)) this.failed(err); } }),
+        finalize(() => { if (this.busy === kind) this.busy = null; }),
+      ),
+      closeOnError: err => isStale(err as HttpErrorResponse),
+    };
   }
 
   private failed(err: HttpErrorResponse): void {
     this.busy = null;
     this.toastr.error(this.errorText(err, 'd3.dataIntegration.errors.actionFailed'));
     // The request changed elsewhere (closed, taken, import gone): show it as it is now.
-    if (err?.status === 409 || err?.status === 404) this.load();
+    if (isStale(err)) this.load();
   }
 
   private errorText(err: unknown, fallbackKey: string): string {

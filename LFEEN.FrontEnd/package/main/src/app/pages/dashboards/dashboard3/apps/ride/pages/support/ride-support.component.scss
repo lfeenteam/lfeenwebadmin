@@ -43,7 +43,9 @@
   padding: 0 6px;
   border-radius: 999px;
   background: $danger;
-  color: #fff;
+  // $danger is a light red in dark mode, where white text is 2.36:1 (BUG-4994). text-inverse is
+  // white in light (6.47:1 on red-700, unchanged) and near-black in dark (7.6:1 on red-600).
+  color: var(--d3-text-inverse);
   font-size: 11px;
   font-weight: 800;
   line-height: 1;
@@ -113,7 +115,7 @@
   font-weight: 800;
   white-space: nowrap;
 
-  &.is-found { border-color: $ok-line; background: $ok-soft; color: $ok; }
+  &.is-found { border-color: $ok-line; background: $ok-soft; color: $ok-text; }
   &.is-not_found { border-color: $danger-line; background: $danger-soft; color: $danger; }
 }
 

@@ -34,7 +34,7 @@
       </div>
       <div class="rml-item">
         <span class="rml-icon" aria-hidden="true"><i-tabler name="clock" class="icon-20"></i-tabler></span>
-        <div><span>{{ 'd3.ride.money.limits.age' | translate }}</span><strong>{{ 'd3.ride.money.limits.days' | translate: { n: d.platform.maxDebtAgeDays } }}</strong></div>
+        <div><span>{{ 'd3.ride.money.limits.age' | translate }}</span><strong>{{ 'd3.ride.money.limits.days' | appPlural: d.platform.maxDebtAgeDays }}</strong></div>
       </div>
     </div>
     <div class="rs-foot"><span><i-tabler name="info-circle" class="icon-14" aria-hidden="true"></i-tabler> {{ 'd3.ride.money.limits.warning' | translate: { percent: d.platform.warningPercent, amount: sar(warnFrom()) } }}</span></div>
@@ -69,7 +69,7 @@
                 </td>
                 <td class="rm-end"><span class="rm-amount">{{ sar(z.firstLimitHalalas) }}</span></td>
                 <td class="rm-end"><span class="rm-amount">{{ sar(z.secondLimitHalalas) }}</span></td>
-                <td class="rm-end">{{ 'd3.ride.money.limits.days' | translate: { n: z.maxDebtAgeDays } }}</td>
+                <td class="rm-end">{{ 'd3.ride.money.limits.days' | appPlural: z.maxDebtAgeDays }}</td>
                 @if (canManage()) {
                   <td class="rm-end">
                     <div class="rml-row-actions">

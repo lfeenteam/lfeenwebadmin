@@ -149,7 +149,8 @@
   font-size: 11px;
   font-weight: 900;
 
-  &.is-red { background: $danger; color: #fff; }
+  // text-inverse: white in light (unchanged), near-black in dark where $danger is light red (BUG-4994).
+  &.is-red { background: $danger; color: var(--d3-text-inverse); }
 }
 
 .rs-tab[aria-selected='true'] .rs-count:not(.is-red) { background: rgba(255, 255, 255, 0.2); color: #fff; }

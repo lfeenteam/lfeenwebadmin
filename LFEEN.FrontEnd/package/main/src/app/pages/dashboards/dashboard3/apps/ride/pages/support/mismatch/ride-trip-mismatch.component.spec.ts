@@ -2,7 +2,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { AdminNotification } from '../../../../../interfaces/admin-notification.model';
@@ -198,6 +198,35 @@ describe('RideTripMismatchComponent: the tab (TAS-3734)', () => {
     expect(navigate.calls.mostRecent().args[0]).toEqual(['../trips', 'ca9b7316-2472-45b1-ab06-32ad8ffa34d4']);
     discardPeriodicTasks();
   }));
+
+  describe('BUG-5092: the count under the table takes its plural form', () => {
+    // As in src/assets/i18n/en.json and ar.json.
+    const TOTAL = {
+      en: { zero: 'No reports', one: '{{count}} report', other: '{{count}} reports' },
+      ar: { zero: 'لا توجد بلاغات', one: 'بلاغ واحد', two: 'بلاغان', few: '{{count}} بلاغات', many: '{{count}} بلاغًا', other: '{{count}} بلاغ' },
+    };
+    const CASES: Array<[lang: 'en' | 'ar', count: number, text: string]> = [
+      ['en', 0, 'No reports'], ['en', 1, '1 report'], ['en', 2, '2 reports'], ['en', 41, '41 reports'],
+      ['ar', 0, 'لا توجد بلاغات'], ['ar', 1, 'بلاغ واحد'], ['ar', 2, 'بلاغان'], ['ar', 3, '3 بلاغات'],
+      ['ar', 11, '11 بلاغًا'], ['ar', 100, '100 بلاغ'],
+    ];
+
+    for (const [lang, count, text] of CASES) {
+      it(`${lang} ${count} → «${text}»`, fakeAsync(() => {
+        const items = count ? [report()] : [];
+        setup({}, of(toMismatchPage({ items, totalCount: count }, { pageNumber: 1, pageSize: 20 })));
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation(lang, { d3: { ride: { support: { mismatch: { order: lang === 'en' ? 'Newest first' : 'الأحدث أولًا', total: TOTAL[lang] } } } } });
+        translate.use(lang);
+        fixture.detectChanges();
+        const foot = el().querySelector('.rs-foot span')!.textContent!.replace(/\s+/g, ' ').trim();
+        expect(foot).toContain(`· ${text}`);
+        expect(foot).not.toContain('{{count}}');
+        expect(foot).not.toContain('d3.ride.support.mismatch.total');
+        discardPeriodicTasks();
+      }));
+    }
+  });
 });
 
 describe('RideTripMismatchReported notification (TAS-3734)', () => {

@@ -53,7 +53,7 @@
       <div class="rs-kpi">
         <div class="rs-kpi-top">{{ 'd3.ride.money.limits.second' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="wifi-off" class="icon-16"></i-tabler></span></div>
         <strong class="rs-kpi-value  rm-money"><span class="rm-amount">{{ sar(d.secondLimitHalalas) }}</span><app-ride-riyal></app-ride-riyal></strong>
-        <span class="rs-kpi-hint">{{ 'd3.ride.money.ledger.orAge' | translate: { n: d.maxDebtAgeDays } }}</span>
+        <span class="rs-kpi-hint">{{ 'd3.ride.money.ledger.orAge' | appPlural: d.maxDebtAgeDays }}</span>
       </div>
       <div class="rs-kpi" [class.is-danger]="!d.mayBeOnline">
         <div class="rs-kpi-top">{{ 'd3.ride.money.ledger.oldest' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="clock" class="icon-16"></i-tabler></span></div>

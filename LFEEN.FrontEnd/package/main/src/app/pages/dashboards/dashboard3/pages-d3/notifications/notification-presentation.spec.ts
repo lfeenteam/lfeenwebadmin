@@ -136,6 +136,32 @@ describe('notification presentation — booking references (BUG-3987)', () => {
   });
 });
 
+describe('notification presentation — data migration requests (BUG-5127)', () => {
+  it('shows a new «انقلولي بياناتي» request under Reviews with its own icon, not the grey default bell', () => {
+    expect(isKnownType('DataMigrationRequestOpened')).toBeTrue();
+    expect(categoryOf('DataMigrationRequestOpened')).toBe('reviews');
+    expect(typesOf('reviews')).toContain('DataMigrationRequestOpened');
+    expect(severityOf('DataMigrationRequestOpened')).toBe('warning');
+    expect(iconOf('DataMigrationRequestOpened')).toBe('file-import');
+  });
+
+  it('opens the request\'s detail page', () => {
+    const item = notification({
+      type: 'DataMigrationRequestOpened',
+      referenceType: 'DataMigrationRequest',
+      referenceId: 'b66d4526-0000-4000-8000-c2989bac0001',
+    });
+    expect(routeFor(item)).toEqual({
+      commands: ['data-migration-requests', 'b66d4526-0000-4000-8000-c2989bac0001'],
+    });
+  });
+
+  it('has no destination for a DataMigrationRequest without a referenceId', () => {
+    const item = notification({ type: 'DataMigrationRequestOpened', referenceType: 'DataMigrationRequest' });
+    expect(routeFor(item)).toBeNull();
+  });
+});
+
 describe('relativeTime — Riyadh calendar days (BUG-2656)', () => {
   const at = (iso: string) => new Date(iso).getTime();
 

@@ -1,5 +1,6 @@
 import {
-  RIDE_LIVE_RULES, RideLiveAvailability, RideLiveDriver, RideLivePage, RideLiveQuery, RideLiveSummary, RideLiveZoneCount,
+  RIDE_LIVE_RULES, RideLiveAvailability, RideLiveDriver, RideLiveMapAnswer, RideLiveMapPoint, RideLivePage, RideLiveQuery,
+  RideLiveSummary, RideLiveZoneCount, RideLiveZonesPage, RideLiveZonesQuery,
 } from '../interfaces/ride-live-drivers.model';
 
 /**
@@ -116,6 +117,83 @@ export function toLivePage(raw: unknown, q: Pick<RideLiveQuery, 'pageNumber' | '
     staleAfterSeconds: staleAfter,
     generatedAtUtc: str(p?.['generatedAtUtc']),
   };
+}
+
+// ── TAS-3861 ────────────────────────────────────────────────────────────────
+
+/** drivers/live/zones: a page of zone counts. */
+export function toLiveZonesPage(raw: unknown, q: Pick<RideLiveZonesQuery, 'pageNumber' | 'pageSize'>): RideLiveZonesPage {
+  const p = unwrap(raw, 'items');
+  const items = arr(p?.['items']).map(toZoneCount).filter((z): z is RideLiveZoneCount => !!z);
+  const pageSize = Math.max(1, Math.round(num(p?.['pageSize']) ?? q.pageSize));
+  const totalCount = num(p?.['totalCount']) !== null ? count(p?.['totalCount']) : items.length;
+  return {
+    items,
+    pageNumber: Math.max(1, Math.round(num(p?.['pageNumber']) ?? q.pageNumber)),
+    pageSize,
+    totalCount,
+    totalPages: Math.max(1, Math.round(num(p?.['totalPages']) ?? Math.ceil(totalCount / pageSize))),
+  };
+}
+
+/** One map point; null without an id or a valid location (the map can't draw it). */
+export function toLiveMapPoint(raw: unknown): RideLiveMapPoint | null {
+  const d = obj(raw);
+  const driverId = str(d?.['driverId']) ?? str(d?.['id']);
+  if (!d || !driverId) return null;
+  const at = point(d['latitude'], d['longitude']);
+  if (at.latitude === null || at.longitude === null) return null;
+  return {
+    driverId,
+    nameAr: str(d['nameAr']),
+    nameEn: str(d['nameEn']),
+    availability: toAvailability(d['availability']),
+    isStale: d['isStale'] === true,
+    latitude: at.latitude,
+    longitude: at.longitude,
+    headingDegrees: num(d['headingDegrees']),
+  };
+}
+
+/** drivers/live/map: the points to draw. */
+export function toLiveMapAnswer(raw: unknown): RideLiveMapAnswer {
+  const p = unwrap(raw, 'points');
+  return {
+    points: arr(p?.['points']).map(toLiveMapPoint).filter((x): x is RideLiveMapPoint => !!x),
+    isTruncated: p?.['isTruncated'] === true,
+    generatedAtUtc: str(p?.['generatedAtUtc']),
+  };
+}
+
+/**
+ * The map's points from a drivers/live page. Used only when drivers/live/map is missing (an admin
+ * API from before TAS-3861): the map then draws the up-to-200 captains of one page, as before.
+ */
+export function mapAnswerFromLivePage(page: RideLivePage): RideLiveMapAnswer {
+  const points = page.items
+    .filter((d) => d.latitude !== null && d.longitude !== null)
+    .map((d) => ({
+      driverId: d.driverId, nameAr: d.nameAr, nameEn: d.nameEn, availability: d.availability, isStale: d.isStale,
+      latitude: d.latitude!, longitude: d.longitude!, headingDegrees: d.headingDegrees,
+    }));
+  return { points, isTruncated: page.totalCount > page.items.length, generatedAtUtc: page.generatedAtUtc };
+}
+
+/**
+ * A zones page made here from a full list, with the relay's rules: search by name or code, busiest
+ * first (online + busy), then by code. Used by the local data, and when drivers/live/zones is missing
+ * (the list then comes from drivers/live's summary.zones).
+ */
+export function pageZones(zones: RideLiveZoneCount[], q: RideLiveZonesQuery): RideLiveZonesPage {
+  const term = q.search.trim().toLowerCase();
+  const matched = zones
+    .filter((z) => !term || [z.code, z.nameAr, z.nameEn].some((v) => (v ?? '').toLowerCase().includes(term)))
+    .sort((a, b) => b.online + b.busy - (a.online + a.busy) || a.code.localeCompare(b.code));
+  const pageSize = Math.max(1, q.pageSize);
+  const totalPages = Math.max(1, Math.ceil(matched.length / pageSize));
+  const pageNumber = Math.min(Math.max(1, q.pageNumber), totalPages);
+  const start = (pageNumber - 1) * pageSize;
+  return { items: matched.slice(start, start + pageSize), pageNumber, pageSize, totalCount: matched.length, totalPages };
 }
 
 /** The captain's name in the page's language, the other one when missing. */

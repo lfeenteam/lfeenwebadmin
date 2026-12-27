@@ -18,7 +18,8 @@ export type AdminNotificationType =
   | 'SystemAlert'
   | 'DemoActivationRequested'
   | 'DemoSignupOpened'
-  | 'DemoSignupCompleted';
+  | 'DemoSignupCompleted'
+  | 'DataMigrationRequestOpened';
 
 export interface AdminNotification {
   id: string;

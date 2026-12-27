@@ -2,6 +2,24 @@ import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, ViewChild, eff
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { GoogleMapsLoaderService } from 'src/app/services/google-maps-loader.service';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { RideLiveBounds } from '../../interfaces/ride-live-drivers.model';
+
+/**
+ * TAS-3861: Google's LatLngBounds as the relay's north / south / east / west, or null when the map
+ * has none yet or the view crosses the 180° line (the page then asks without bounds).
+ */
+export function viewBounds(b: any): RideLiveBounds | null {
+  const ne = b?.getNorthEast?.();
+  const sw = b?.getSouthWest?.();
+  if (!ne || !sw) return null;
+  const north = Math.min(90, ne.lat());
+  const south = Math.max(-90, sw.lat());
+  const east = ne.lng();
+  const west = sw.lng();
+  if (![north, south, east, west].every(Number.isFinite) || north < south || west > east) return null;
+  return { north, south, east, west };
+}
 
 /** One captain on the map, already reduced to what the marker shows. */
 export interface LiveMapPin {
@@ -121,6 +139,12 @@ export class RideLiveMapCanvasComponent implements AfterViewInit, OnDestroy {
   /** A new value frames the map again (filter or zone changed). */
   readonly frameKey = input('');
   readonly picked = output<string>();
+  /**
+   * TAS-3861: the part of the map on screen, each time the map stops moving or zooming, once the
+   * current answer has been framed (so the opening view never replaces the first frame). The page
+   * asks for that part's captains; null (the whole world, across the 180° line) asks for all of them.
+   */
+  readonly viewChanged = output<RideLiveBounds | null>();
 
   readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
   /** The map's zoom: captains are grouped again at each zoom. */
@@ -177,6 +201,9 @@ export class RideLiveMapCanvasComponent implements AfterViewInit, OnDestroy {
     this.map.addListener('idle', () => this.zone.run(() => {
       const z = this.map?.getZoom();
       if (typeof z === 'number' && z !== this.zoom()) this.zoom.set(z);
+      if (this.framedKey !== null && this.framedKey === this.frameKey()) {
+        this.viewChanged.emit(viewBounds(this.map?.getBounds?.()));
+      }
     }));
     this.zoom.set(this.map.getZoom() ?? 11);
     this.state.set('ready');
@@ -273,7 +300,7 @@ export class RideLiveMapCanvasComponent implements AfterViewInit, OnDestroy {
   }
 
   private groupTitle(n: number): string {
-    return this.translate.instant('d3.ride.liveMap.map.group', { n });
+    return translatePlural(this.translate, 'd3.ride.liveMap.map.group', n);
   }
 
   /** A group's click: zoom until its captains separate (or as close as the map goes). */

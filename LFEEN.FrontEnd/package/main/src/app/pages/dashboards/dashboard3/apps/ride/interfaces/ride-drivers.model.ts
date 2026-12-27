@@ -20,7 +20,13 @@ export type RideDriversView = 'approvals' | 'captains';
 
 export const RIDE_DRIVERS_VIEWS: Record<RideDriversView, readonly RideDriverFilter[]> = {
   approvals: ['pending_review', 'rejected', 'renewal_pending', 'vehicle_change_pending', 'onboarding'],
-  captains: ['approved', 'suspended', 'closed', 'all'],
+  captains: ['all', 'approved', 'suspended', 'closed'],
+};
+
+/** The tab each view opens on (no ?status= in the URL); «الكل» is shown first but isn't the default. */
+export const RIDE_DRIVERS_DEFAULT_FILTER: Record<RideDriversView, RideDriverFilter> = {
+  approvals: 'pending_review',
+  captains: 'approved',
 };
 
 export const RIDE_DRIVERS_PAGE_SIZE = 20;
@@ -232,6 +238,48 @@ export interface RideDriverListItem {
   cityZoneCode: string | null;
   /** How complete the documents are, 0–100 (relay: documentsCompletionPercent); null = not given. */
   documentsPercent: number | null;
+  /**
+   * TAS-3849: the rest of the row, as the relay sends it since REL-0957. Each one is null when an
+   * older relay leaves it out; the page then hides the column instead of showing it empty.
+   */
+  vehicleMake: string | null;
+  vehicleModel: string | null;
+  vehicleYear: number | null;
+  categoryKey: string | null;
+  categoryNameAr: string | null;
+  categoryNameEn: string | null;
+  /** The tracked documents (licence + car papers) summed up, from the nearest expiry (30-day window). */
+  documentsStatus: RideDocumentsStatus | null;
+  nearestExpiryDocType: string | null;
+  nearestExpiresOn: string | null;
+  /** Days left on the nearest document; negative = expired that many days ago. */
+  nearestExpiresInDays: number | null;
+  /** From Core (relay: phone), possibly masked; shown as sent. */
+  phone: string | null;
+  /** Connection for every captain (relay: availabilityKey); null = not given (drivers/live is used). */
+  availability: RideDriverAvailability | null;
+  rating: number | null;
+  tripCount: number | null;
+}
+
+/** TAS-3849: documentsStatus, and the list's `documents` filter. */
+export const RIDE_DOCUMENTS_STATUSES = ['valid', 'expiring', 'expired'] as const;
+export type RideDocumentsStatus = (typeof RIDE_DOCUMENTS_STATUSES)[number];
+
+export type RideDriverAvailability = 'online' | 'busy' | 'offline';
+
+/**
+ * TAS-3849: GET api/admin/ride/drivers/summary — the captains page's cards. Every number is null
+ * when the relay leaves it out (the card then hides).
+ */
+export interface RideDriversSummary {
+  statusCounts: Partial<Record<string, number>>;
+  approvedThisMonth: number | null;
+  documentsExpiringIn30Days: number | null;
+  documentsExpiringIn7Days: number | null;
+  documentsExpired: number | null;
+  vehicleChangePending: number | null;
+  renewalPending: number | null;
 }
 
 export interface RideDriverPage {
@@ -249,6 +297,12 @@ export interface RideDriversQuery {
   search: string;
   pageNumber: number;
   pageSize: number;
+  /** TAS-3849: a Ride service zone code (the relay's `city` parameter); empty/absent = every zone. */
+  zone?: string | null;
+  /** TAS-3849: a vehicle category key (`category`). */
+  category?: string | null;
+  /** TAS-3849: the documents' state (`documents`). */
+  documents?: RideDocumentsStatus | null;
 }
 
 export interface RideDriversServiceStatus {
