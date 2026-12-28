@@ -1,6 +1,7 @@
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, Inject, ViewChild, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, Inject, Injector, ViewChild, inject } from '@angular/core';
+import { CommonModule, Location } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
@@ -11,6 +12,8 @@ import { adjustmentKindKey, blockerViews, settlementStatusKey } from '../../inte
 import { SettlementsService } from '../../services/settlements.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { PayoutBlockersComponent } from '../payout-blockers/payout-blockers.component';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
+import { LoginService } from '../../../../services/login/login.service';
 
 export interface RecalculationDialogData {
   id: string;
@@ -48,6 +51,8 @@ export class RecalculationDialogComponent {
   private toastr = inject(ToastrService);
   private service = inject(SettlementsService);
   private cdr = inject(ChangeDetectorRef);
+  /** Router / Location / LoginService are resolved only when a card has a booking to link (TAS-3848). */
+  private injector = inject(Injector);
   private destroyed = false;
 
   readonly emptyValue = EMPTY;
@@ -173,6 +178,27 @@ export class RecalculationDialogComponent {
 
   adjustmentKindKey(kind: string): string {
     return adjustmentKindKey(kind);
+  }
+
+  /** Same rule as the bookings route guard (pageAccessGuard('bookings')). */
+  get canOpenBooking(): boolean {
+    const login = this.injector.get(LoginService);
+    return canAccessPage(PAGE_ACCESS.bookings, login.permissions(), login.sidebar());
+  }
+
+  /**
+   * TAS-3848: the adjustment's booking details — bookings?booking=<id> opens them over the list.
+   * Opened in a new tab so this preview stays open, unapplied, for the admin to come back to.
+   * null = no bookingId (older API) or no access to the bookings page: the number stays plain text.
+   */
+  bookingHref(adj: RecalculationAdjustment): string | null {
+    const id = adj.bookingId?.trim();
+    if (!id || !this.canOpenBooking) return null;
+    const router = this.injector.get(Router);
+    const lang = router.url.split('/')[1] || 'ar';
+    const tree = router.createUrlTree(['/', lang, 'd3', 'bookings'], { queryParams: { booking: id } });
+    // Hash routing in the app: prepareExternalUrl gives "#/ar/d3/bookings?booking=…".
+    return this.injector.get(Location).prepareExternalUrl(router.serializeUrl(tree));
   }
 
   /**

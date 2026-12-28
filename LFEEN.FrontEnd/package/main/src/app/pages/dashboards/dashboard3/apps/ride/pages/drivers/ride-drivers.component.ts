@@ -16,12 +16,20 @@ import { RideVehicleCategory, RideZone } from '../../interfaces/ride-zones.model
 import { RideLiveDriversApi } from '../../services/ride-live-drivers.service';
 import { RideZonesApi } from '../../services/ride-zones.service';
 import { RIDE_DRIVERS_LOCAL_DATA, RideDriversApi, RideDriversQueue } from '../../services/ride-drivers.service';
+import { RideApprovalsBadgeService } from '../../services/ride-approvals-badge.service';
 import { parseRideDriversError } from '../../utils/ride-drivers-errors';
 
 type PageStatus = 'loading' | 'ready' | 'unavailable' | 'forbidden' | 'error';
 
-/** The statuses the relay counts (counts / statusCounts); it sends only those with captains. */
-const COUNTED_STATUSES: readonly string[] = ['pending_review', 'onboarding', 'approved', 'rejected', 'suspended'];
+/**
+ * The statuses the relay counts (counts / statusCounts); it sends only those with captains.
+ * TAS-3792: renewal_pending (a renewal waiting, any status) and closed are counted too, so their
+ * tabs show 0 like the others instead of no number. TAS-3829: vehicle_change_pending is counted
+ * too now. `all` is a total, not a status: shown when sent, never assumed 0.
+ */
+const COUNTED_STATUSES: readonly string[] = [
+  'pending_review', 'rejected', 'renewal_pending', 'vehicle_change_pending', 'onboarding', 'approved', 'suspended', 'closed',
+];
 
 /**
  * A count from the relay's map: a counted status it left out is 0 once the map has arrived
@@ -86,6 +94,7 @@ const MIXED_STATUS: ReadonlySet<RideDriverFilter> = new Set(['all', 'renewal_pen
 export class RideDriversComponent implements OnInit {
   private api = inject(RideDriversApi);
   private queue = inject(RideDriversQueue);
+  private approvalsBadge = inject(RideApprovalsBadgeService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   readonly translate = inject(TranslateService);
@@ -552,6 +561,9 @@ export class RideDriversComponent implements OnInit {
     // the backend). Until it sends them the tabs show no numbers, all alike: no counting from
     // the frontend (extra requests, numbers taken at different moments).
     if (page.counts) this.counts.set({ ...page.counts });
+    // TAS-3829: the sidebar's «طلبات الاعتماد» count takes the same numbers (when not narrowed
+    // by the captains view's zone / category / documents filters).
+    if (page.counts && !s.zone && !s.category && !s.docs) this.approvalsBadge.accept(page.counts);
     this.queue.set(this.rows().map((r) => r.driverId), s.filter, this.urlParams(s));
   }
 

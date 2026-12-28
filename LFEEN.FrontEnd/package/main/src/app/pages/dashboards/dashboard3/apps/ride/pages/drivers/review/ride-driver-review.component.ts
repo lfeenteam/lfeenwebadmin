@@ -16,6 +16,7 @@ import {
 import { RideVehicleCategory } from '../../../interfaces/ride-zones.model';
 import { RIDE_MISMATCH_RULES, RIDE_MISMATCH_SYSTEM_REVIEWER } from '../../../interfaces/ride-trip-mismatch.model';
 import { RIDE_DRIVERS_LOCAL_DATA, RideDriversApi, RideDriversQueue } from '../../../services/ride-drivers.service';
+import { RideApprovalsBadgeService } from '../../../services/ride-approvals-badge.service';
 import { parseRideDriversError, readBlobError } from '../../../utils/ride-drivers-errors';
 import { vehicleLabel } from '../../../utils/ride-drivers-normalize';
 
@@ -110,6 +111,8 @@ interface Issue { key: string; tone: 'bad' | 'warn'; title: string; sub: string;
 export class RideDriverReviewComponent implements OnInit {
   private api = inject(RideDriversApi);
   private queue = inject(RideDriversQueue);
+  /** TAS-3829: a decision changes the sidebar's «طلبات الاعتماد» count: re-read it at once. */
+  private approvalsBadge = inject(RideApprovalsBadgeService);
   private login = inject(LoginService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -1312,6 +1315,7 @@ export class RideDriverReviewComponent implements OnInit {
         this.busy.set(false);
         onDone();
         if (leavesQueue) this.queue.remove(id);
+        this.approvalsBadge.refresh(true);
         // A decided renewal has no renewal file any more: show the document itself.
         const v = this.viewer();
         if (type && v?.type === type && v.source === 'renewal') {

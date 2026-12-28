@@ -1,0 +1,8 @@
+@use '../admin-screens-ui' as *;
+
+// TAS-3674 (A-012): rows don't open a page yet; an expired document marks its row (rs-table is-open).
+.rde-table {
+  min-width: 860px;
+
+  tbody tr { cursor: default; }
+}

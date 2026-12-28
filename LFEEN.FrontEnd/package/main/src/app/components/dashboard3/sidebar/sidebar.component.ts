@@ -18,6 +18,9 @@ import {
 } from '../../../pages/dashboards/dashboard3/interfaces/platform-settings.model';
 import { PlatformService } from '../../../pages/dashboards/dashboard3/services/platform.service';
 import { PlatformSwitcherComponent } from '../platform-switcher/platform-switcher.component';
+import {
+  RIDE_APPROVALS_SIDEBAR_KEY, RideApprovalsBadgeService,
+} from '../../../pages/dashboards/dashboard3/apps/ride/services/ride-approvals-badge.service';
 
 /** A titled sidebar section (TAS-2711); `icon` is its first page's, used in the icon-only rail. */
 export interface NavSection {
@@ -60,6 +63,8 @@ export class SidebarComponent {
   }
 
   private rowLinks = inject(RowLinkService);
+  /** TAS-3829: what waits on «طلبات الاعتماد» (its own source; see RideApprovalsBadgeService). */
+  private rideApprovals = inject(RideApprovalsBadgeService);
   /** Lfeen / Lfeen Ride (behind the `ride` page flag): each platform has its own menu. */
   readonly platform = inject(PlatformService);
 
@@ -130,12 +135,21 @@ export class SidebarComponent {
     this.countsService.start();
     inject(DestroyRef).onDestroy(() => this.countsService.stop());
 
+    // TAS-3829: the approvals count is read only while its entry is in the shown menu
+    // (RideDrivers.View and the Ride platform open).
+    effect(() => {
+      const shown = this.filteredNavItems().some(i => i.key === RIDE_APPROVALS_SIDEBAR_KEY);
+      this.rideApprovals.setActive(shown);
+    });
+    inject(DestroyRef).onDestroy(() => this.rideApprovals.setActive(false));
+
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd),
       takeUntilDestroyed()
     ).subscribe(() => {
       this.currentUrl.set(this.router.url);
       this.countsService.refresh();
+      this.rideApprovals.refresh();
     });
 
     // Open the group holding the current page (e.g. landing straight on a subscriptions page).
@@ -333,7 +347,7 @@ export class SidebarComponent {
 
   /** A page's own count; a page with sub-pages adds theirs (shown while it's closed). */
   itemCount(item: NavItem): number {
-    const own = this.countsService.count(item.key);
+    const own = item.key === RIDE_APPROVALS_SIDEBAR_KEY ? this.rideApprovals.count() : this.countsService.count(item.key);
     return (item.children ?? []).reduce((sum, child) => sum + this.itemCount(child), own);
   }
 

@@ -1358,6 +1358,7 @@
           "vehicles": "Vehicles",
           "document-expiry": "Document expiry",
           "zones": "Zones & categories",
+          "launch-features": "Launch & features",
           "pricing": "Pricing & commission",
           "commission": "Commission",
           "money": "Lfeen Ride money box",
@@ -1366,6 +1367,8 @@
           "rider-terms": "Rider terms of use",
           "payment-declarations": "Payment declarations",
           "fixed-price": "Fixed price & offers",
+          "price-simulation": "Trip price simulation",
+          "payment-settings": "Payment settings",
           "finance": "Finance overview",
           "payments": "Payments & refunds",
           "commissions": "Captain commissions",
@@ -1383,6 +1386,175 @@
           "operations-reports": "Operations reports",
           "system-health": "System health",
           "settings": "Settings"
+        }
+      },
+      "screens": {
+        "localData": "Sample data",
+        "refresh": "Refresh",
+        "retry": "Try again",
+        "cancel": "Cancel",
+        "clearFilters": "Clear filters",
+        "updatedAt": "Updated {{time}}",
+        "units": { "sec": "s", "min": "min" },
+        "error": {
+          "title": "Couldn't load the data",
+          "text": "Something went wrong while loading. Try again in a moment."
+        },
+        "dispatch": {
+          "title": "Dispatch monitoring",
+          "subtitle": "How today's requests found a captain: first-offer acceptance, time to assign and why captains were left out.",
+          "kpi": {
+            "firstOffer": "First-offer acceptance",
+            "firstOfferHint": "Of today's requests",
+            "assignTime": "Average time to assign",
+            "assignTimeHint": "From request to a captain's acceptance",
+            "unassigned": "Requests with no captain (today)",
+            "unassignedHint": "The search ended with no acceptance"
+          },
+          "attempts": "Latest dispatch attempts",
+          "col": { "request": "Request", "zone": "Zone & category", "offers": "Offers sent", "outcome": "Outcome", "time": "Time" },
+          "captains": { "one": "1 captain", "other": "{{count}} captains" },
+          "waves": { "one": "1 wave", "other": "{{count}} waves" },
+          "outcome": {
+            "accepted_first": "Accepted first",
+            "accepted_later": "Accepted after resending",
+            "no_driver": "No captain",
+            "rider_cancelled": "Cancelled by rider"
+          },
+          "exclusions": "Exclusion reasons",
+          "exclusionsHint": "Why the request wasn't sent to some nearby captains",
+          "reason": {
+            "out_of_range": "Out of distance range",
+            "timeout": "Timed out",
+            "declined": "Captain declined",
+            "documents_invalid": "Documents not valid",
+            "category_mismatch": "Vehicle doesn't match the category"
+          },
+          "noExclusions": "No exclusions today.",
+          "empty": { "title": "No dispatch attempts yet", "text": "Today's requests show here as soon as they are sent to captains." },
+          "note": "A request is never given at random to a captain outside the eligibility rules, and the request lock is never bypassed."
+        },
+        "expiry": {
+          "title": "Document expiry",
+          "subtitle": "Captains' documents that expired or expire within 30 days, with renewal reminders.",
+          "kpi": { "expired": "Expired now", "within7": "Within 7 days", "within30": "Within 30 days", "renewalsPending": "Renewals under review" },
+          "listLabel": "Documents",
+          "tab": { "expired": "Expired", "within7": "Within 7 days", "within30": "Within 30 days" },
+          "search": "Search by captain name…",
+          "zone": "City",
+          "allZones": "All cities",
+          "docType": "Document type",
+          "allDocs": "All documents",
+          "doc": {
+            "driving_license": "Driving licence",
+            "vehicle_registration": "Vehicle registration",
+            "vehicle_insurance": "Vehicle insurance",
+            "national_id": "National ID"
+          },
+          "col": { "captain": "Captain", "document": "Document", "expires": "Expiry date", "lastReminder": "Last reminder", "requests": "Requests", "actions": "Actions" },
+          "renewalPending": "Renewal sent, under review",
+          "blocked": "Paused for new requests",
+          "receiving": "Receiving requests",
+          "remind": "Remind",
+          "remindAll": "Remind all",
+          "today": "Today",
+          "yesterday": "Yesterday",
+          "never": "Not sent",
+          "daysAgo": { "one": "1 day ago", "other": "{{count}} days ago" },
+          "inDays": { "one": "In 1 day", "other": "In {{count}} days" },
+          "shown": { "one": "1 document shown", "other": "{{count}} documents shown" },
+          "empty": {
+            "expired": "No expired documents now.",
+            "within7": "No documents expire within 7 days.",
+            "within30": "No documents expire within 30 days.",
+            "filtered": "Nothing matches the filters."
+          },
+          "confirm": {
+            "title": { "one": "Send a reminder to 1 captain?", "other": "Send a reminder to {{count}} captains?" },
+            "body": "Every captain in the list shown gets a notice to renew their document. The send is kept in the reminders log.",
+            "cta": "Send reminder"
+          },
+          "toast": {
+            "one": "Reminder sent to {{name}}.",
+            "all": { "one": "Reminder sent to 1 captain.", "other": "Reminder sent to {{count}} captains." },
+            "failed": "Couldn't send the reminder. Try again."
+          },
+          "note": "A captain whose licence expires during a trip finishes that trip and only stops receiving new requests."
+        },
+        "sim": {
+          "title": "Trip price simulation",
+          "subtitle": "Price one trip with the published version and with the draft awaiting approval, side by side. Nothing is saved.",
+          "trip": "Trip details",
+          "from": "From",
+          "to": "To",
+          "fromPlaceholder": "e.g. Olaya, Olaya Street",
+          "toPlaceholder": "e.g. Talia Hotel, Al Wurud",
+          "zone": "City",
+          "category": "Category",
+          "at": "Time",
+          "required": "This field is required.",
+          "calculate": "Calculate",
+          "route": "{{km}} km · {{min}} min",
+          "fromTo": "From {{from}} to {{to}}",
+          "idle": { "title": "Enter the trip", "text": "Type the start and end points, then press «Calculate» to see the price in both versions." },
+          "routeFailed": { "title": "Couldn't get a route", "text": "The route service returned no route for these addresses, so no price is shown. Check the addresses and try again." },
+          "compare": "Comparison",
+          "stale": "The details changed — press «Calculate»",
+          "col": { "item": "Item", "published": "Published v{{v}}", "draft": "Draft v{{v}}" },
+          "line": {
+            "baseFare": "Base fare",
+            "distance": "Distance {{km}} km",
+            "time": "Time {{min}} min",
+            "minimumTopUp": "Minimum fare top-up",
+            "airportFee": "Airport fee",
+            "total": "Lfeen fixed price",
+            "commission": "Lfeen commission ({{rate}})"
+          },
+          "currency": "Amounts in Saudi riyals",
+          "up": "The draft raises this trip's price by SAR {{amount}} ({{pct}}).",
+          "down": "The draft lowers this trip's price by SAR {{amount}} ({{pct}}).",
+          "same": "The draft doesn't change this trip's price.",
+          "noDraft": "No draft waits for this city; only the published price is shown."
+        },
+        "pay": {
+          "title": "Payment settings",
+          "subtitle": "The payment methods open on the whole platform, and the card gateway's state.",
+          "methods": "Payment methods",
+          "lastChange": "Last change: {{time}} — {{by}}",
+          "method": {
+            "cash": { "name": "Cash to the captain", "text": "Both sides confirm after the trip" },
+            "transfer": { "name": "Bank transfer to the captain", "text": "Both sides confirm after the trip" },
+            "card": { "name": "Card via HyperPay", "text": "Authorised before the trip, captured after it" }
+          },
+          "cardUnavailable": "The gateway isn't linked, so the card can't be turned on.",
+          "applePay": "Apple Pay",
+          "future": "Coming later",
+          "hidden": "Hidden",
+          "mode": { "live": "Live", "test": "Test" },
+          "connected": "Connected",
+          "disconnected": "Not connected",
+          "gateway": {
+            "mode": "Mode",
+            "entity": "Entity ID",
+            "keys": "Secret keys",
+            "keysHidden": "Hidden — technical role only",
+            "lastCheck": "Last check"
+          },
+          "note": "Turning a method off stops new requests only; trips and refunds under way finish.",
+          "perCity": "Set payment methods for one city",
+          "readOnly": "You can view these settings; changing them needs the finance management permission.",
+          "confirm": {
+            "title": "Turn off «{{name}}»?",
+            "body": "Riders won't be able to choose this method in new requests anywhere on the platform. Trips and refunds under way finish as they are.",
+            "cta": "Turn off"
+          },
+          "toast": { "on": "«{{name}}» is on.", "off": "«{{name}}» is off." },
+          "errors": {
+            "last_method": "The last payment method that's on can't be turned off.",
+            "gateway_not_linked": "The payment gateway isn't linked, so the card can't be turned on.",
+            "route_failed": "Couldn't save the change. Try again.",
+            "failed": "Couldn't save the change. Try again."
+          }
         }
       },
       "comingSoon": {
@@ -4215,6 +4387,93 @@
           "firstRange": "0.01 to 100,000 SAR.",
           "secondBelowFirst": "Not below the first limit, and up to 100,000 SAR.",
           "daysRange": "1 to 90 days."
+        }
+      },
+      "launch": {
+        "title": "Launch & features",
+        "subtitle": "Turn Lfeen Ride on or off in each city and choose its payment methods and trip features, without a new app release. Every feature is on by default.",
+        "allCities": "All cities",
+        "allHint": "What you set here applies to every city that has no settings of its own.",
+        "pickCity": "Choose a city to set it up…",
+        "search": "Search for a city",
+        "filterLabel": "Filter cities",
+        "filter": { "all": "All", "changed": "Changed", "off": "Stopped" },
+        "cities": "Cities",
+        "noMatch": "No city matches your search.",
+        "changedHint": "Differs from the default",
+        "changedCities": "Cities with changes:",
+        "noneChanged": "Every city runs on the default settings.",
+        "cityOff": "Stopped",
+        "offLabel": "{{name}} off",
+        "ownSettings": "Own trip features",
+        "cityOnTitle": "Takes new requests",
+        "cityOffTitle": "Takes no new requests",
+        "cityOnText": "Riders can use the service in this city.",
+        "cityOffText": "Trips in progress finish as usual.",
+        "paymentsTitle": "Payment methods",
+        "paymentsHint": "What a rider sees when requesting a trip from {{name}}.",
+        "payment": {
+          "cash": { "name": "Cash", "text": "The rider pays the captain directly at the end of the trip." },
+          "transfer": { "name": "Bank transfer", "text": "The rider transfers to the captain, who confirms receipt." },
+          "card": { "name": "Card", "text": "Online payment through Lfeen Payments." }
+        },
+        "cardUnavailable": "Unavailable: Lfeen Payments isn't linked.",
+        "notLinked": "Not linked",
+        "on": "On",
+        "off": "Off",
+        "featuresTitle": "Trip features",
+        "ownHint": "This city has its own settings, which override the default.",
+        "inheritHint": "This city follows the default; any change here gives it its own settings.",
+        "ownCount": "Cities with their own settings, not affected by this: {{n}}",
+        "ownBadge": "Own setting",
+        "inheritBadge": "From the default",
+        "feature": {
+          "chat": { "name": "Chat", "text": "Messages between rider and captain. Turning it off blocks new messages; earlier ones stay readable." },
+          "share": { "name": "Trip sharing", "text": "A link the rider's family follows the trip with. Turning it off blocks new links only; a live link works until the trip ends." },
+          "sos": { "name": "SOS button", "text": "Turning it off only hides the button in the app; SOS reports are always accepted." }
+        },
+        "futureTitle": "Coming features",
+        "futureHint": "For information only; they can be turned on after launch.",
+        "futureBadge": "Coming",
+        "future": {
+          "offerPrice": { "name": "Offer your price", "text": "The rider offers a price and the captain accepts it." },
+          "scheduled": { "name": "Scheduled trips", "text": "Book a trip for later." },
+          "intercity": { "name": "Intercity trips", "text": "A trip that starts in one city and ends in another." }
+        },
+        "lastChange": "Last change:",
+        "viewOnly": "You can view these settings only; changing them needs the zones management permission.",
+        "part": {
+          "forbidden": "You don't have permission to view this part.",
+          "missing": "This part isn't available on the server yet.",
+          "unavailable": "Lfeen Ride is unavailable right now.",
+          "error": "This part couldn't be loaded."
+        },
+        "blocker": {
+          "forbidden": { "title": "You don't have access to this page", "text": "Opening this page needs the zones view permission." },
+          "unavailable": { "title": "Lfeen Ride is unavailable", "text": "Lfeen Ride isn't linked to the admin panel yet." },
+          "missing": { "title": "This page isn't available yet", "text": "This part isn't enabled on the server yet." },
+          "error": { "title": "The page couldn't be loaded", "text": "Check your connection, then try again." }
+        },
+        "confirm": {
+          "cityTitle": "Stop new requests in {{name}}?",
+          "cityBody": "Riders won't be able to request new trips in this city. Trips in progress finish as usual.",
+          "allTitle": "Turn off \"{{name}}\" in all cities?",
+          "allBody": "This applies to {{n}} of {{total}} cities. Cities with their own settings aren't affected.",
+          "sosNote": "SOS reports themselves are always accepted.",
+          "sosTitle": "Hide the SOS button in {{name}}?",
+          "sosBody": "The button disappears from the app in this city; the server still always accepts SOS reports.",
+          "stop": "Turn off",
+          "hide": "Hide the button"
+        },
+        "toast": {
+          "cityOn": "New requests turned on in {{name}}.",
+          "cityOff": "New requests stopped in {{name}}.",
+          "on": "\"{{name}}\" turned on in {{scope}}.",
+          "off": "\"{{name}}\" turned off in {{scope}}."
+        },
+        "errors": {
+          "notSaved": "The server didn't save the change. Reload the page, then try again.",
+          "lastMethod": "At least one payment method must stay available in the city."
         }
       },
       "tripFees": {
@@ -12095,6 +12354,8 @@
         "title": "Recalculate Payout",
         "loading": "Calculating...",
         "dryRunHint": "This is a preview — nothing is saved until you apply it.",
+        "bookingNumber": "Booking number",
+        "openBooking": "Open booking {{number}} details in a new tab",
         "old": "Current",
         "new": "After recalculation",
         "gross": "Gross",

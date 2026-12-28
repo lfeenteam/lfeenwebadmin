@@ -35,6 +35,9 @@ const RIDE_ROUTES: Record<string, { link: string; icon: string; translationKey?:
   'ride-live-drivers': { link: '/d3/ride/operations-map', icon: 'map-pin' },
   'ride-drivers':      { link: '/d3/ride/captains', icon: 'user' },
   'ride-zones':        { link: '/d3/ride/zones', icon: 'world' },
+  // TAS-3726: added by withRideLaunchFeatures until the payload sends it.
+  // Not 'toggle-right': that is Lfeen's own «الميزات» (feature-switches, TAS-2929), shown in the same sidebar.
+  'ride-launch-features': { link: '/d3/ride/launch-features', icon: 'rocket' },
   'ride-pricing':      { link: '/d3/ride/pricing', icon: 'percentage' },
   // TAS-3687: added by withRideCommission until the payload sends it; mapped here once it does.
   'ride-commission':   { link: '/d3/ride/pricing/commission', icon: 'receipt-tax' },
@@ -57,7 +60,51 @@ const RIDE_ROUTES: Record<string, { link: string; icon: string; translationKey?:
   'ride-rider-terms':  { link: '/d3/ride/rider-terms', icon: 'file-text' },
   // TAS-3739: added by withRidePaymentDeclarations until the payload sends it.
   'ride-payment-declarations': { link: '/d3/ride/payment-declarations', icon: 'receipt-2', translationKey: 'd3.ride.nav.pages.payment-declarations' },
+  // TAS-3674: added by withRideAdminScreens until the payload sends them.
+  'ride-dispatch':         { link: '/d3/ride/dispatch', icon: 'refresh', translationKey: 'd3.ride.nav.pages.dispatch' },
+  'ride-document-expiry':  { link: '/d3/ride/document-expiry', icon: 'clock', translationKey: 'd3.ride.nav.pages.document-expiry' },
+  'ride-price-simulation': { link: '/d3/ride/pricing/simulation', icon: 'calculator', translationKey: 'd3.ride.nav.pages.price-simulation' },
+  'ride-payment-settings': { link: '/d3/ride/payment-settings', icon: 'credit-card', translationKey: 'd3.ride.nav.pages.payment-settings' },
 };
+
+/**
+ * TAS-3674: the four new admin screens and the entry each one follows (and takes its section and
+ * permission from): dispatch after the trips, document expiry after the captains, the price
+ * simulation after pricing, payment settings after launch & features.
+ */
+const RIDE_ADMIN_SCREENS: { key: string; after: string }[] = [
+  { key: 'ride-dispatch', after: 'ride-trips' },
+  { key: 'ride-document-expiry', after: 'ride-drivers' },
+  { key: 'ride-price-simulation', after: 'ride-pricing' },
+  { key: 'ride-payment-settings', after: 'ride-launch-features' },
+];
+
+/**
+ * TAS-3674: adds each new screen right after its anchor entry. Nothing is added without the anchor
+ * (the admin can't open that section), or once the payload sends the entry itself.
+ */
+export function withRideAdminScreens(items: NavItem[]): NavItem[] {
+  let out = items;
+  for (const { key, after } of RIDE_ADMIN_SCREENS) {
+    if (out.some(i => i.key === key)) continue;
+    const anchorIndex = out.map(i => i.key === after).lastIndexOf(true);
+    if (anchorIndex < 0) continue;
+    const anchor = out[anchorIndex];
+    const route = RIDE_ROUTES[key];
+    const added: NavItem = {
+      ...anchor,
+      id: anchor.id ? `${anchor.id}:${key}` : undefined,
+      key,
+      title: '',
+      translationKey: route.translationKey,
+      icon: route.icon,
+      link: route.link,
+      children: undefined,
+    };
+    out = [...out.slice(0, anchorIndex + 1), added, ...out.slice(anchorIndex + 1)];
+  }
+  return out;
+}
 
 /**
  * TAS-3541: Ride pages that work without the server (local data), shown while the sidebar
@@ -291,6 +338,29 @@ export function withRideTripFees(items: NavItem[]): NavItem[] {
 }
 
 /**
+ * TAS-3726: «إدارة الإطلاق والميزات» (/d3/ride/launch-features) needs RideZones.View, the zones entry's
+ * own permission, so it joins that section right after the zones. Nothing is added without a zones
+ * entry, or once the payload sends its own (ride-launch-features).
+ */
+export function withRideLaunchFeatures(items: NavItem[]): NavItem[] {
+  if (items.some(i => i.key === 'ride-launch-features')) return items;
+  const anchorIndex = items.map(i => i.key === 'ride-zones').lastIndexOf(true);
+  if (anchorIndex < 0) return items;
+  const anchor = items[anchorIndex];
+  const added: NavItem = {
+    ...anchor,
+    id: anchor.id ? `${anchor.id}:launch-features` : undefined,
+    key: 'ride-launch-features',
+    title: '',
+    translationKey: 'd3.ride.nav.pages.launch-features',
+    icon: RIDE_ROUTES['ride-launch-features'].icon,
+    link: RIDE_ROUTES['ride-launch-features'].link,
+    children: undefined,
+  };
+  return [...items.slice(0, anchorIndex + 1), added, ...items.slice(anchorIndex + 1)];
+}
+
+/**
  * TAS-3736: «شروط خدمة الكابتن» (/d3/ride/captain-terms) needs RideDrivers.View, the captains entry's
  * own permission, so it joins that section right after the captains (ride-drivers, which
  * splitRideDrivers keeps last). Nothing is added without a captains entry, or once the payload
@@ -476,6 +546,10 @@ export class SidebarService {
     items = withRideDriverTerms(items);
     // TAS-3815: «شروط استخدام الراكب» right after the trips (same permission).
     items = withRideRiderTerms(items);
+    // TAS-3726: «إدارة الإطلاق والميزات» right after the zones (same permission).
+    items = withRideLaunchFeatures(items);
+    // TAS-3674: dispatch, document expiry, price simulation and payment settings after their sections' entries.
+    items = withRideAdminScreens(items);
     // TAS-3545: «دعم لفين رايد» (the captains' support tickets) sits before the support entry.
     const canReadTickets = canReadMerchantTickets(this.loginService.permissions());
     items = items.flatMap(i => (i.key === 'ride-support' ? withRideTickets(i, canReadTickets) : [i]));

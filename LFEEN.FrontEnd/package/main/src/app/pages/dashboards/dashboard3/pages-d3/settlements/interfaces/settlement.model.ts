@@ -195,6 +195,8 @@ export interface RecalculationAdjustment {
   kind: RecalculationAdjustmentKind;
   /** The payout line this adjusts; null = the recalculation adds a new line. */
   entryId?: string | null;
+  /** TAS-3848: the booking this line belongs to (same shape as blockerDetails); absent on an older API. */
+  bookingId?: string | null;
   bookingNumber?: string | null;
   bookingPaymentId?: string | null;
   oldGross?: number | null;

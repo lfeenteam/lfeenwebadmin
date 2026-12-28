@@ -1,0 +1,9 @@
+@use '../admin-screens-ui' as *;
+
+// TAS-3674 (A-015): read-only rows (no row opens a page yet), so no pointer. Its cells are short,
+// so it fits its card instead of the SOS table's 1000px minimum (no sideways scroll).
+.rdp-table {
+  min-width: 0;
+
+  tbody tr { cursor: default; }
+}

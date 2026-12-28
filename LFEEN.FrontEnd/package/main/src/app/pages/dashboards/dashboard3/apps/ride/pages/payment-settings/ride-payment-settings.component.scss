@@ -1,0 +1,31 @@
+@use '../admin-screens-ui' as *;
+
+// TAS-3674 (A-021): the methods list (one switch each) and the gateway card.
+.rpst-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+
+.rpst-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid $line;
+
+  &:last-child { border-bottom: 0; }
+  &.is-off .rs-kpi-icon { background: $canvas; color: $faint; }
+  &.is-future { opacity: 0.7; }
+}
+
+.rpst-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  b { font-size: 14px; font-weight: 900; }
+  small { color: $faint; font-size: 12px; line-height: 1.6; }
+}
+
+.rpst-perm { margin-top: 12px; }
+.rpst-link { align-self: flex-start; }
+.rpst-skel-side { height: 220px; }

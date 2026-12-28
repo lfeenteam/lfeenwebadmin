@@ -194,7 +194,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap; // TAS-3848: at 390px the booking line drops under the tags instead of squeezing them
+  gap: 6px 8px;
 }
 
 .kind-tag {
@@ -209,7 +210,32 @@
   font-weight: 700;
 }
 
-.adjustment-booking { font-size: 12px; font-weight: 700; color: var(--d3-ink-900); }
+// TAS-3848: "Booking number: 2612…" — monochrome link (no blue), underline on hover / focus.
+.adjustment-booking {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--d3-ink-900);
+}
+
+.adjustment-booking-label { font-size: 11px; font-weight: 600; color: var(--d3-ink-600); }
+
+.adjustment-booking-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--d3-ink-900);
+  text-decoration: none;
+  border-radius: 4px;
+  cursor: pointer;
+
+  &:hover { text-decoration: underline; text-underline-offset: 2px; }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; text-decoration: underline; }
+  i-tabler { color: var(--d3-ink-600); flex-shrink: 0; }
+}
 
 .adjustment-tags {
   display: inline-flex;

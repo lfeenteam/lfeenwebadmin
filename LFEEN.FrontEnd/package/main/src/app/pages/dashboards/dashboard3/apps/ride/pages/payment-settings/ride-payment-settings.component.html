@@ -1,0 +1,106 @@
+<section class="rs" [attr.aria-busy]="status() === 'loading'">
+  <div class="rs-inner">
+    <header class="rs-head">
+      <div class="rs-titles">
+        <div class="rs-title-row">
+          <h2 class="rs-title">{{ 'd3.ride.screens.pay.title' | translate }}</h2>
+          @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.screens.localData' | translate }}</span> }
+        </div>
+        <p class="rs-sub">{{ 'd3.ride.screens.pay.subtitle' | translate }}</p>
+      </div>
+    </header>
+
+    @if (status() === 'loading') {
+      <div class="ra-grid" aria-hidden="true">
+        <span class="rd-skel rs-skel-table"></span>
+        <span class="rd-skel rs-skel-table rpst-skel-side"></span>
+      </div>
+    } @else if (status() === 'error') {
+      <div class="rd-card rd-blocker" role="alert">
+        <span class="rd-blocker-icon" data-tone="error" aria-hidden="true"><i-tabler name="alert-triangle" class="icon-24"></i-tabler></span>
+        <h2>{{ 'd3.ride.screens.error.title' | translate }}</h2>
+        <p>{{ 'd3.ride.screens.error.text' | translate }}</p>
+        <button type="button" class="rd-btn" (click)="load()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.retry' | translate }}</button>
+      </div>
+    } @else { @if (data(); as d) {
+      <div class="ra-grid">
+        <section class="rd-card" [attr.aria-label]="'d3.ride.screens.pay.methods' | translate">
+          <div class="ra-card-head">
+            <h3 class="rd-card-title">{{ 'd3.ride.screens.pay.methods' | translate }}</h3>
+            @if (lastChange()) { <span class="rd-muted">{{ 'd3.ride.screens.pay.lastChange' | translate: { time: lastChange(), by: d.updatedBy ?? '—' } }}</span> }
+          </div>
+
+          <ul class="rpst-list">
+            @for (m of methods; track m.key) {
+              <li class="rpst-row" [class.is-off]="!d.methods[m.key] || unavailable(m.key)">
+                <span class="rs-kpi-icon" aria-hidden="true"><i-tabler [name]="m.icon" class="icon-16"></i-tabler></span>
+                <span class="rpst-text">
+                  <b>{{ 'd3.ride.screens.pay.method.' + m.key + '.name' | translate }}</b>
+                  <small>{{ (unavailable(m.key) ? 'd3.ride.screens.pay.cardUnavailable' : 'd3.ride.screens.pay.method.' + m.key + '.text') | translate }}</small>
+                </span>
+                @if (m.key === 'card' && d.gateway.connected) {
+                  <span class="rd-pill" [class.is-ok]="d.gateway.mode === 'live'" [class.is-warn]="d.gateway.mode === 'test'">{{ 'd3.ride.screens.pay.mode.' + d.gateway.mode | translate }}</span>
+                }
+                <button type="button" role="switch" class="ra-switch" [class.is-on]="d.methods[m.key] && !unavailable(m.key)"
+                        [attr.aria-checked]="d.methods[m.key] && !unavailable(m.key)"
+                        [attr.aria-label]="'d3.ride.screens.pay.method.' + m.key + '.name' | translate"
+                        [attr.title]="isLast(m.key) ? ('d3.ride.screens.pay.errors.last_method' | translate) : null"
+                        [disabled]="!canManage() || unavailable(m.key) || !!saving()" (click)="toggle(m.key)">
+                  @if (saving() === m.key) { <span class="rd-spinner is-dark ra-sw-spin" aria-hidden="true"></span> } @else { <span class="ra-knob"></span> }
+                </button>
+              </li>
+            }
+            <li class="rpst-row is-future">
+              <span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="device-mobile" class="icon-16"></i-tabler></span>
+              <span class="rpst-text">
+                <b>{{ 'd3.ride.screens.pay.applePay' | translate }}</b>
+                <small>{{ 'd3.ride.screens.pay.future' | translate }}</small>
+              </span>
+              <span class="rd-pill is-plain">{{ 'd3.ride.screens.pay.hidden' | translate }}</span>
+              <button type="button" role="switch" class="ra-switch" aria-checked="false" disabled [attr.aria-label]="'d3.ride.screens.pay.applePay' | translate"><span class="ra-knob"></span></button>
+            </li>
+          </ul>
+
+          @if (!canManage()) {
+            <p class="rd-alert is-info rpst-perm"><i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.pay.readOnly' | translate }}</p>
+          }
+        </section>
+
+        <div class="ra-col">
+          <section class="rd-card" [attr.aria-label]="'HyperPay'">
+            <div class="ra-card-head">
+              <h3 class="rd-card-title">HyperPay</h3>
+              <span class="rd-pill" [class.is-ok]="d.gateway.connected" [class.is-bad]="!d.gateway.connected">
+                {{ (d.gateway.connected ? 'd3.ride.screens.pay.connected' : 'd3.ride.screens.pay.disconnected') | translate }}
+              </span>
+            </div>
+            <dl class="ra-dl">
+              <div><dt>{{ 'd3.ride.screens.pay.gateway.mode' | translate }}</dt><dd>{{ 'd3.ride.screens.pay.mode.' + d.gateway.mode | translate }}</dd></div>
+              <div><dt>{{ 'd3.ride.screens.pay.gateway.entity' | translate }}</dt><dd class="ra-num">{{ d.gateway.entityIdMasked || '—' }}</dd></div>
+              <div><dt>{{ 'd3.ride.screens.pay.gateway.keys' | translate }}</dt><dd>{{ 'd3.ride.screens.pay.gateway.keysHidden' | translate }}</dd></div>
+              <div><dt>{{ 'd3.ride.screens.pay.gateway.lastCheck' | translate }}</dt><dd>{{ lastCheck() || '—' }}</dd></div>
+            </dl>
+          </section>
+
+          <p class="rd-alert is-info"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.pay.note' | translate }}</p>
+          <a class="rd-btn rd-btn-ghost rpst-link" routerLink="../launch-features">
+            <i-tabler name="toggle-right" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.pay.perCity' | translate }}
+          </a>
+        </div>
+      </div>
+    } }
+  </div>
+</section>
+
+@if (confirm(); as key) {
+  <div class="rd-scrim" (click)="confirm.set(null)"></div>
+  <div class="rd-dialog ra-confirm" role="alertdialog" aria-modal="true" aria-labelledby="rpst-confirm-title" aria-describedby="rpst-confirm-body" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <span class="ra-confirm-icon is-danger" aria-hidden="true"><i-tabler name="alert-triangle" class="icon-20"></i-tabler></span>
+    <h2 id="rpst-confirm-title">{{ 'd3.ride.screens.pay.confirm.title' | translate: { name: ('d3.ride.screens.pay.method.' + key + '.name' | translate) } }}</h2>
+    <p id="rpst-confirm-body">{{ 'd3.ride.screens.pay.confirm.body' | translate }}</p>
+    <div class="rd-dialog-actions">
+      <button type="button" class="rd-btn rd-btn-ghost" (click)="confirm.set(null)" cdkFocusInitial>{{ 'd3.ride.screens.cancel' | translate }}</button>
+      <button type="button" class="rd-btn rd-btn-danger" (click)="confirmOff()">{{ 'd3.ride.screens.pay.confirm.cta' | translate }}</button>
+    </div>
+  </div>
+}

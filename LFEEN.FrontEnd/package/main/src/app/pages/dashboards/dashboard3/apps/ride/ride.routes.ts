@@ -1,5 +1,6 @@
 import { CanActivateFn, Routes } from '@angular/router';
 import { permissionGuard } from '../../../../../guards/page-access.guard';
+import { pageFlagGuard } from '../../../../../guards/page-flag.guard';
 import { hasPermission } from '../../../../../guards/page-access';
 import { RIDE_PAGE_SLUGS } from './ride-nav';
 import {
@@ -29,12 +30,19 @@ import { RideTripMismatchApi, RideTripMismatchHttpService } from './services/rid
 import { RideDriverTermsApi, RideDriverTermsHttpService } from './services/ride-driver-terms.service';
 import { RideRiderTermsApi, RideRiderTermsHttpService } from './services/ride-rider-terms.service';
 import { RidePaymentDeclarationsApi, RidePaymentDeclarationsHttpService } from './services/ride-payment-declarations.service';
+import { RIDE_LAUNCH_LOCAL_DATA, RideLaunchApi, RideLaunchHttpService, RideLaunchLocalService } from './services/ride-launch.service';
+import { RIDE_ADMIN_SCREENS_LOCAL_DATA, RideAdminScreensApi, RideAdminScreensLocalService } from './services/ride-admin-screens.service';
 
 /** Pages that have their own component; every other slug opens "coming soon". */
 const BUILT_PAGES = new Set([
   'dashboard', 'zones', 'captains', 'approvals', 'trips', 'pricing', 'sos', 'operations-map', 'support', 'lost-items', 'tickets',
   'finance', 'financial-reports', 'payments', 'reconciliation',
+  // TAS-3674: A-015 and A-012 (local sample data for now).
+  'dispatch', 'document-expiry',
 ]);
+
+// TAS-3674: the four new admin screens share one stand-in for their API (local sample data for now).
+const rideAdminScreensProvider = { provide: RideAdminScreensApi, useClass: RideAdminScreensLocalService };
 
 const rideFinanceProvider = { provide: RideFinanceApi, useClass: RIDE_FINANCE_LOCAL_DATA ? RideFinanceLocalService : RideFinanceHttpService };
 // The money box and the fee rules: the admin API relay only (api/admin/ride/…, TAS-3709).
@@ -99,6 +107,20 @@ export const RIDE_ROUTES: Routes = [
       import('./pages/zones/ride-zones.component').then((m) => m.RideZonesComponent),
     providers: [{ provide: RideZonesApi, useClass: RIDE_ZONES_LOCAL_DATA ? RideZonesLocalService : RideZonesHttpService }],
     data: pageHeader('d3.ride.nav.pages.zones'),
+  },
+  {
+    // TAS-3726 (A-023): «إدارة الإطلاق والميزات» — a city on / off (zones), its payment methods
+    // (launch-flags) and chat / sharing / SOS (city-features). Same permission as the zones page
+    // (the relays sit in RideZonesController); sidebar entry added by withRideLaunchFeatures.
+    path: 'launch-features',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.zones, RIDE_ZONES_LOCAL_DATA)],
+    loadComponent: () =>
+      import('./pages/launch-features/ride-launch-features.component').then((m) => m.RideLaunchFeaturesComponent),
+    providers: [
+      { provide: RideZonesApi, useClass: RIDE_ZONES_LOCAL_DATA ? RideZonesLocalService : RideZonesHttpService },
+      { provide: RideLaunchApi, useClass: RIDE_LAUNCH_LOCAL_DATA ? RideLaunchLocalService : RideLaunchHttpService },
+    ],
+    data: pageHeader('d3.ride.nav.pages.launch-features'),
   },
   {
     // TAS-3518: captain review. The payload's one entry (ride-drivers) shows as two sidebar
@@ -234,6 +256,40 @@ export const RIDE_ROUTES: Routes = [
         data: { ...pageHeader('d3.ride.trips.detail.pageTitle'), showBack: true },
       },
     ],
+  },
+  {
+    // TAS-3674 (A-015): how requests found a captain today (relay api/admin/ride/dispatch-monitor).
+    path: 'dispatch',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.trips, RIDE_ADMIN_SCREENS_LOCAL_DATA)],
+    loadComponent: () => import('./pages/dispatch/ride-dispatch.component').then((m) => m.RideDispatchComponent),
+    providers: [rideAdminScreensProvider],
+    data: pageHeader('d3.ride.nav.pages.dispatch'),
+  },
+  {
+    // TAS-3674 (A-012): captains' documents expired or expiring (relay api/admin/ride/document-expiry).
+    path: 'document-expiry',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.drivers, RIDE_ADMIN_SCREENS_LOCAL_DATA)],
+    loadComponent: () => import('./pages/document-expiry/ride-document-expiry.component').then((m) => m.RideDocumentExpiryComponent),
+    providers: [rideAdminScreensProvider],
+    data: pageHeader('d3.ride.nav.pages.document-expiry'),
+  },
+  {
+    // TAS-3674 (A-019): one trip priced by the published version and the draft (relay
+    // api/admin/ride/pricing-rules/simulate). Its own path under pricing, like commission.
+    path: 'pricing/simulation',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.pricing, RIDE_ADMIN_SCREENS_LOCAL_DATA)],
+    loadComponent: () => import('./pages/price-simulation/ride-price-simulation.component').then((m) => m.RidePriceSimulationComponent),
+    providers: [rideAdminScreensProvider],
+    data: pageHeader('d3.ride.nav.pages.price-simulation'),
+  },
+  {
+    // TAS-3674 (A-021): the platform's payment methods and the card gateway (relay
+    // api/admin/ride/payment-settings). A city's own methods stay on launch-features.
+    path: 'payment-settings',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.finance, RIDE_ADMIN_SCREENS_LOCAL_DATA)],
+    loadComponent: () => import('./pages/payment-settings/ride-payment-settings.component').then((m) => m.RidePaymentSettingsComponent),
+    providers: [rideAdminScreensProvider],
+    data: pageHeader('d3.ride.nav.pages.payment-settings'),
   },
   {
     // TAS-3687: Lfeen's commission (sidebar «العمولة», added after ride-pricing by sidebar.service
@@ -423,6 +479,16 @@ export const RIDE_ROUTES: Routes = [
         data: { ...pageHeader('d3.ride.money.ledger.pageTitle'), showBack: true },
       },
     ],
+  },
+  {
+    // BUG-5194: the full notifications inbox opened from Ride's bell. The same page as Lfeen's
+    // /d3/notifications; under /d3/ride the open platform stays Ride, so the inbox reads platform=ride
+    // and the sidebar stays Ride's.
+    path: 'notifications',
+    canActivate: [pageFlagGuard('notifications')],
+    loadComponent: () =>
+      import('../../pages-d3/notifications/notifications.component').then((m) => m.NotificationsComponent),
+    data: { ...pageHeader('d3.notifications.pageTitle'), showBack: true },
   },
   // The design's "Lost items & complaints" page is the same page.
   { path: 'lost-items', pathMatch: 'full', redirectTo: 'support' },

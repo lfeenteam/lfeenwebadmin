@@ -5,6 +5,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { LoginService } from '../../services/login/login.service';
 import { RIDE_PAGE_PERMISSIONS, RIDE_ROUTES } from './ride.routes';
 import { rideTripTime } from './pages/trips/ride-trips-format';
+import { RIDE_ADMIN_SCREENS_LOCAL_DATA } from './services/ride-admin-screens.service';
 
 /** Every Ride path (parents joined to their children) with the guards on the way to it. */
 function flatten(routes: Route[], prefix = '', guards: CanActivateFn[] = []): { path: string; guards: CanActivateFn[] }[] {
@@ -20,6 +21,8 @@ const ALL_RIDE = Object.values(RIDE_PAGE_PERMISSIONS);
 /** The permission each page must ask for (TAS-3892): the one its API answers 403 without. */
 const EXPECTED: Record<string, string> = {
   zones: 'RideZones.View',
+  // TAS-3726: city-features and launch-flags sit in the zones relay, with its permission.
+  'launch-features': 'RideZones.View',
   approvals: 'RideDrivers.View',
   'approvals/:driverId': 'RideDrivers.View',
   captains: 'RideDrivers.View',
@@ -55,6 +58,17 @@ const EXPECTED: Record<string, string> = {
   reconciliation: 'RideFinance.View',
 };
 
+/**
+ * TAS-3674: the four new screens run on local sample data for now, so their guard lets every Ride
+ * admin in (rideViewGuard's localData). Once wired to the relay they move to EXPECTED with these.
+ */
+const LOCAL_DATA_PAGES: Record<string, string> = {
+  dispatch: 'RideTrips.View',
+  'document-expiry': 'RideDrivers.View',
+  'pricing/simulation': 'RidePricing.View',
+  'payment-settings': 'RideFinance.View',
+};
+
 describe('Ride page permission guards (TAS-3892)', () => {
   const permissions = signal<string[]>([]);
   const pages = flatten(RIDE_ROUTES);
@@ -87,6 +101,15 @@ describe('Ride page permission guards (TAS-3892)', () => {
     }
   });
 
+  it('TAS-3674: the new screens on local sample data open for every Ride admin until they read the relay', () => {
+    expect(RIDE_ADMIN_SCREENS_LOCAL_DATA).toBeTrue();
+    for (const path of Object.keys(LOCAL_DATA_PAGES)) {
+      const page = pages.find((p) => p.path === path);
+      expect(page?.guards.length).withContext(path).toBe(1);
+      expect(open(path, [])).withContext(path).toBeTrue();
+    }
+  });
+
   it('a full admin (every Ride permission) still opens every page', () => {
     for (const path of Object.keys(EXPECTED)) {
       expect(open(path, [...ALL_RIDE, 'RideTrips.Manage', 'RidePricing.Manage'])).withContext(path).toBeTrue();
@@ -106,8 +129,10 @@ describe('Ride page permission guards (TAS-3892)', () => {
   });
 
   it('leaves the dashboard, the tickets and the "coming soon" pages unguarded', () => {
-    for (const p of pages.filter((x) => !(x.path in EXPECTED))) {
-      expect(p.guards.length).withContext(p.path).toBe(0);
+    // BUG-5194: the notifications inbox reads api/notifications (no Ride permission); only its page flag guards it.
+    const flagOnly = new Set(['notifications']);
+    for (const p of pages.filter((x) => !(x.path in EXPECTED) && !(x.path in LOCAL_DATA_PAGES))) {
+      expect(p.guards.length).withContext(p.path).toBe(flagOnly.has(p.path) ? 1 : 0);
       expect(open(p.path, [])).withContext(p.path).toBeTrue();
     }
     expect(pages.some((p) => p.path === 'dashboard')).toBeTrue();

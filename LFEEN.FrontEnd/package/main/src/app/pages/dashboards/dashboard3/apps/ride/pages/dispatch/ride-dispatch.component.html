@@ -1,0 +1,112 @@
+<section class="rs" [attr.aria-busy]="status() === 'loading' || refreshing()">
+  <div class="rs-inner">
+    <header class="rs-head">
+      <div class="rs-titles">
+        <div class="rs-title-row">
+          <h2 class="rs-title">{{ 'd3.ride.screens.dispatch.title' | translate }}</h2>
+          @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.screens.localData' | translate }}</span> }
+        </div>
+        <p class="rs-sub">{{ 'd3.ride.screens.dispatch.subtitle' | translate }}</p>
+      </div>
+      <div class="rs-head-actions">
+        @if (updated()) { <span class="rd-muted" aria-live="polite">{{ 'd3.ride.screens.updatedAt' | translate: { time: updated() } }}</span> }
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="load()" [disabled]="status() === 'loading' || refreshing()">
+          <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.refresh' | translate }}
+        </button>
+      </div>
+    </header>
+
+    @if (status() === 'loading') {
+      <div class="rs-skeleton" aria-hidden="true">
+        <div class="ra-kpis is-3">@for (i of [1, 2, 3]; track i) { <span class="rd-skel rs-skel-card"></span> }</div>
+        <span class="rd-skel rs-skel-table"></span>
+      </div>
+    } @else if (status() === 'error') {
+      <div class="rd-card rd-blocker" role="alert">
+        <span class="rd-blocker-icon" data-tone="error" aria-hidden="true"><i-tabler name="alert-triangle" class="icon-24"></i-tabler></span>
+        <h2>{{ 'd3.ride.screens.error.title' | translate }}</h2>
+        <p>{{ 'd3.ride.screens.error.text' | translate }}</p>
+        <button type="button" class="rd-btn" (click)="load()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.retry' | translate }}</button>
+      </div>
+    } @else { @if (data(); as d) {
+      <div class="ra-kpis is-3">
+        @for (k of kpis(); track k.key) {
+          <div class="rs-kpi" [class]="k.tone">
+            <span class="rs-kpi-top">
+              {{ 'd3.ride.screens.dispatch.kpi.' + k.key | translate }}
+              <span class="rs-kpi-icon" aria-hidden="true"><i-tabler [name]="k.icon" class="icon-16"></i-tabler></span>
+            </span>
+            <strong class="rs-kpi-value ra-num">{{ k.value }}</strong>
+            <span class="rs-kpi-hint">{{ 'd3.ride.screens.dispatch.kpi.' + k.key + 'Hint' | translate }}</span>
+          </div>
+        }
+      </div>
+
+      <div class="ra-grid">
+        <section class="rd-card rs-card" [attr.aria-label]="'d3.ride.screens.dispatch.attempts' | translate">
+          <div class="rs-card-head">
+            <h3 class="rd-card-title">{{ 'd3.ride.screens.dispatch.attempts' | translate }}</h3>
+          </div>
+          @if (d.attempts.length) {
+            <div class="rs-scroll">
+              <table class="rs-table rdp-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ 'd3.ride.screens.dispatch.col.request' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.screens.dispatch.col.zone' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.screens.dispatch.col.offers' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.screens.dispatch.col.outcome' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.screens.dispatch.col.time' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (a of d.attempts; track a.tripRef) {
+                    <tr>
+                      <td><span class="rs-ref">{{ a.tripRef }}</span></td>
+                      <td>
+                        <span class="rs-stack"><strong>{{ zoneName(a.zoneCode) }}</strong><span>{{ categoryName(a.categoryKey) }}</span></span>
+                      </td>
+                      <td>
+                        <span class="rs-stack">
+                          <strong>{{ plural('captains', a.offersSent) }}</strong>
+                          <span>{{ plural('waves', a.waves) }}</span>
+                        </span>
+                      </td>
+                      <td><span class="rd-pill" [class]="outcomeTone(a.outcome)">{{ 'd3.ride.screens.dispatch.outcome.' + a.outcome | translate }}</span></td>
+                      <td class="ra-num">{{ duration(a.seconds) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <div class="rs-empty">
+              <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="route" class="icon-24"></i-tabler></span>
+              <strong>{{ 'd3.ride.screens.dispatch.empty.title' | translate }}</strong>
+              <span>{{ 'd3.ride.screens.dispatch.empty.text' | translate }}</span>
+            </div>
+          }
+        </section>
+
+        <section class="rd-card" [attr.aria-label]="'d3.ride.screens.dispatch.exclusions' | translate">
+          <div class="ra-card-head"><h3 class="rd-card-title">{{ 'd3.ride.screens.dispatch.exclusions' | translate }}</h3></div>
+          <p class="ra-card-sub">{{ 'd3.ride.screens.dispatch.exclusionsHint' | translate }}</p>
+          @if (d.exclusions.length) {
+            <ul class="ra-meters">
+              @for (x of d.exclusions; track x.reason) {
+                <li>
+                  <div class="ra-meter-top"><span>{{ 'd3.ride.screens.dispatch.reason.' + x.reason | translate }}</span><b class="ra-num">{{ share(x.share) }}</b></div>
+                  <span class="ra-meter" [class.is-bad]="x.reason === 'documents_invalid'" aria-hidden="true"><i [style.width.%]="x.share * 100"></i></span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="rd-muted">{{ 'd3.ride.screens.dispatch.noExclusions' | translate }}</p>
+          }
+        </section>
+      </div>
+
+      <p class="rd-alert is-info"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.dispatch.note' | translate }}</p>
+    } }
+  </div>
+</section>

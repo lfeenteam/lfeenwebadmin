@@ -121,11 +121,14 @@ button.rdl-kpi {
     font-size: 12px;
     font-weight: 800;
     text-align: start;
-    white-space: nowrap;
+    // A long title ("آخر تغيير للحالة") may take two lines rather than widen its column.
+    white-space: normal;
     border-bottom: 1px solid $line;
   }
 
   td { padding: 11px 14px; vertical-align: middle; }
+  // Badges and the button never break inside (only text wraps when the table is tight).
+  .rd-pill, .rd-btn { white-space: nowrap; }
   tbody tr { animation: rd-fade 200ms ease-out both; transition: background-color 160ms ease; }
   tbody tr + tr { border-top: 1px solid $soft; }
   tbody tr:hover { background: $canvas; }
@@ -189,7 +192,8 @@ button.rdl-kpi {
 
 // TAS-3849: vehicle, category, documents badge, rating.
 .rdl-vehicle { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.rdl-vehicle-name { font-weight: 700; white-space: nowrap; }
+// The car's name wraps when the table is tight ("Toyota Camry" / "2022"); the plate stays whole.
+.rdl-vehicle-name { font-weight: 700; }
 .rdl-phone { font-variant-numeric: tabular-nums; }
 
 .rdl-cat {

@@ -101,8 +101,23 @@
                   <span class="change-tag change-tag--removed">{{ 'd3.settlements.recalc.removedLine' | translate }}</span>
                 }
               </span>
+              <!-- TAS-3848: which booking this refund belongs to, with a link to its details (new tab:
+                   the preview stays open). No bookingId / no bookings access → the number as text. -->
               @if (adj.bookingNumber) {
-                <span class="adjustment-booking ltr">{{ adj.bookingNumber }}</span>
+                @let bookingUrl = bookingHref(adj);
+                <span class="adjustment-booking">
+                  <span class="adjustment-booking-label">{{ 'd3.settlements.recalc.bookingNumber' | translate }}:</span>
+                  @if (bookingUrl) {
+                    <a class="adjustment-booking-link" [href]="bookingUrl" target="_blank" rel="noopener"
+                       [attr.aria-label]="'d3.settlements.recalc.openBooking' | translate: { number: adj.bookingNumber }"
+                       [attr.title]="'d3.settlements.recalc.openBooking' | translate: { number: adj.bookingNumber }">
+                      <i-tabler name="external-link" class="icon-14" aria-hidden="true"></i-tabler>
+                      <bdi dir="ltr">{{ adj.bookingNumber }}</bdi>
+                    </a>
+                  } @else {
+                    <bdi dir="ltr" class="adjustment-booking-number">{{ adj.bookingNumber }}</bdi>
+                  }
+                </span>
               }
             </div>
             <div class="adjustment-figures">

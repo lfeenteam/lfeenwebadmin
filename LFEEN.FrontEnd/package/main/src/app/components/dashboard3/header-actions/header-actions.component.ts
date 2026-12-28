@@ -14,6 +14,7 @@ import { LoginService } from 'src/app/pages/dashboards/dashboard3/services/login
 import { AdminNotificationsStore } from 'src/app/pages/dashboards/dashboard3/services/admin-notifications-store.service';
 import { NotificationNavigator } from 'src/app/pages/dashboards/dashboard3/services/notification-navigator.service';
 import { AdminNotification } from 'src/app/pages/dashboards/dashboard3/interfaces/admin-notification.model';
+import { platformOfUrl } from 'src/app/pages/dashboards/dashboard3/services/platform.service';
 import {
   iconOf,
   isKnownType,
@@ -235,7 +236,16 @@ export class HeaderActionsComponent {
   }
 
   navigateTo(page: 'profile' | 'notifications'): void {
-    this.router.navigateByUrl(`/${this.langPrefix()}/d3/${page}`);
+    this.router.navigateByUrl(`/${this.langPrefix()}/${this.pageBase(page)}/${page}`);
+  }
+
+  /**
+   * BUG-5194: the open platform comes from the URL, so the inbox opens under the platform shown
+   * (/d3/ride/notifications on Ride); /d3/notifications would switch the admin to Lfeen. The profile
+   * page is shared and stays at /d3/profile.
+   */
+  private pageBase(page: 'profile' | 'notifications'): string {
+    return page === 'notifications' && platformOfUrl(this.router.url) === 'ride' ? 'd3/ride' : 'd3';
   }
 
   logout(): void {

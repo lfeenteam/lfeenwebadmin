@@ -1,0 +1,36 @@
+@use '../admin-screens-ui' as *;
+
+// TAS-3674 (A-019): the trip form, the route summary and the published / draft comparison.
+.rps-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.rps-go { justify-self: start; min-width: 140px; }
+
+.rps-route { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+
+.rps-idle-icon { width: 52px; height: 52px; border-radius: 16px; }
+
+.rps-table {
+  min-width: 420px;
+
+  tbody tr { cursor: default; }
+  tbody tr:hover td, tbody tr:hover th { background: transparent; }
+
+  tbody th {
+    padding: 12px 14px;
+    border-bottom: 1px solid $line;
+    background: transparent;
+    color: $ink;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  td { text-align: end; }
+  thead th:not(:first-child) { text-align: end; }
+
+  td.is-changed { font-weight: 900; }
+
+  tr.is-total th, tr.is-total td { background: $canvas; font-weight: 900; }
+}
+
+@media (max-width: 600px) {
+  .rps-two { grid-template-columns: minmax(0, 1fr); }
+}

@@ -130,7 +130,39 @@ describe('RideDriversComponent (TAS-3518)', () => {
       spyOn(a, 'list').and.callFake((q) => real(q).pipe(map((p) => ({ ...p, counts: { pending_review: 3, rejected: 7, renewal_pending: 5, onboarding: 14 } }))));
     });
     expect(component.count('onboarding')).toBe('14');
-    expect(el().querySelectorAll('.rdl-tab-count').length).toBe(4);
+    // TAS-3829: the car-request tab, left out of this answer, shows 0 like the others.
+    expect(el().querySelectorAll('.rdl-tab-count').length).toBe(5);
+    flush();
+  }));
+
+  it('TAS-3792 / TAS-3829: renewal_pending and the car-change tab left out of counts show 0', fakeAsync(() => {
+    setup({}, (a) => {
+      const real = a.list.bind(a);
+      spyOn(a, 'list').and.callFake((q) => real(q).pipe(map((p) => ({ ...p, counts: { pending_review: 3, approved: 120 } }))));
+    });
+    const tabCount = (f: string) => el().querySelector(`[data-filter="${f}"] .rdl-tab-count`)?.textContent?.trim() ?? null;
+    expect(tabCount('pending_review')).toBe('· 3');
+    expect(tabCount('rejected')).toBe('· 0');
+    expect(tabCount('renewal_pending')).toBe('· 0');
+    expect(tabCount('onboarding')).toBe('· 0');
+    expect(tabCount('vehicle_change_pending')).toBe('· 0'); // TAS-3829: the relay counts it now
+    expect(countOf({}, 'renewal_pending')).toBeNull(); // nothing arrived yet: no numbers at all
+    flush();
+  }));
+
+  it('TAS-3792: the tab numbers follow the next list answer (after a decision)', fakeAsync(() => {
+    let counts: Record<string, number> = { pending_review: 3, rejected: 7 };
+    setup({}, (a) => {
+      const real = a.list.bind(a);
+      spyOn(a, 'list').and.callFake((q) => real(q).pipe(map((p) => ({ ...p, counts: { ...counts } }))));
+    });
+    expect(component.count('pending_review')).toBe('3');
+    counts = { pending_review: 2, rejected: 8 };
+    component.retryList();
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(component.count('pending_review')).toBe('2');
+    expect(component.count('rejected')).toBe('8');
     flush();
   }));
 
@@ -388,8 +420,8 @@ describe('RideDriversComponent (TAS-3518)', () => {
     expect(values).toEqual(['9', '0', '0', '0', '1']); // approved, suspended, expiring, expired, pending
     expect(component.count('suspended')).toBe('0');
     expect(component.count('approved')).toBe('9');
-    expect(component.count('closed')).toBeNull(); // not a counted status: stays unknown
-    expect(component.count('all')).toBeNull();
+    expect(component.count('closed')).toBe('0'); // TAS-3792: counted, left out = no captains
+    expect(component.count('all')).toBeNull(); // not a counted status: stays unknown
     expect(countOf({}, 'suspended')).toBeNull(); // nothing arrived yet
     flush();
     discardPeriodicTasks();
