@@ -5,11 +5,17 @@ import { environment } from 'src/environments/environment';
 import { RideSupportPage, RideSupportThread } from '../interfaces/ride-support.model';
 import { parseRideSupportError } from '../utils/ride-support-errors';
 import { toSupportCounts, toSupportPage, toSupportThread } from '../utils/ride-support-normalize';
-import { RideSupportHttpService, RideSupportLocalService } from './ride-support.service';
+import { RIDE_SUPPORT_LOCAL_DATA, RideSupportHttpService, RideSupportLocalService } from './ride-support.service';
 
 /** TAS-3818: a support case's conversation (relay api/admin/ride/support-cases/{caseId}/messages…). */
 
 const WAIT = 300;
+
+describe('Lost items & complaints: local sample data (TAS-3818)', () => {
+  it('is off, so the pages always read the relay and a commit never ships the sample', () => {
+    expect(RIDE_SUPPORT_LOCAL_DATA).toBeFalse();
+  });
+});
 
 describe('RideSupportHttpService: the case conversation (TAS-3818)', () => {
   let http: HttpTestingController;

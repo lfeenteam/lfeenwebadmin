@@ -17,7 +17,7 @@ import { toSupportDetail, toSupportPage, toSupportThread } from '../utils/ride-s
  * built (TAS-3670), so this stays false. The local source follows the same rules and error codes,
  * the case's conversation (TAS-3818) included.
  */
-export const RIDE_SUPPORT_LOCAL_DATA = true; // TODO TAS-3818: local trial only, set back to false before committing
+export const RIDE_SUPPORT_LOCAL_DATA = false;
 
 export interface RideSupportQuery {
   status: RideSupportFilter;
