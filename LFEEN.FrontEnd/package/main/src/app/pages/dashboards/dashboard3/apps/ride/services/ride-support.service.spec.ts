@@ -38,7 +38,9 @@ describe('RideSupportHttpService (TAS-3673)', () => {
       totalCount: 1, pageNumber: 2, pageSize: 20, totalPages: 1,
     });
     expect(page!.items[0].caseId).toBe('c1');
-    expect(page!.counts).toEqual({ open: 3, inReview: 1, openLostItems: 2, openComplaints: 2, oldestOpenAtUtc: '2026-12-20T08:00:00Z' });
+    // TAS-3818: no awaitingReply from the relay → null (the page hides the filter).
+    expect(page!.counts).toEqual({ open: 3, inReview: 1, openLostItems: 2, openComplaints: 2, oldestOpenAtUtc: '2026-12-20T08:00:00Z', awaitingReply: null });
+    expect(req.request.params.has('awaitingReply')).toBeFalse();
   });
 
   it('reads one case, URL-encoding its id', () => {

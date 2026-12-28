@@ -1,0 +1,383 @@
+@use '../drivers/drivers-ui' as *;
+// The date pills (rt-pill) of the trips and finance filters.
+@use '../trips/trips-ui' as *;
+
+// TAS-3739 «إقرارات الدفع». The SOS list's styles come first (styleUrls); this file adds the summary
+// cards, the period chips, the two-bar comparison, the difference badge and the details panel.
+// Red: the rider says more; amber: less; purple: more with no open debt.
+
+$violet: var(--d3-purple-700);
+$violet-soft: var(--d3-purple-50);
+$bar-track: var(--d3-ink-100);
+$bar-captain: var(--d3-ink-400, #a3a39e);
+
+.rpd .rs-inner { gap: 16px; }
+
+.rpd-updated {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: $faint;
+  font-size: 12px;
+  font-weight: 600;
+
+  &::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: $ok; }
+}
+
+// ── Summary ──────────────────────────────────────────────────────────────────
+.rpd-summary {
+  display: grid;
+  grid-template-columns: 1.25fr repeat(3, minmax(0, 1fr));
+  gap: 12px;
+
+  &.is-total-only { grid-template-columns: minmax(0, 1fr); }
+}
+
+// Before TAS-4031's counts: the total and the outcome colors on one row (two classes, so it wins
+// over .rpd-card's column below).
+.rpd-card.rpd-card-wide {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  cursor: default;
+}
+
+.rpd-card-main { display: flex; flex-direction: column; gap: 4px; }
+
+.rpd-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $paper;
+  color: $ink;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 150ms $ease, box-shadow 150ms $ease;
+
+  &:hover:not(:disabled) { border-color: $line-strong; }
+  &:disabled { cursor: default; }
+  &[aria-pressed='true'] { border-color: $ink; box-shadow: inset 0 0 0 1px $ink; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+
+  &.is-bad { --rpd-tone: #{$danger}; }
+  &.is-violet { --rpd-tone: #{$violet}; }
+  &.is-warn { --rpd-tone: #{$warn}; }
+  &.is-bad .rpd-card-value, &.is-violet .rpd-card-value, &.is-warn .rpd-card-value { color: var(--rpd-tone); }
+}
+
+.rpd-card-label { display: inline-flex; align-items: center; gap: 6px; color: $sub; font-size: 12.5px; font-weight: 800; }
+.rpd-dot { width: 8px; height: 8px; border-radius: 3px; background: var(--rpd-tone, #{$ink}); }
+.rpd-card-value { font-size: 28px; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.rpd-card-hint { color: $faint; font-size: 11.5px; }
+
+.rpd-share {
+  height: 4px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: $bar-track;
+
+  i { display: block; height: 100%; border-radius: 4px; background: var(--rpd-tone, #{$ink}); }
+}
+
+.rpd-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+// The outcome pill: the shared rd-pill, with purple for "more, no open debt".
+.rpd-pill.is-violet { color: $violet; background: $violet-soft; border-color: transparent; }
+
+// ── Filters ──────────────────────────────────────────────────────────────────
+.rpd-filters { flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+
+.rpd-ranges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: $canvas;
+
+  button {
+    height: 30px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: $sub;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &[aria-pressed='true'] { background: $paper; color: $ink; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+    &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  }
+}
+
+.rpd-days { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rpd-arrow { color: $faint; font-weight: 700; }
+
+.rpd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding-inline: 12px 4px;
+  border-radius: 999px;
+  background: $ink;
+  color: $paper;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rpd-chip-x {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: inherit;
+  cursor: pointer;
+
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+
+.rpd-clear { margin-inline-start: auto; }
+.rpd-filter-error { margin: 16px; }
+
+// ── Table ────────────────────────────────────────────────────────────────────
+.rpd-table tbody tr.rpd-row {
+  cursor: pointer;
+
+  &[aria-selected='true'] td { background: $canvas; }
+  &[aria-selected='true'] td:first-child { box-shadow: inset -3px 0 0 $ink; }
+}
+
+:host-context([dir='ltr']) .rpd-table tbody tr.rpd-row[aria-selected='true'] td:first-child { box-shadow: inset 3px 0 0 $ink; }
+
+.rpd-trip { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+
+// The trip number: the panel's ink palette (no blue), underlined, with an "opens a page" icon in
+// grey, so it reads as a link; on hover a soft grey ground.
+.rpd-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline: -4px;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: $ink;
+  font: inherit;
+  font-weight: 800;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: $line-strong;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: background-color 150ms $ease;
+
+  i-tabler { color: $faint; }
+
+  &:hover { background: $soft; text-decoration-color: $ink; i-tabler { color: $ink; } }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+
+.rpd-method {
+  padding: 0 7px;
+  border: 1px solid $line-strong;
+  border-radius: 6px;
+  color: $sub;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.rpd-cmp { display: grid; gap: 5px; min-width: 220px; }
+
+.rpd-cmp-row {
+  display: grid;
+  grid-template-columns: 64px minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.rpd-cmp-k { color: $faint; font-weight: 600; }
+.rpd-cmp-v { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
+
+.rpd-bar {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: $bar-track;
+
+  i { display: block; height: 100%; border-radius: 4px; background: $bar-captain; }
+  i.is-more { background: $danger; }
+  i.is-less { background: $warn; }
+}
+
+.rpd-delta {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: $soft;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  unicode-bidi: isolate;
+  direction: ltr;
+
+  &.is-more { color: $danger; background: $danger-soft; }
+  &.is-less { color: $warn; background: $warn-soft; }
+}
+
+.rpd-ref { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rpd-note { margin: 0; }
+
+// ── Details panel ────────────────────────────────────────────────────────────
+.rpd-scrim { position: fixed; inset: 0; z-index: 1000; background: rgba(17, 17, 16, 0.32); }
+
+.rpd-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  inset-inline-end: 0;
+  z-index: 1001;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  // minmax(0, 1fr): the content never grows wider than the panel (it was cut at the far edge).
+  grid-template-columns: minmax(0, 1fr);
+  width: min(440px, 100vw);
+  border-inline-start: 1px solid $line;
+  background: $paper;
+  color: $ink;
+  box-shadow: 0 16px 48px -12px rgba(0, 0, 0, 0.28);
+  animation: rpd-in 200ms $ease;
+}
+
+@keyframes rpd-in { from { transform: translateX(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) { .rpd-drawer { animation: none; } }
+
+.rpd-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid $line;
+
+  h3 { margin: 0; font-size: 17px; font-weight: 900; }
+  .rd-muted { font-size: 12px; }
+}
+
+.rpd-drawer-body { display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: 18px 20px; overflow-x: hidden; overflow-y: auto; }
+
+.rpd-explain {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: $canvas;
+  font-size: 13px;
+  line-height: 1.7;
+
+  &.is-bad { background: $danger-soft; }
+  &.is-violet { background: $violet-soft; }
+  &.is-warn { background: $warn-soft; }
+}
+
+.rpd-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 10px; }
+
+.rpd-vs-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  border: 1px solid $line;
+  border-radius: 12px;
+
+  span { color: $faint; font-size: 12px; font-weight: 600; }
+  b { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  b.is-more { color: $danger; }
+  b.is-less { color: $warn; }
+}
+
+.rpd-vs-mid { display: grid; place-items: center; align-content: center; gap: 2px; small { color: $faint; font-size: 11px; } }
+
+.rpd-kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 16px;
+  margin: 0;
+  font-size: 13px;
+
+  dt { color: $faint; font-weight: 600; }
+  dd { margin: 0; font-weight: 700; text-align: end; }
+}
+
+.rpd-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+
+  li { --rpd-tone: #{$ink}; --rpd-tone-soft: #{$soft}; display: grid; grid-template-columns: 12px 1fr auto; align-items: start; gap: 10px; }
+  li.is-bad { --rpd-tone: #{$danger}; --rpd-tone-soft: #{$danger-soft}; }
+  li.is-violet { --rpd-tone: #{$violet}; --rpd-tone-soft: #{$violet-soft}; }
+  li.is-warn { --rpd-tone: #{$warn}; --rpd-tone-soft: #{$warn-soft}; }
+  // A filled dot in the outcome's color, with a soft ring.
+  li::before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    margin-top: 6px;
+    border-radius: 50%;
+    background: var(--rpd-tone);
+    box-shadow: 0 0 0 3px var(--rpd-tone-soft);
+  }
+  small { color: $faint; font-variant-numeric: tabular-nums; white-space: nowrap; }
+}
+
+// The sentence with the two amounts, each with the riyal sign (Angular drops the spaces between elements).
+.rpd-tl-text { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.rpd-tl-amount { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.rpd-drawer-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid $line;
+  background: $canvas;
+}
+
+.rpd-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rpd-only-captain { align-self: flex-start; }
+.rpd-readonly { display: inline-flex; align-items: center; gap: 6px; color: $faint; font-size: 11.5px; }
+
+@media (max-width: 1100px) {
+  .rpd-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rpd-summary.is-total-only { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 600px) {
+  .rpd-summary { grid-template-columns: minmax(0, 1fr); }
+  .rpd-clear { margin-inline-start: 0; }
+  .rpd-vs { grid-template-columns: minmax(0, 1fr); }
+}

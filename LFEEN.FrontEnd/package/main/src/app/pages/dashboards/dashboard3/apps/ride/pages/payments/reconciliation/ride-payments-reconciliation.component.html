@@ -38,12 +38,12 @@
       <section class="rp-verdict-card" [class.is-bad]="!d.healthy" role="status">
         <span class="rp-verdict-icon" aria-hidden="true"><i-tabler [name]="d.healthy ? 'circle-check' : 'alert-triangle'" class="icon-24"></i-tabler></span>
         <div>
-          <h3>{{ d.healthy ? ('d3.ride.payments.recon.healthy' | translate) : ('d3.ride.payments.recon.needsReview' | translate: { count: issueCount() }) }}</h3>
+          <h3>{{ d.healthy ? ('d3.ride.payments.recon.healthy' | translate) : ('d3.ride.payments.recon.needsReview' | appPlural: issueCount()) }}</h3>
           <p>{{ (d.healthy ? 'd3.ride.payments.recon.healthyText' : 'd3.ride.payments.recon.needsReviewText') | translate }}</p>
         </div>
         <div class="rp-verdict-meta">
           {{ 'd3.ride.payments.recon.checkedAt' | translate: { time: checkedTime() } }}<br>
-          {{ 'd3.ride.payments.recon.checkedCount' | translate: { count: d.checkedCount } }}
+          {{ 'd3.ride.payments.recon.checkedCount' | appPlural: d.checkedCount }}
         </div>
       </section>
 

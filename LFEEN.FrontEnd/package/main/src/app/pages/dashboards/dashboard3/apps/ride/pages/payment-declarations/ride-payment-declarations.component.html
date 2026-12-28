@@ -1,0 +1,328 @@
+<section class="rs rpd" [attr.aria-busy]="status() === 'loading'">
+  <div class="rs-inner">
+    <header class="rs-head">
+      <div class="rs-titles">
+        <div class="rs-title-row">
+          <h2 class="rs-title">{{ 'd3.ride.declarations.title' | translate }}</h2>
+          @if (refreshing() || (status() === 'loading' && data())) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }        </div>
+        <p class="rs-sub">{{ 'd3.ride.declarations.subtitle' | translate }}</p>
+      </div>
+      <div class="rs-head-actions">
+        @if (updatedMinutes() !== null) {
+          <span class="rpd-updated">{{ updatedMinutes() === 0 ? ('d3.ride.declarations.updatedNow' | translate) : ('d3.ride.declarations.updatedAgo' | appPlural: updatedMinutes()) }}</span>
+        }
+        <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="load(true)" [disabled]="status() === 'loading' || refreshing() || !!filterError()">
+          <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.declarations.refresh' | translate }}
+        </button>
+      </div>
+    </header>
+
+    @if (status() === 'loading' && !data() && !filterError()) {
+      <div class="rs-skeleton" aria-hidden="true">
+        <div class="rpd-summary">
+          @for (k of [1, 2, 3, 4]; track k) { <span class="rd-skel rs-skel-card"></span> }
+        </div>
+        <span class="rd-skel rs-skel-table"></span>
+      </div>
+    } @else if (status() !== 'ready' && status() !== 'loading') {
+      <div class="rd-card rd-blocker" role="alert">
+        <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+          <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+        </span>
+        <h2>{{ 'd3.ride.declarations.blocker.' + status() + '.title' | translate }}</h2>
+        <p>{{ 'd3.ride.declarations.blocker.' + status() + '.text' | translate }}</p>
+        @if (status() !== 'forbidden') {
+          <button type="button" class="rd-btn" (click)="load()">
+            <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.declarations.retry' | translate }}
+          </button>
+        }
+      </div>
+    } @else {
+      <!-- The summary: the total always; the three outcome cards once the answer carries counts (TAS-4031). -->
+      <section class="rpd-summary" [class.is-total-only]="!counts()" [attr.aria-label]="'d3.ride.declarations.summary.label' | translate">
+        @if (counts()) {
+          <button type="button" class="rpd-card is-total" [attr.aria-pressed]="!state().outcome" (click)="setOutcome(null)">
+            <span class="rpd-card-label">{{ 'd3.ride.declarations.summary.total' | translate }}</span>
+            <span class="rpd-card-value">{{ filterError() ? '—' : (data()?.totalCount ?? 0) }}</span>
+            <span class="rpd-card-hint">{{ 'd3.ride.declarations.summary.inPeriod' | translate }}</span>
+          </button>
+          @for (o of outcomes; track o) {
+            <button type="button" class="rpd-card" [class]="'rpd-card ' + outcomeTone(o)" [attr.aria-pressed]="state().outcome === o" (click)="setOutcome(o)">
+              <span class="rpd-card-label"><i class="rpd-dot" aria-hidden="true"></i>{{ outcomeLabel(o) }}</span>
+              <span class="rpd-card-value">{{ countOf(o) }}</span>
+              <span class="rpd-share" aria-hidden="true"><i [style.width.%]="shareOf(o)"></i></span>
+            </button>
+          }
+        } @else {
+          <!-- Before TAS-4031: one wide card, the total with the outcome colors beside it. -->
+          <div class="rpd-card is-total rpd-card-wide">
+            <div class="rpd-card-main">
+              <span class="rpd-card-label">{{ 'd3.ride.declarations.summary.total' | translate }}</span>
+              <span class="rpd-card-value">{{ filterError() ? '—' : (data()?.totalCount ?? 0) }}</span>
+              <span class="rpd-card-hint">{{ 'd3.ride.declarations.summary.inPeriod' | translate }}</span>
+            </div>
+            <div class="rpd-legend" [attr.aria-label]="'d3.ride.declarations.summary.legend' | translate">
+              @for (o of outcomes; track o) { <span class="rd-pill" [class]="'rd-pill rpd-pill ' + outcomeTone(o)">{{ outcomeLabel(o) }}</span> }
+            </div>
+          </div>
+        }
+      </section>
+
+      <section class="rd-card rs-card">
+        <div class="rs-card-head rpd-filters" role="group" [attr.aria-label]="'d3.ride.declarations.filters.label' | translate">
+          <div class="rpd-ranges" role="group" [attr.aria-label]="'d3.ride.declarations.filters.period' | translate">
+            @for (r of rules.quickRanges; track r) {
+              <button type="button" [attr.aria-pressed]="activeRange() === r" (click)="setRange(r)">{{ 'd3.ride.declarations.filters.range.' + r | translate }}</button>
+            }
+            <button type="button" [attr.aria-pressed]="activeRange() === 'all'" (click)="setRange('all')">{{ 'd3.ride.declarations.filters.range.all' | translate }}</button>
+          </div>
+
+          <!-- The same calendar as the other Ride pages, in a menu under a pill. -->
+          <span class="rpd-days">
+            <button type="button" class="rt-pill rt-pill-sm" [class.is-set]="!!state().from" [attr.aria-invalid]="filterError() ? 'true' : null"
+                    [matMenuTriggerFor]="fromMenu" #fromTrigger="matMenuTrigger">
+              <i-tabler name="calendar" class="icon-16" aria-hidden="true"></i-tabler>
+              <span class="rt-pill-caption">{{ 'd3.ride.declarations.filters.from' | translate }}</span>
+              <span class="rt-pill-value">{{ state().from ? dayLabel(state().from!) : ('d3.ride.declarations.filters.anyDay' | translate) }}</span>
+            </button>
+            <mat-menu #fromMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+              <ng-template matMenuContent>
+                <app-single-date-calendar (click)="$event.stopPropagation()" [value]="state().from" [maxDate]="state().to || today()"
+                                          (dateSelected)="setFrom($event); fromTrigger.closeMenu()"></app-single-date-calendar>
+              </ng-template>
+            </mat-menu>
+            <span class="rpd-arrow" aria-hidden="true">{{ isEnglish() ? '→' : '←' }}</span>
+            <button type="button" class="rt-pill rt-pill-sm" [class.is-set]="!!state().to" [attr.aria-invalid]="filterError() ? 'true' : null"
+                    [matMenuTriggerFor]="toMenu" #toTrigger="matMenuTrigger">
+              <i-tabler name="calendar" class="icon-16" aria-hidden="true"></i-tabler>
+              <span class="rt-pill-caption">{{ 'd3.ride.declarations.filters.to' | translate }}</span>
+              <span class="rt-pill-value">{{ state().to ? dayLabel(state().to!) : ('d3.ride.declarations.filters.anyDay' | translate) }}</span>
+            </button>
+            <mat-menu #toMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+              <ng-template matMenuContent>
+                <app-single-date-calendar (click)="$event.stopPropagation()" [value]="state().to" [minDate]="state().from" [maxDate]="today()"
+                                          (dateSelected)="setTo($event); toTrigger.closeMenu()"></app-single-date-calendar>
+              </ng-template>
+            </mat-menu>
+          </span>
+
+          @if (state().driverId) {
+            <span class="rpd-chip">
+              <i-tabler name="user" class="icon-14" aria-hidden="true"></i-tabler>
+              {{ captainName() ? ('d3.ride.declarations.filters.captain' | translate: { name: captainName() }) : ('d3.ride.declarations.filters.oneCaptain' | translate) }}
+              <button type="button" class="rpd-chip-x" (click)="clearCaptain()" [attr.aria-label]="'d3.ride.declarations.filters.clearCaptain' | translate">
+                <i-tabler name="x" class="icon-14" aria-hidden="true"></i-tabler>
+              </button>
+            </span>
+          }
+          @if (state().outcome) {
+            <span class="rpd-chip">
+              {{ outcomeLabel(state().outcome) }}
+              <button type="button" class="rpd-chip-x" (click)="setOutcome(null)" [attr.aria-label]="'d3.ride.declarations.filters.clearOutcome' | translate">
+                <i-tabler name="x" class="icon-14" aria-hidden="true"></i-tabler>
+              </button>
+            </span>
+          }
+          @if (hasFilters()) {
+            <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm rpd-clear" (click)="clearFilters()">{{ 'd3.ride.declarations.filters.clear' | translate }}</button>
+          }
+        </div>
+
+        @if (filterError(); as fe) {
+          <p class="rd-alert is-warn rpd-filter-error" role="alert">
+            <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ errorText(fe) }}
+          </p>
+        } @else if (items().length) {
+          <div class="rs-scroll">
+            <table class="rs-table rpd-table">
+              <caption class="rd-sr">{{ 'd3.ride.declarations.listLabel' | translate }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'd3.ride.declarations.cols.declaredAt' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.declarations.cols.trip' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.declarations.cols.captain' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.declarations.cols.amounts' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.declarations.cols.difference' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.declarations.cols.transfer' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.declarations.cols.outcome' | translate }}</th>
+                  <th scope="col"><span class="rd-sr">{{ 'd3.ride.declarations.cols.open' | translate }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (d of items(); track d.tripId + (d.declaredAtUtc ?? '')) {
+                  <tr class="rpd-row" tabindex="0" [attr.aria-selected]="selected() === d"
+                      [attr.aria-label]="'d3.ride.declarations.openDetails' | translate: { id: ref(d.tripId) }"
+                      (click)="open(d)" (keydown)="onRowKey($event, d)">
+                    <td>
+                      <span class="rs-stack">
+                        <strong [attr.title]="time(d.declaredAtUtc).full">{{ time(d.declaredAtUtc).time }}</strong>
+                        @if (time(d.declaredAtUtc).day) { <span>{{ time(d.declaredAtUtc).day }}</span> }
+                      </span>
+                    </td>
+                    <td>
+                      <span class="rpd-trip">
+                        <button type="button" class="rpd-link rs-ltr" (click)="openTrip(d, $event)"
+                                [attr.aria-label]="'d3.ride.declarations.openTrip' | translate: { id: ref(d.tripId) }">#{{ ref(d.tripId) }}<i-tabler name="external-link" class="icon-14" aria-hidden="true"></i-tabler></button>
+                        @if (d.paymentMethod) { <span class="rpd-method">{{ 'd3.ride.declarations.method.' + d.paymentMethod | translate }}</span> }
+                      </span>
+                    </td>
+                    <td>
+                      <div class="rs-who">
+                        <span class="rs-avatar is-driver" aria-hidden="true">{{ initials(d.driverName) }}</span>
+                        <span class="rs-who-text"><strong>{{ d.driverName || ('d3.ride.declarations.unnamedCaptain' | translate) }}</strong></span>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="rpd-cmp">
+                        <div class="rpd-cmp-row">
+                          <span class="rpd-cmp-k">{{ 'd3.ride.declarations.captainSaid' | translate }}</span>
+                          <span class="rpd-bar" aria-hidden="true"><i class="is-captain" [style.width.%]="barWidth(d, 'captain')"></i></span>
+                          <span class="rpd-cmp-v">{{ sar(d.captainCollectedHalalas) }}<app-ride-riyal></app-ride-riyal></span>
+                        </div>
+                        <div class="rpd-cmp-row">
+                          <span class="rpd-cmp-k">{{ 'd3.ride.declarations.riderSaid' | translate }}</span>
+                          <span class="rpd-bar" aria-hidden="true"><i [class.is-more]="difference(d) > 0" [class.is-less]="difference(d) < 0" [style.width.%]="barWidth(d, 'rider')"></i></span>
+                          <span class="rpd-cmp-v">{{ sar(d.riderPaidHalalas) }}<app-ride-riyal></app-ride-riyal></span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <span class="rpd-delta" [class.is-more]="difference(d) > 0" [class.is-less]="difference(d) < 0">
+                        {{ difference(d) > 0 ? '+' : difference(d) < 0 ? '−' : '' }}{{ sar(difference(d)) }}
+                      </span>
+                    </td>
+                    <td>
+                      @if (d.transferReference) { <span class="rpd-ref rs-ltr">{{ d.transferReference }}</span> } @else { <span class="rd-muted">—</span> }
+                    </td>
+                    <td><span class="rd-pill" [class]="'rd-pill rpd-pill ' + outcomeTone(d.outcomeKey)">{{ outcomeLabel(d.outcomeKey) }}</span></td>
+                    <td><div class="rs-row-actions"><i-tabler name="chevron-left" class="icon-18 rs-go rd-flip" aria-hidden="true"></i-tabler></div></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="rs-empty">
+            <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="receipt" class="icon-24"></i-tabler></span>
+            <strong>{{ 'd3.ride.declarations.empty.' + (hasFilters() ? 'filtered' : 'none') + '.title' | translate }}</strong>
+            <span>{{ 'd3.ride.declarations.empty.' + (hasFilters() ? 'filtered' : 'none') + '.text' | translate }}</span>
+          </div>
+        }
+
+        <div class="rs-foot">
+          <span>
+            {{ 'd3.ride.declarations.order' | translate }}
+            @if (data(); as p) { · {{ 'd3.ride.declarations.total' | appPlural: p.totalCount }} }
+          </span>
+          @if ((data()?.totalPages ?? 1) > 1) {
+            <nav class="rs-pager" [attr.aria-label]="'d3.ride.declarations.pager' | translate">
+              <button type="button" class="rd-icon-btn" (click)="goPage(state().page - 1)" [disabled]="state().page <= 1" [attr.aria-label]="'d3.ride.support.pager.prev' | translate">
+                <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+              </button>
+              <span>{{ 'd3.ride.support.pager.of' | translate: { page: state().page, pages: data()?.totalPages } }}</span>
+              <button type="button" class="rd-icon-btn" (click)="goPage(state().page + 1)" [disabled]="state().page >= (data()?.totalPages ?? 1)" [attr.aria-label]="'d3.ride.support.pager.next' | translate">
+                <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+              </button>
+            </nav>
+          }
+        </div>
+      </section>
+
+      <p class="rd-alert is-info rpd-note">
+        <i-tabler name="eye-off" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.declarations.note' | translate }}
+      </p>
+    }
+  </div>
+</section>
+
+<!-- One declaration's details, beside the list (?trip=). -->
+@if (selected(); as d) {
+  <div class="rpd-scrim" (click)="close()" aria-hidden="true"></div>
+  <aside class="rpd-drawer" role="dialog" aria-modal="true" [attr.aria-label]="'d3.ride.declarations.details.title' | translate: { id: ref(d.tripId) }">
+    <header class="rpd-drawer-head">
+      <div>
+        <h3>{{ 'd3.ride.declarations.details.title' | translate: { id: ref(d.tripId) } }}</h3>
+        <span class="rd-muted">{{ time(d.declaredAtUtc).full }}</span>
+      </div>
+      <button type="button" class="rd-icon-btn" (click)="close()" [attr.aria-label]="'d3.ride.declarations.details.close' | translate">
+        <i-tabler name="x" class="icon-18" aria-hidden="true"></i-tabler>
+      </button>
+    </header>
+
+    <div class="rpd-drawer-body">
+      @if (isKnown(d.outcomeKey)) {
+        <div class="rpd-explain" [class]="'rpd-explain ' + outcomeTone(d.outcomeKey)">
+          <strong>{{ 'd3.ride.declarations.outcomes.' + d.outcomeKey + '.title' | translate }}</strong>
+          <span>{{ 'd3.ride.declarations.outcomes.' + d.outcomeKey + '.text' | translate }}</span>
+        </div>
+      }
+
+      <div class="rpd-vs">
+        <div class="rpd-vs-box">
+          <span>{{ 'd3.ride.declarations.captainSaid' | translate }}</span>
+          <b>{{ sar(d.captainCollectedHalalas) }}<app-ride-riyal></app-ride-riyal></b>
+        </div>
+        <div class="rpd-vs-mid">
+          <span class="rpd-delta" [class.is-more]="difference(d) > 0" [class.is-less]="difference(d) < 0">
+            {{ difference(d) > 0 ? '+' : difference(d) < 0 ? '−' : '' }}{{ sar(difference(d)) }}
+          </span>
+          <small>{{ 'd3.ride.declarations.cols.difference' | translate }}</small>
+        </div>
+        <div class="rpd-vs-box">
+          <span>{{ 'd3.ride.declarations.riderSaid' | translate }}</span>
+          <b [class.is-more]="difference(d) > 0" [class.is-less]="difference(d) < 0">{{ sar(d.riderPaidHalalas) }}<app-ride-riyal></app-ride-riyal></b>
+        </div>
+      </div>
+
+      <dl class="rpd-kv">
+        <dt>{{ 'd3.ride.declarations.cols.trip' | translate }}</dt>
+        <dd><button type="button" class="rpd-link rs-ltr" (click)="openTrip(d)" [attr.aria-label]="'d3.ride.declarations.openTrip' | translate: { id: ref(d.tripId) }">#{{ ref(d.tripId) }}<i-tabler name="external-link" class="icon-14" aria-hidden="true"></i-tabler></button></dd>
+        <dt>{{ 'd3.ride.declarations.cols.captain' | translate }}</dt>
+        <dd>{{ d.driverName || ('d3.ride.declarations.unnamedCaptain' | translate) }}</dd>
+        @if (d.paymentMethod) {
+          <dt>{{ 'd3.ride.declarations.details.method' | translate }}</dt>
+          <dd>{{ 'd3.ride.declarations.method.' + d.paymentMethod | translate }}</dd>
+        }
+        <dt>{{ 'd3.ride.declarations.cols.transfer' | translate }}</dt>
+        <dd>@if (d.transferReference) { <span class="rs-ltr">{{ d.transferReference }}</span> } @else { <span class="rd-muted">—</span> }</dd>
+        <dt>{{ 'd3.ride.declarations.details.rider' | translate }}</dt>
+        <dd class="rd-muted">{{ 'd3.ride.declarations.details.riderHidden' | translate }}</dd>
+      </dl>
+
+      <ol class="rpd-timeline">
+        <li [class]="outcomeTone(d.outcomeKey)">
+          <span class="rpd-tl-text">
+            <span>{{ 'd3.ride.declarations.details.declaredRider' | translate }}</span>
+            <b class="rpd-tl-amount">{{ sar(d.riderPaidHalalas) }}<app-ride-riyal></app-ride-riyal></b>
+            <span>{{ 'd3.ride.declarations.details.declaredCaptain' | translate }}</span>
+            <b class="rpd-tl-amount">{{ sar(d.captainCollectedHalalas) }}<app-ride-riyal></app-ride-riyal></b>
+          </span>
+          <small>{{ time(d.declaredAtUtc).time }}</small>
+        </li>
+        @if (d.outcomeKey === 'dispute_opened') {
+          <li class="is-bad"><span>{{ 'd3.ride.declarations.details.disputeOpened' | translate }}</span><small>{{ time(d.declaredAtUtc).time }}</small></li>
+        }
+      </ol>
+    </div>
+
+    <footer class="rpd-drawer-foot">
+      <div class="rpd-actions">
+        @if (d.outcomeKey === 'dispute_opened' && canOpenMoney()) {
+          <button type="button" class="rd-btn rd-btn-sm" (click)="openDebt(d)">
+            {{ (d.debtId ? 'd3.ride.declarations.details.openDispute' : 'd3.ride.declarations.details.openDisputes') | translate }}
+          </button>
+        }
+        <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="openTrip(d)">{{ 'd3.ride.declarations.details.openTrip' | translate }}</button>
+        @if (d.driverId && canOpenMoney()) {
+          <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="openLedger(d)">{{ 'd3.ride.declarations.details.openLedger' | translate }}</button>
+        }
+      </div>
+      @if (d.driverId && state().driverId !== d.driverId) {
+        <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm rpd-only-captain" (click)="filterByCaptain(d)">
+          {{ 'd3.ride.declarations.details.onlyCaptain' | translate: { name: d.driverName || ('d3.ride.declarations.unnamedCaptain' | translate) } }}
+        </button>
+      }
+      <span class="rpd-readonly"><i-tabler name="lock" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.declarations.details.readOnly' | translate }}</span>
+    </footer>
+  </aside>
+}

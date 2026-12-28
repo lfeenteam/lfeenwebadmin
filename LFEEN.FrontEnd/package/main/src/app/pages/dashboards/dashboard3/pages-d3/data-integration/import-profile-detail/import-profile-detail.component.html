@@ -35,7 +35,7 @@
             <span class="di-pill is-off">{{ 'd3.dataIntegration.profiles.off' | translate }}</span>
           }
         </h2>
-        <p>{{ 'd3.dataIntegration.profiles.sameAccounts' | translate: { count: fmt(p.accountsWithSameColumns) } }}</p>
+        <p>{{ 'd3.dataIntegration.profiles.sameAccounts' | appPlural: p.accountsWithSameColumns }}</p>
       </div>
       @if (canManage()) {
         <div class="di-actions">

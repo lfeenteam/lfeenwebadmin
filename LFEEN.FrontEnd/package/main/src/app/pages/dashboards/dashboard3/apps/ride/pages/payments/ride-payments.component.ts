@@ -5,6 +5,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { Subject, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { RideRiyalComponent } from '../../components/ride-riyal.component';
 import {
   RIDE_PAYMENTS_RULES, RIDE_PAYMENT_PERIODS, RIDE_PAYMENT_PURPOSE_FILTERS, RIDE_PAYMENT_STATUS_FILTERS, RidePayment,
@@ -40,7 +41,7 @@ const FILTER_ERRORS = new Set(['MONEY_FILTER_INVALID', 'ADMIN_FINANCE_FILTER_INV
 @Component({
   selector: 'app-ride-payments',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule, RideRiyalComponent],
+  imports: [TranslateModule, TablerIconsModule, RideRiyalComponent, AppPluralPipe],
   templateUrl: './ride-payments.component.html',
   styleUrls: ['../safety/ride-safety.component.scss', '../money/ride-money.component.scss', './ride-payments.component.scss'],
 })

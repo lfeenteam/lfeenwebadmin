@@ -46,6 +46,12 @@ export interface RideLedgerDriver {
   statusKey: string;
   isFlagged: boolean;
   unpaidReportsLast30Days: number;
+  /**
+   * TAS-3739: riders' declarations in the last 30 days that they paid more than the captain said
+   * (dispute_opened + rider_paid_more). Context only: the "under review" rule stays the reports.
+   * 0 when the relay doesn't send it.
+   */
+  mismatchedDeclarationsLast30Days: number;
 }
 
 export interface RideMoneyPage<T> {
@@ -86,7 +92,7 @@ export interface RideLedgerEntry {
   occurredAtUtc: string | null;
   reference: string | null;
   note: string | null;
-  /** The relay's `createdBy` (older answers: `recordedBy`). null = the system; 'lfeen-payments' = a payment link. */
+  /** The relay's `createdBy` (older answers: `recordedBy`). null = the system (the relay's "system" is read as null — BUG-5193); 'lfeen-payments' = a payment link. */
   recordedBy: string | null;
 }
 

@@ -19,6 +19,8 @@ const int = (v: unknown, fallback = 0): number => {
 };
 const bool = (v: unknown): boolean => v === true;
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+/** BUG-5193: the relay's "system" actor is read as null (= the system); a person's name is kept as is. */
+const notSystem = (v: string | null): string | null => (v !== null && v.toLowerCase() === 'system' ? null : v);
 
 function page<T>(raw: unknown, item: (r: unknown) => T | null): RideMoneyPage<T> {
   const r = obj(raw) ?? {};
@@ -47,6 +49,7 @@ export function toLedgerDriver(raw: unknown): RideLedgerDriver | null {
     statusKey: str(r['statusKey']) ?? 'ok',
     isFlagged: bool(r['isFlagged']),
     unpaidReportsLast30Days: Math.max(0, int(r['unpaidReportsLast30Days'])),
+    mismatchedDeclarationsLast30Days: Math.max(0, int(r['mismatchedDeclarationsLast30Days'])),
   };
 }
 
@@ -90,7 +93,8 @@ export function toLedgerEntry(raw: unknown): RideLedgerEntry | null {
     reference: str(r['reference']),
     note: str(r['note']),
     // BUG-5056: the relay names it createdBy; recordedBy is still read for an older answer.
-    recordedBy: str(r['createdBy']) ?? str(r['recordedBy']),
+    // BUG-5193: the relay writes the system as "system"; it becomes null, which the page shows as «النظام / System».
+    recordedBy: notSystem(str(r['createdBy']) ?? str(r['recordedBy'])),
   };
 }
 

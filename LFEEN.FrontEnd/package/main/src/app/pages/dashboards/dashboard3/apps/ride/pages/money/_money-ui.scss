@@ -58,6 +58,23 @@
   white-space: nowrap;
 }
 
+// TAS-3739: the declarations count as a link to the captain's declarations.
+.rm-declarations-link {
+  padding: 2px 6px;
+  margin-inline-start: -6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:hover { background: var(--d3-ink-100); }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+
 // TAS-3710: a status pill with the "under review" pill beside it: a gap between them, same line.
 .rm-pills {
   display: flex;

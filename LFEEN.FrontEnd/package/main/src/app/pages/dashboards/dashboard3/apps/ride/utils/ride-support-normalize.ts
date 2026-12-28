@@ -1,5 +1,6 @@
 import {
-  RIDE_SUPPORT_OUTCOMES, RideSupportCase, RideSupportCounts, RideSupportDetail, RideSupportPage, RideSupportStatus,
+  RIDE_SUPPORT_OUTCOMES, RideSupportCase, RideSupportCounts, RideSupportDetail, RideSupportMessage, RideSupportPage, RideSupportStatus,
+  RideSupportThread,
 } from '../interfaces/ride-support.model';
 import { toTripDetail } from './ride-trips-normalize';
 
@@ -78,17 +79,61 @@ export function toSupportCase(raw: unknown): RideSupportCase | null {
     resolvedAtUtc: str(c['resolvedAtUtc']),
     outcomeKey: (str(c['outcomeKey']) ?? str(c['outcome']))?.toLowerCase() ?? null,
     outcomeText: str(c['outcomeText']),
+    // TAS-3818: the conversation's state (absent on an older relay).
+    messagesCount: count(c['messagesCount']),
+    lastMessageAtUtc: str(c['lastMessageAtUtc']),
+    lastMessageSenderKey: str(c['lastMessageSenderKey'])?.toLowerCase() ?? null,
+    awaitingSupportReply: c['awaitingSupportReply'] === true,
+    unansweredMessagesCount: count(c['unansweredMessagesCount']),
+    awaitingReplySinceUtc: str(c['awaitingReplySinceUtc']),
   };
 }
 
 export function toSupportCounts(raw: unknown): RideSupportCounts {
   const c = obj(raw);
+  const awaiting = num(c?.['awaitingReply']);
   return {
     open: count(c?.['open']),
     inReview: count(c?.['inReview'] ?? c?.['in_review']),
     openLostItems: count(c?.['openLostItems']),
     openComplaints: count(c?.['openComplaints']),
     oldestOpenAtUtc: str(c?.['oldestOpenAtUtc']),
+    awaitingReply: awaiting === null ? null : Math.max(0, Math.round(awaiting)),
+  };
+}
+
+/** TAS-3818: one message; null without an id. An unknown sender reads as the reporter's. */
+export function toSupportMessage(raw: unknown): RideSupportMessage | null {
+  const m = obj(raw);
+  const messageId = str(m?.['messageId']) ?? str(m?.['id']);
+  if (!m || !messageId) return null;
+  const sender = (str(m['senderKey']) ?? str(m['sender']) ?? '').toLowerCase();
+  const senderKey = sender === 'support' ? 'support' : 'reporter';
+  return {
+    messageId,
+    senderKey,
+    // A support name is for admins; a reporter's message never carries one.
+    senderName: senderKey === 'support' ? str(m['senderName']) : null,
+    text: str(m['text']),
+    hasPhoto: m['hasPhoto'] === true,
+    sentAtUtc: str(m['sentAtUtc']) ?? str(m['createdAtUtc']),
+  };
+}
+
+/** TAS-3818: a case's conversation, kept oldest first whatever order it came in. */
+export function toSupportThread(raw: unknown, caseId: string): RideSupportThread {
+  const r = unwrap(raw, 'messages') ?? {};
+  const t = (s: string | null) => Date.parse(s ?? '') || 0;
+  const messages = arr(r['messages'])
+    .map(toSupportMessage)
+    .filter((x): x is RideSupportMessage => !!x)
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => t(a.m.sentAtUtc) - t(b.m.sentAtUtc) || a.i - b.i)
+    .map((x) => x.m);
+  return {
+    caseId: str(r['caseId']) ?? caseId,
+    canSend: r['canSend'] === true,
+    messages,
   };
 }
 

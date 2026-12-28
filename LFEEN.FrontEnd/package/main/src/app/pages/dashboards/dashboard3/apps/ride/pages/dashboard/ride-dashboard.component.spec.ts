@@ -116,6 +116,47 @@ describe('RideDashboardComponent KPIs (BUG-4640)', () => {
     expect(card('online_captains').value).toBe('3');
   });
 
+  // BUG-5196: change=null left a bare "vs yesterday" under the number.
+  it('says there is no data to compare (not a bare "vs yesterday") when change is null', () => {
+    setup([kpi('lfeen_commission', 'ok', 0, null), kpi('completed_trips', 'ok', 0, null), kpi('online_captains', 'ok', 0, null)]);
+    expect(card('lfeen_commission').compareKey).toBe('noCompareBase');
+    expect(card('completed_trips').compareKey).toBe('noCompareBase');
+    [cardEl(0), cardEl(1)].forEach((el) => {
+      const foot = el.querySelector('.ride-kpi-foot')!;
+      expect(foot.querySelector('.ride-chip')).toBeNull();
+      expect(foot.textContent).toContain('d3.ride.dashboard.kpis.noCompareBase');
+      expect(foot.textContent).not.toContain('d3.ride.dashboard.kpis.vsYesterday');
+    });
+    // The live captains card describes the state, not a comparison: unchanged.
+    expect(card('online_captains').compareKey).toBe('liveNow');
+  });
+
+  it('keeps "vs yesterday" with a 0% chip when the change is zero', () => {
+    setup([kpi('completed_trips', 'ok', 4, 0, 'percent')]);
+    const c = card('completed_trips');
+    expect(c.delta).toBe('0%');
+    expect(c.deltaTone).toBe('neutral');
+    expect(c.compareKey).toBe('vsYesterday');
+    expect(cardEl(1).querySelector('.ride-kpi-foot .ride-chip')).not.toBeNull();
+  });
+
+  it('keeps the period comparison text with a real change', () => {
+    setup([kpi('completed_trips', 'ok', 9, -38.5, 'percent')]);
+    expect(card('completed_trips').delta).toBe('-38.5%');
+    expect(card('completed_trips').compareKey).toBe('vsYesterday');
+    expect(cardEl(1).querySelector('.ride-kpi-foot')!.textContent).toContain('d3.ride.dashboard.kpis.vsYesterday');
+  });
+
+  it('uses the week and 30-day comparison texts only when there is a change', () => {
+    setup([kpi('completed_trips', 'ok', 9, 65.2, 'percent'), kpi('lfeen_commission', 'ok', 500, null)]);
+    fixture.componentInstance.period.set('week');
+    expect(card('completed_trips').compareKey).toBe('vsPrevWeek');
+    expect(card('lfeen_commission').compareKey).toBe('noCompareBase');
+    fixture.componentInstance.period.set('month');
+    expect(card('completed_trips').compareKey).toBe('vsPrevMonth');
+    expect(card('lfeen_commission').compareKey).toBe('noCompareBase');
+  });
+
   it('treats a missing KPI as unsupported', () => {
     setup([]);
     expect(card('cancellation_rate').unsupported).toBeTrue();

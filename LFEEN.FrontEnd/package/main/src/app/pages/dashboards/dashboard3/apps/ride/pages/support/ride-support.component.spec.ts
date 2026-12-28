@@ -96,6 +96,44 @@ describe('RideSupportComponent: the list (TAS-3673)', () => {
     discardPeriodicTasks();
   }));
 
+  it('TAS-3818: "Waiting for reply" shows its count, marks the waiting rows, and goes in the URL as awaiting=1', fakeAsync(() => {
+    setup();
+    const toggle = el().querySelector<HTMLButtonElement>('.rsp-await-toggle')!;
+    expect(toggle).not.toBeNull();
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    const count = Number(toggle.querySelector('.rsp-await-count')?.textContent);
+    expect(count).toBeGreaterThan(0);
+    expect(el().querySelectorAll('tbody .rsp-await-pill').length).toBe(count);
+    toggle.click();
+    expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { awaiting: '1', page: null } }));
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3818: ?awaiting=1 asks the relay with awaitingReply and lists only those cases', fakeAsync(() => {
+    navigate = jasmine.createSpy('navigate').and.returnValue(Promise.resolve(true));
+    const api = new RideSupportLocalService();
+    const list = spyOn(api, 'list').and.callThrough();
+    TestBed.configureTestingModule({
+      imports: [RideSupportComponent, TranslateModule.forRoot(), TablerIconsModule.pick({})],
+      providers: [
+        { provide: RideSupportApi, useValue: api },
+        { provide: RideRatingDisputesApi, useValue: new RideRatingDisputesLocalService() },
+        { provide: ActivatedRoute, useValue: { queryParams: new BehaviorSubject({ awaiting: '1' }) } },
+        { provide: Router, useValue: { navigate } },
+      ],
+    });
+    fixture = TestBed.createComponent(RideSupportComponent);
+    fixture.detectChanges();
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(list.calls.mostRecent().args[0].awaitingReply).toBeTrue();
+    const rows = Array.from(el().querySelectorAll('tbody tr'));
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => !!r.querySelector('.rsp-await-pill'))).toBeTrue();
+    expect(el().querySelector('.rsp-await-toggle')?.getAttribute('aria-pressed')).toBe('true');
+    discardPeriodicTasks();
+  }));
+
   it('the kind filter and a row both navigate', fakeAsync(() => {
     setup();
     el().querySelectorAll<HTMLButtonElement>('.rsp-kind')[2].click();
@@ -142,6 +180,8 @@ describe('RideSupportDetailComponent: one case (TAS-3673)', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
     tick(WAIT);
+    fixture.detectChanges();
+    tick(WAIT); // TAS-3818: the case's conversation loads under it
     fixture.detectChanges();
   }
 
@@ -246,6 +286,28 @@ describe('RideSupportDetailComponent: one case (TAS-3673)', () => {
     component.submitResolve();
     expect(component.outcomeError()).toBe('النتيجة لا تناسب نوع البلاغ.');
     expect(component.resolveOpen()).toBeTrue();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3818: the case\'s conversation shows under the report; a reply clears "waiting for your reply"', fakeAsync(() => {
+    setup('open', 'lost_item');
+    expect(el().querySelector('app-ride-support-thread')).not.toBeNull();
+    expect(el().querySelector('.rspd-await')).not.toBeNull();
+    const thread = fixture.debugElement.query((d) => d.name === 'app-ride-support-thread').componentInstance;
+    thread.onInput('وجد الكابتن الحقيبة.');
+    thread.send();
+    tick(WAIT); // send
+    tick(WAIT); // the thread and the case read again
+    fixture.detectChanges();
+    expect(component.supportCase()?.awaitingSupportReply).toBeFalse();
+    expect(el().querySelector('.rspd-await')).toBeNull();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3818: view-only admins see the conversation without a reply box', fakeAsync(() => {
+    setup('open', 'lost_item', ['RideSupport.View']);
+    expect(el().querySelector('.rspt-msg')).not.toBeNull();
+    expect(el().querySelector('#rspt-reply')).toBeNull();
     discardPeriodicTasks();
   }));
 

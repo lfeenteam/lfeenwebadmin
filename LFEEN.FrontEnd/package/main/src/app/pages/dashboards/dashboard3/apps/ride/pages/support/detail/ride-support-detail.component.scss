@@ -48,3 +48,18 @@
 }
 
 .rspd-small { margin: 0; font-size: 12.5px; }
+
+// TAS-3818: the reporter wrote last and nobody replied yet (clears on a reply or on closing).
+.rspd-await {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 12px;
+  border: 1px solid $warn-line;
+  border-radius: 999px;
+  background: $warn-soft;
+  color: $warn-text;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}

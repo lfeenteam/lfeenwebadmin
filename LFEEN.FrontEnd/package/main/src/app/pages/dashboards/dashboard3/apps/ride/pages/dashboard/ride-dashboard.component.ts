@@ -156,7 +156,10 @@ export class RideDashboardComponent {
       deltaTone = c === 0 ? 'neutral' : good ? 'success' : 'danger';
     }
 
-    const compareKey = key === 'online_captains' ? 'liveNow' : COMPARE_KEY[period];
+    // BUG-5196: change=null means there is no base to compare with; say so instead of a bare "vs yesterday".
+    // A zero change still has a base, so "0% vs yesterday" stays.
+    const compareKey =
+      key === 'online_captains' ? 'liveNow' : delta !== null ? COMPARE_KEY[period] : 'noCompareBase';
     const pointsUnit = !unsupported && !empty && kpi!.changeUnit === 'points';
     return { unsupported, empty, value, delta, deltaTone, compareKey, pointsUnit };
   }

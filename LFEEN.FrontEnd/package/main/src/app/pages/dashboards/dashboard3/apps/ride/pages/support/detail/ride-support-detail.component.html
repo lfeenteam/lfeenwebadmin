@@ -34,6 +34,9 @@
             <h2 class="rsd-title">{{ 'd3.ride.support.detail.title' | translate }} <span class="rsd-ltr">{{ ref() }}</span></h2>
             <span class="rspd-kind" [class]="'is-' + c.kind">{{ text('kind', c.kind) }}</span>
             <span class="rs-status rspd-status" [class]="'is-' + c.statusKey">{{ c.statusText || text('status', c.statusKey) }}</span>
+            @if (c.awaitingSupportReply) {
+              <span class="rspd-await">{{ 'd3.ride.support.awaiting.pill' | translate: { count: c.unansweredMessagesCount } }}</span>
+            }
             @if (refreshing()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
             @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.support.localData' | translate }}</span> }
           </div>
@@ -90,6 +93,10 @@
               </p>
             }
           </section>
+
+          <!-- TAS-3818: the case's conversation with its reporter -->
+          <app-ride-support-thread [caseId]="caseId()" [reporterName]="c.reporterName" [reporterRole]="c.reporterRole"
+                                   [canManage]="canManage()" [caseOpen]="c.statusKey !== 'resolved'" (changed)="load(true)"></app-ride-support-thread>
 
           <!-- The captain's answer (a rider's lost item only) -->
           @if (hasAnswer()) {

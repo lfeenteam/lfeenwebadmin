@@ -43,6 +43,11 @@ export function readSupportState(p: Params): { status: RideSupportFilter; kind: 
   return { status, kind, page: Number.isInteger(page) && page > 1 ? page : 1 };
 }
 
+/** TAS-3818: ?awaiting=1 shows only the open cases waiting for a support reply (with the status and kind filters). */
+export function readSupportAwaiting(p: Params): boolean {
+  return p['awaiting'] === '1' || p['awaiting'] === 'true';
+}
+
 /**
  * TAS-3673: Lfeen Ride lost items & complaints after a trip (sidebar key ride-support, route
  * /d3/ride/support). Open cases first (the one waiting longest on top), as the relay orders them.
@@ -52,6 +57,10 @@ export function readSupportState(p: Params): { status: RideSupportFilter; kind: 
  * TAS-3679: a second tab (?tab=disputes) holds the captains' rating disputes
  * (RideRatingDisputesComponent); the cases aren't loaded while it shows. Its open count shows on
  * the tab from a one-row request, so it is known on the cases tab too.
+ *
+ * TAS-3818: "Waiting for reply" (?awaiting=1, the relay's awaitingReply=true) keeps only the open
+ * cases whose reporter wrote last; a row shows how many of their messages wait. The filter shows
+ * only when the relay sends counts.awaitingReply.
  */
 @Component({
   selector: 'app-ride-support',
@@ -84,13 +93,14 @@ export class RideSupportComponent implements OnInit {
   readonly status = signal<PageStatus>('loading');
   readonly filter = signal<RideSupportFilter>(RIDE_SUPPORT_DEFAULT_FILTER);
   readonly kind = signal<RideSupportKindFilter>('all');
+  readonly awaiting = signal(false);
   readonly pageNumber = signal(1);
   readonly data = signal<RideSupportPage | null>(null);
   readonly refreshing = signal(false);
   readonly now = signal(Date.now());
   readonly today = signal(riyadhToday());
 
-  readonly counts = computed(() => this.data()?.counts ?? { open: 0, inReview: 0, openLostItems: 0, openComplaints: 0, oldestOpenAtUtc: null });
+  readonly counts = computed(() => this.data()?.counts ?? { open: 0, inReview: 0, openLostItems: 0, openComplaints: 0, oldestOpenAtUtc: null, awaitingReply: null });
   readonly items = computed(() => this.data()?.items ?? []);
   readonly oldestAge = computed(() => (this.lang(), rideSupportAge(this.translate, this.counts().oldestOpenAtUtc, this.now())));
   /** The oldest open case on this page (the strip's "Open" button), when the page shows it. */
@@ -122,6 +132,7 @@ export class RideSupportComponent implements OnInit {
       const s = readSupportState(p);
       this.filter.set(s.status);
       this.kind.set(s.kind);
+      this.awaiting.set(readSupportAwaiting(p));
       this.pageNumber.set(s.page);
       this.load();
       if (sectionChanged || this.disputesOpen() === null) this.countDisputes();
@@ -140,7 +151,7 @@ export class RideSupportComponent implements OnInit {
   /** TAS-3679: switches the tab; each tab starts on its own default filters. */
   setSection(s: RideSupportSection): void {
     if (s === this.section()) return;
-    this.router.navigate([], { relativeTo: this.route, queryParams: { tab: s === 'cases' ? null : s, status: null, kind: null, page: null } });
+    this.router.navigate([], { relativeTo: this.route, queryParams: { tab: s === 'cases' ? null : s, status: null, kind: null, awaiting: null, page: null } });
   }
 
   /** The open rating disputes for the tab's badge (one row asked; only `counts` is read). */
@@ -161,7 +172,7 @@ export class RideSupportComponent implements OnInit {
     else this.status.set('loading');
     this.loadSub?.unsubscribe();
     this.loadSub = this.api
-      .list({ status: this.filter(), kind: this.kind(), pageNumber: this.pageNumber(), pageSize: RIDE_SUPPORT_RULES.pageSize })
+      .list({ status: this.filter(), kind: this.kind(), pageNumber: this.pageNumber(), pageSize: RIDE_SUPPORT_RULES.pageSize, awaitingReply: this.awaiting() })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
@@ -191,6 +202,12 @@ export class RideSupportComponent implements OnInit {
   setKind(k: RideSupportKindFilter): void {
     if (k === this.kind()) return;
     this.router.navigate([], { relativeTo: this.route, queryParams: { kind: k === 'all' ? null : k, page: null }, queryParamsHandling: 'merge' });
+  }
+
+  /** TAS-3818: only the cases waiting for a support reply; off stays out of the URL. */
+  setAwaiting(on: boolean): void {
+    if (on === this.awaiting()) return;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { awaiting: on ? '1' : null, page: null }, queryParamsHandling: 'merge' });
   }
 
   goPage(n: number): void {

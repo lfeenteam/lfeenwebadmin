@@ -34,6 +34,11 @@ describe('ride-money-normalize (TAS-3709)', () => {
     expect(p.totalCount).toBe(21);
   });
 
+  it('TAS-3739: reads the declarations count, 0 when an older relay leaves it out', () => {
+    const p = toLedgerDrivers({ items: [{ driverId: 'd1', mismatchedDeclarationsLast30Days: 2 }, { driverId: 'd2' }, { driverId: 'd3', mismatchedDeclarationsLast30Days: -1 }] });
+    expect(p.items.map((d) => d.mismatchedDeclarationsLast30Days)).toEqual([2, 0, 0]);
+  });
+
   it('TAS-3710: reads the guide\'s captain row (driverName, cityCode, owesHalalas, oldestUnpaidAtUtc)', () => {
     const p = toLedgerDrivers({
       items: [
@@ -145,6 +150,21 @@ describe('ride-money-normalize (TAS-3709)', () => {
       expect(old.debt.unpaidReportsLast30Days).toBe(2);
       expect(old.debt.isFlagged).toBeTrue();
       expect(old.entries.items[0].recordedBy).toBe('lfeen-payments');
+    });
+
+    it('BUG-5193: reads the relay\'s createdBy "system" as the system (null) and keeps an admin\'s name', () => {
+      const l = toDriverLedger({
+        entries: {
+          items: [
+            { entryId: 'e1', kindKey: 'cash_trip_commission', amountHalalas: -416, createdBy: 'system' },
+            { entryId: 'e2', kindKey: 'card_trip_net', amountHalalas: 1968, createdBy: ' System ' },
+            { entryId: 'e3', kindKey: 'rider_debt_paid', amountHalalas: 1259, createdBy: 'QA TAS-3823' },
+            { entryId: 'e4', kindKey: 'driver_payment', amountHalalas: 1000, createdBy: 'lfeen-payments' },
+            { entryId: 'e5', kindKey: 'driver_payment', amountHalalas: 1000, recordedBy: 'system' },
+          ],
+        },
+      });
+      expect(l.entries.items.map(e => e.recordedBy)).toEqual([null, null, 'QA TAS-3823', 'lfeen-payments', null]);
     });
   });
 

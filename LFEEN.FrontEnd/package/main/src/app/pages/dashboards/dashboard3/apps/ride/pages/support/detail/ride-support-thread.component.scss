@@ -1,0 +1,364 @@
+@use '../../drivers/drivers-ui' as *;
+
+// TAS-3818: a support case's conversation, as a card on the case's page. The reporter's bubbles sit
+// at the start on paper, the team's at the end in ink (the same pair of looks as the trip chat).
+
+.rspt {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+// ── Head ─────────────────────────────────────────────────────────────────────
+.rspt-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid $line;
+}
+
+.rspt-titles {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.rspt-title { margin: 0; font-size: 15px; font-weight: 900; }
+
+.rspt-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: $faint;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rspt-avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: $soft;
+  color: $ink;
+  font-size: 12.5px;
+  font-weight: 900;
+
+  &.is-driver { background: $ink; color: $paper; }
+  &.is-sm { width: 28px; height: 28px; font-size: 11px; }
+}
+
+.rspt-avatar-slot { flex-shrink: 0; width: 28px; }
+
+// ── Messages ─────────────────────────────────────────────────────────────────
+.rspt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 420px;
+  padding: 16px 18px;
+  overflow-y: auto;
+  background: $canvas;
+  overscroll-behavior: contain;
+}
+
+.rspt-day {
+  align-self: center;
+  margin: 10px 0;
+  padding: 0 12px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: $paper;
+  color: $faint;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.rspt-unread {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 4px;
+  color: $warn-text;
+  font-size: 11.5px;
+  font-weight: 900;
+
+  &::before, &::after { content: ''; flex: 1; height: 1px; background: $warn-line; }
+}
+
+.rspt-msg {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 80%;
+  margin-top: 10px;
+  align-self: flex-start;
+
+  &.is-cont { margin-top: 2px; }
+  &.is-support { align-self: flex-end; flex-direction: row-reverse; }
+}
+
+.rspt-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+
+  .is-support > & { align-items: flex-end; }
+}
+
+.rspt-from { padding-inline: 6px; color: $faint; font-size: 11.5px; font-weight: 800; }
+
+.rspt-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 6px;
+  border: 1px solid $line;
+  border-radius: 16px 16px 16px 6px;
+  background: $paper;
+  color: $ink;
+  overflow-wrap: anywhere;
+
+  .is-support & { border-color: $ink; border-radius: 16px 16px 6px 16px; background: $ink; color: $paper; }
+}
+
+:host-context([dir='ltr']) .rspt-bubble { border-radius: 16px 16px 6px 16px; }
+:host-context([dir='ltr']) .is-support .rspt-bubble { border-radius: 16px 16px 16px 6px; }
+
+.rspt-text { margin: 0; font-size: 13.5px; line-height: 1.75; white-space: pre-wrap; }
+
+.rspt-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-end;
+  opacity: 0.65;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rspt-photo {
+  display: block;
+  width: 220px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  overflow: hidden;
+  background: $soft;
+  cursor: zoom-in;
+
+  img { display: block; width: 100%; height: auto; max-height: 240px; object-fit: cover; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+
+  &.is-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 120px;
+    color: $sub;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: default;
+  }
+}
+
+.rspt-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: auto 0;
+  color: $sub;
+  font-size: 13px;
+  text-align: center;
+
+  strong { color: $ink; font-size: 14.5px; }
+}
+
+.rspt-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: $paper;
+  color: $faint;
+}
+
+.rspt-skeleton { gap: 14px; }
+.rspt-skel { width: 55%; height: 44px; border-radius: 14px; &.is-end { align-self: flex-end; width: 45%; } }
+
+.rspt-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 220px;
+  padding: 24px;
+  color: $sub;
+  font-size: 13.5px;
+  text-align: center;
+}
+
+// ── Reply ────────────────────────────────────────────────────────────────────
+.rspt-locked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-top: 1px solid $line;
+  background: $canvas;
+  color: $sub;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rspt-locked-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: $paper;
+}
+
+.rspt-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 18px 14px;
+  border-top: 1px solid $line;
+}
+
+.rspt-alert { margin: 0; }
+
+.rspt-box {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid $line-strong;
+  border-radius: 14px;
+  background: $paper;
+  transition: border-color 160ms $ease, box-shadow 160ms $ease;
+
+  &:focus-within { border-color: $ink; }
+  &.is-bad { border-color: $danger; }
+}
+
+.rspt-input {
+  width: 100%;
+  min-height: 56px;
+  max-height: 180px;
+  padding: 10px 14px 4px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: $ink;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.7;
+  // No drag handle: the box grows with the text (up to max-height, then it scrolls).
+  resize: none;
+  field-sizing: content;
+  overflow-y: auto;
+
+  &:disabled { opacity: 0.6; }
+}
+
+.rspt-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 6px;
+}
+
+.rspt-spacer { flex: 1; }
+
+.rspt-counter {
+  padding-inline: 6px;
+  color: $faint;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+
+  &.is-over { color: $danger; font-weight: 800; }
+}
+
+:host-context([dir='rtl']) .rspt-send-icon { transform: scaleX(-1); }
+
+.rspt-picked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 8px 0;
+  padding: 6px;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: $canvas;
+  font-size: 12.5px;
+
+  img { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; }
+}
+
+.rspt-picked-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.4;
+
+  strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  span { color: $faint; font-size: 11.5px; }
+}
+
+.rspt-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: $faint;
+  font-size: 12px;
+}
+
+.rspt-kbd { white-space: nowrap; }
+
+// ── Zoomed photo ─────────────────────────────────────────────────────────────
+.rspt-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(17, 17, 16, 0.85);
+  cursor: zoom-out;
+
+  img { max-width: min(92vw, 820px); max-height: 85vh; border-radius: 12px; }
+}
+
+.rspt-zoom-close { position: absolute; top: 16px; inset-inline-end: 16px; }
+
+@media (max-width: 600px) {
+  .rspt-list { height: 360px; padding: 12px; }
+  .rspt-msg { max-width: 92%; }
+  .rspt-kbd { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rspt-box { transition: none; }
+}

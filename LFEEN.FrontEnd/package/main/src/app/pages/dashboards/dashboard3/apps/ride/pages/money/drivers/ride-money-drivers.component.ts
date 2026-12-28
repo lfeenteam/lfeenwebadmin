@@ -4,6 +4,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { Subscription } from 'rxjs';
+import { hasPermission } from 'src/app/guards/page-access';
+import { LoginService } from '../../../../../services/login/login.service';
 import { RIDE_LEDGER_FILTERS, RIDE_MONEY_RULES, RideLedgerDriver, RideLedgerFilter, RideMoneyPage } from '../../../interfaces/ride-money.model';
 import { RideMoneyApi } from '../../../services/ride-money.service';
 import { RideMoneyPageStatus, pageStatusOf, parseRideMoneyError } from '../../../utils/ride-money-errors';
@@ -30,8 +32,11 @@ export class RideMoneyDriversComponent implements OnInit {
   private router = inject(Router);
   private translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
+  private login = inject(LoginService);
 
   readonly filters = RIDE_LEDGER_FILTERS;
+  /** TAS-3739: the declarations page needs RideSupport.View; without it the count shows as plain text. */
+  readonly canOpenDeclarations = computed(() => hasPermission(this.login.permissions(), 'RideSupport.View'));
   readonly status = signal<RideMoneyPageStatus>('loading');
   readonly filter = signal<RideLedgerFilter>('');
   readonly pageNo = signal(1);
@@ -85,6 +90,12 @@ export class RideMoneyDriversComponent implements OnInit {
 
   open(d: RideLedgerDriver): void {
     this.router.navigate(['captains', d.driverId], { relativeTo: this.route, state: { driverName: d.name } });
+  }
+
+  /** TAS-3739: the captain's declarations in the last 30 days (the page's default period). */
+  openDeclarations(d: RideLedgerDriver, event: Event): void {
+    event.stopPropagation();
+    this.router.navigate(['../payment-declarations'], { relativeTo: this.route, queryParams: { driverId: d.driverId } });
   }
 
   onRowKey(event: KeyboardEvent, d: RideLedgerDriver): void {

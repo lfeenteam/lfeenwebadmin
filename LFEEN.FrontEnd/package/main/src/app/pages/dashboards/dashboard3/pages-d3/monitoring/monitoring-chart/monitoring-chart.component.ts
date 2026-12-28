@@ -62,6 +62,19 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
+/**
+ * ApexCharts 3.x has no `annotations.position`: y-axis annotations are always drawn ON TOP of
+ * the series, so the opaque "slower than 2 s" zone hid every point inside it (a one-hour
+ * drawer's p95 / average dots, BUG-4997). Moves the annotations group right behind the first
+ * series after every draw (mount, update, resize); the zone stays above the grid as before.
+ */
+export function sendAnnotationsBack(chart: { el?: Element } | null | undefined): void {
+  const inner = chart?.el?.querySelector('.apexcharts-inner');
+  const annotations = inner?.querySelector(':scope > .apexcharts-yaxis-annotations');
+  const firstSeries = inner?.querySelector(':scope > .apexcharts-plot-series');
+  if (inner && annotations && firstSeries) inner.insertBefore(annotations, firstSeries);
+}
+
 function reducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
@@ -209,8 +222,10 @@ export class MonitoringChartComponent {
         fontFamily: 'Cairo, sans-serif',
         parentHeightOffset: 0,
         animations: { enabled: animate, speed: 500, dynamicAnimation: { enabled: animate, speed: 350 } },
+        events: { mounted: sendAnnotationsBack, updated: sendAnnotationsBack },
       },
       annotations: {
+        // Ignored by ApexCharts 3.x; sendAnnotationsBack does the real work (BUG-4997).
         position: 'back',
         yaxis: [
           // "Slower than 2 s" zone, behind everything.

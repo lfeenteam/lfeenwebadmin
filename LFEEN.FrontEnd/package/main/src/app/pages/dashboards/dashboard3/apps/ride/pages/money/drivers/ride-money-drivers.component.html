@@ -34,6 +34,7 @@
               <th scope="col">{{ 'd3.ride.money.drivers.cols.oldestUnpaid' | translate }}</th>
               <th scope="col">{{ 'd3.ride.money.drivers.cols.status' | translate }}</th>
               <th scope="col">{{ 'd3.ride.money.drivers.cols.reports' | translate }}</th>
+              <th scope="col">{{ 'd3.ride.money.drivers.cols.declarations' | translate }}</th>
               <th scope="col"><span class="rd-sr">{{ 'd3.ride.money.drivers.cols.open' | translate }}</span></th>
             </tr>
           </thead>
@@ -59,6 +60,17 @@
                   </div>
                 </td>
                 <td><span class="rm-count"><span class="rm-amount">{{ d.unpaidReportsLast30Days }}</span><span class="rd-muted">{{ 'd3.ride.money.drivers.in30Days' | translate }}</span></span></td>
+                <!-- TAS-3739: riders who said they paid more; opens their declarations when the admin can see them. -->
+                <td>
+                  @if (d.mismatchedDeclarationsLast30Days > 0 && canOpenDeclarations()) {
+                    <button type="button" class="rm-count rm-declarations-link" (click)="openDeclarations(d, $event)" (keydown)="$event.stopPropagation()"
+                            [attr.aria-label]="'d3.ride.money.drivers.openDeclarations' | translate: { name: d.name, count: d.mismatchedDeclarationsLast30Days }">
+                      <span class="rm-amount">{{ d.mismatchedDeclarationsLast30Days }}</span><span class="rd-muted">{{ 'd3.ride.money.drivers.in30Days' | translate }}</span>
+                    </button>
+                  } @else {
+                    <span class="rm-count"><span class="rm-amount">{{ d.mismatchedDeclarationsLast30Days }}</span><span class="rd-muted">{{ 'd3.ride.money.drivers.in30Days' | translate }}</span></span>
+                  }
+                </td>
                 <td><div class="rs-row-actions"><i-tabler name="chevron-left" class="icon-18 rs-go rd-flip" aria-hidden="true"></i-tabler></div></td>
               </tr>
             }

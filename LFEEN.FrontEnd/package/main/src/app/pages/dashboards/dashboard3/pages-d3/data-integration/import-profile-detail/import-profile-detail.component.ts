@@ -12,6 +12,7 @@ import { finalize, tap } from 'rxjs/operators';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { hasPermission } from 'src/app/guards/page-access';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { DataImportProfilesService } from '../../../services/data-import-profiles.service';
 import { LoginService } from '../../../services/login/login.service';
 import { classifyLoadError, LoadFailure } from '../../../utils/api-error.util';
@@ -35,7 +36,7 @@ type Busy = 'promote' | 'rename' | 'toggle' | null;
 @Component({
   selector: 'app-import-profile-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent],
+  imports: [CommonModule, RouterLink, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent],
   templateUrl: './import-profile-detail.component.html',
   styleUrls: ['../data-integration.scss'],
 })
@@ -97,7 +98,8 @@ export class ImportProfileDetailComponent implements OnInit {
     if (!p || p.scope !== 'account') return;
     this.askName({
       title: 'd3.dataIntegration.profiles.promoteTitle',
-      message: this.translate.instant('d3.dataIntegration.profiles.promoteMessage', { count: diNumber(p.accountsWithSameColumns, this.lang) }),
+      // BUG-5151: plural object (one / two / few / many…) picked by the count, formatted by translatePlural.
+      message: translatePlural(this.translate, 'd3.dataIntegration.profiles.promoteMessage', p.accountsWithSameColumns),
       label: 'd3.dataIntegration.profiles.nameLabel',
       confirmLabel: 'd3.dataIntegration.profiles.promote',
       tone: 'info',

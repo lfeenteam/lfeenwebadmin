@@ -7,6 +7,41 @@ import {
   p95Level, slowCause, statsForArea, statusLevel,
 } from './monitoring.model';
 import { AXIS_LABEL_GAP, axisLabelsForWidth, countAxis, fmtDayLabel, fmtMs, fmtPercent } from './monitoring-format';
+import { sendAnnotationsBack } from './monitoring-chart/monitoring-chart.component';
+
+describe('slow zone behind the series (BUG-4997)', () => {
+  const svg = (inner: string) => {
+    const el = document.createElement('div');
+    el.innerHTML = `<svg><g class="apexcharts-inner">${inner}</g></svg>`;
+    return el;
+  };
+  const order = (el: Element) =>
+    Array.from(el.querySelector('.apexcharts-inner')!.children).map(c => c.getAttribute('class')!.split(' ')[0]);
+
+  it('moves the y annotations (the opaque 2 s zone) behind the first series, above the grid', () => {
+    const el = svg(
+      '<g class="apexcharts-grid"></g><g class="apexcharts-bar-series apexcharts-plot-series"></g>' +
+      '<g class="apexcharts-line-series apexcharts-plot-series"></g><g class="apexcharts-xaxis"></g>' +
+      '<g class="apexcharts-yaxis-annotations"></g><g class="apexcharts-point-annotations"></g>',
+    );
+    sendAnnotationsBack({ el });
+    expect(order(el)).toEqual([
+      'apexcharts-grid', 'apexcharts-yaxis-annotations', 'apexcharts-bar-series',
+      'apexcharts-line-series', 'apexcharts-xaxis', 'apexcharts-point-annotations',
+    ]);
+    // A second draw event changes nothing.
+    sendAnnotationsBack({ el });
+    expect(order(el)[1]).toBe('apexcharts-yaxis-annotations');
+  });
+
+  it('does nothing without a chart, series or annotations', () => {
+    expect(() => sendAnnotationsBack(null)).not.toThrow();
+    expect(() => sendAnnotationsBack({})).not.toThrow();
+    const el = svg('<g class="apexcharts-grid"></g><g class="apexcharts-yaxis-annotations"></g>');
+    sendAnnotationsBack({ el });
+    expect(order(el)).toEqual(['apexcharts-grid', 'apexcharts-yaxis-annotations']);
+  });
+});
 
 describe('requests axis of the hourly chart (BUG-4997)', () => {
   const ticks = (a: { max: number; tickAmount: number }) =>

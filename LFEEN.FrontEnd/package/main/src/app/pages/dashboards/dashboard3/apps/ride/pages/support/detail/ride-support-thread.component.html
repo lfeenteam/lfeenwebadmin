@@ -1,0 +1,143 @@
+<section class="rd-card rspt" aria-labelledby="rspt-title" [attr.aria-busy]="status() === 'loading'">
+  <!-- Head: who the conversation is with, and that only they see it -->
+  <header class="rspt-head">
+    <span class="rspt-avatar" [class.is-driver]="reporterRole === 'driver'" aria-hidden="true">{{ initials(reporterName) }}</span>
+    <div class="rspt-titles">
+      <h3 id="rspt-title" class="rspt-title">{{ 'd3.ride.support.thread.title' | translate: { name: reporterName || roleText() } }}</h3>
+      <span class="rspt-sub">
+        <i-tabler name="lock" class="icon-14" aria-hidden="true"></i-tabler>
+        {{ 'd3.ride.support.thread.private' | translate }}
+        @if (status() === 'ready') { · {{ 'd3.ride.support.thread.count' | translate: { count: messages().length } }} }
+      </span>
+    </div>
+    @if (refreshing()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+    <button type="button" class="rd-icon-btn rspt-refresh" (click)="load(status() === 'ready')" [disabled]="status() === 'loading' || refreshing()"
+            [attr.aria-label]="'d3.ride.support.thread.refresh' | translate" [attr.title]="'d3.ride.support.thread.refresh' | translate">
+      <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>
+    </button>
+  </header>
+
+  <!-- Body -->
+  @if (status() === 'loading') {
+    <div class="rspt-list rspt-skeleton" aria-hidden="true">
+      <span class="rd-skel rspt-skel"></span>
+      <span class="rd-skel rspt-skel is-end"></span>
+      <span class="rd-skel rspt-skel"></span>
+    </div>
+  } @else if (status() !== 'ready') {
+    <div class="rspt-state" role="alert">
+      <i-tabler [name]="status() === 'forbidden' ? 'lock' : 'alert-triangle'" class="icon-20" aria-hidden="true"></i-tabler>
+      <span>{{ 'd3.ride.support.thread.state.' + status() | translate }}</span>
+      @if (status() !== 'forbidden') {
+        <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="load()">
+          <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.retry' | translate }}
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="rspt-list" role="log" [attr.aria-label]="'d3.ride.support.thread.listLabel' | translate">
+      @for (r of rows(); track r.m.messageId) {
+        @if (r.day) { <span class="rspt-day">{{ r.day }}</span> }
+        @if (r.unreadBefore) {
+          <div class="rspt-unread" role="status">{{ 'd3.ride.support.thread.unread' | translate: { count: unanswered() } }}</div>
+        }
+        <div class="rspt-msg" [class.is-support]="r.m.senderKey === 'support'" [class.is-cont]="r.cont">
+          @if (r.m.senderKey === 'reporter') {
+            @if (r.cont) { <span class="rspt-avatar-slot" aria-hidden="true"></span> }
+            @else { <span class="rspt-avatar is-sm" [class.is-driver]="reporterRole === 'driver'" aria-hidden="true">{{ initials(reporterName) }}</span> }
+          }
+          <div class="rspt-col">
+            @if (!r.cont) {
+              <span class="rspt-from">
+                {{ r.m.senderKey === 'support'
+                  ? ('d3.ride.support.thread.fromSupport' | translate: { name: r.m.senderName || ('d3.ride.support.thread.team' | translate) })
+                  : (reporterName || roleText()) }}
+              </span>
+            }
+            <div class="rspt-bubble">
+              @if (r.m.hasPhoto) {
+                @if (photos()[r.m.messageId]; as url) {
+                  <button type="button" class="rspt-photo" (click)="zoom(r.m.messageId)" [attr.aria-label]="'d3.ride.support.thread.zoom' | translate">
+                    <img [src]="url" [alt]="'d3.ride.support.thread.photoAlt' | translate">
+                  </button>
+                } @else if (photos()[r.m.messageId] === '') {
+                  <span class="rspt-photo is-empty"><i-tabler name="photo-off" class="icon-20" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.thread.photoFailed' | translate }}</span>
+                } @else {
+                  <span class="rspt-photo is-empty" aria-hidden="true"><span class="rd-spinner is-dark"></span></span>
+                }
+              }
+              @if (r.m.text) { <p class="rspt-text">{{ r.m.text }}</p> }
+              <span class="rspt-meta" [attr.title]="time(r.m.sentAtUtc).full">
+                {{ time(r.m.sentAtUtc).time }}
+                @if (r.m.senderKey === 'support') { <i-tabler name="checks" class="icon-14" aria-hidden="true"></i-tabler> }
+              </span>
+            </div>
+          </div>
+        </div>
+      } @empty {
+        <div class="rspt-empty">
+          <span class="rspt-empty-icon" aria-hidden="true"><i-tabler name="messages" class="icon-24"></i-tabler></span>
+          <strong>{{ 'd3.ride.support.thread.empty.title' | translate }}</strong>
+          <span>{{ (canReply() ? 'd3.ride.support.thread.empty.canReply' : 'd3.ride.support.thread.empty.text') | translate }}</span>
+        </div>
+      }
+    </div>
+
+    <!-- Reply, or why there is none -->
+    @if (locked(); as why) {
+      <div class="rspt-locked">
+        <span class="rspt-locked-icon" aria-hidden="true"><i-tabler name="lock" class="icon-16"></i-tabler></span>
+        <span>{{ 'd3.ride.support.thread.locked.' + why | translate }}</span>
+      </div>
+    } @else {
+      <form class="rspt-form" novalidate (submit)="$event.preventDefault(); send()">
+        @if (sendError(); as e) {
+          <p class="rd-alert is-warn rspt-alert" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ e }}</p>
+        }
+        <div class="rspt-box" [class.is-bad]="!!messageError() || tooLong()">
+          @if (picked(); as p) {
+            <div class="rspt-picked">
+              <img [src]="p.url" alt="">
+              <span class="rspt-picked-text"><strong>{{ p.file.name }}</strong><span>{{ 'd3.ride.support.thread.photoSeparate' | translate }}</span></span>
+              <button type="button" class="rd-icon-btn" (click)="dropPhoto()" [disabled]="sending()" [attr.aria-label]="'d3.ride.support.thread.removePhoto' | translate">
+                <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+              </button>
+            </div>
+          }
+          <label for="rspt-reply" class="rd-sr">{{ 'd3.ride.support.thread.replyLabel' | translate }}</label>
+          <textarea id="rspt-reply" class="rspt-input" rows="2" [value]="draft()" (input)="onInput($any($event.target).value)" (keydown)="onKeydown($event)"
+                    [disabled]="sending()" [attr.maxlength]="messageMax + 50" [attr.aria-invalid]="!!messageError() || tooLong()" aria-describedby="rspt-foot"
+                    [placeholder]="'d3.ride.support.thread.placeholder' | translate: { name: reporterName || roleText() }"></textarea>
+          <div class="rspt-tools">
+            <input type="file" class="rspt-file" accept="image/*" hidden (change)="onFile($any($event.target))">
+            <button type="button" class="rd-icon-btn" (click)="pickPhoto()" [disabled]="sending()"
+                    [attr.aria-label]="'d3.ride.support.thread.attach' | translate" [attr.title]="'d3.ride.support.thread.attachHint' | translate">
+              <i-tabler name="paperclip" class="icon-18" aria-hidden="true"></i-tabler>
+            </button>
+            <span class="rspt-spacer"></span>
+            <span class="rspt-counter" [class.is-over]="tooLong()">{{ length() }} / {{ messageMax }}</span>
+            <button type="submit" class="rd-btn rd-btn-sm rspt-send" [disabled]="sending()">
+              @if (sending()) { <span class="rd-spinner" aria-hidden="true"></span> }
+              {{ (sending() ? 'd3.ride.support.thread.sending' : 'd3.ride.support.thread.send') | translate }}
+              @if (!sending()) { <i-tabler name="send" class="icon-16 rspt-send-icon" aria-hidden="true"></i-tabler> }
+            </button>
+          </div>
+        </div>
+        <div id="rspt-foot" class="rspt-foot">
+          @if (messageError() || photoError(); as m) { <span class="rd-err" role="alert">{{ m }}</span> }
+          @else { <span>{{ 'd3.ride.support.thread.hint' | translate }}</span> }
+          <span class="rspt-kbd">{{ 'd3.ride.support.thread.shortcut' | translate }}</span>
+        </div>
+      </form>
+    }
+  }
+</section>
+
+@if (zoomed(); as url) {
+  <div class="rspt-zoom" role="dialog" aria-modal="true" [attr.aria-label]="'d3.ride.support.thread.zoom' | translate" (click)="zoomed.set(null)">
+    <img [src]="url" [alt]="'d3.ride.support.thread.photoAlt' | translate">
+    <button type="button" class="rd-icon-btn rspt-zoom-close" (click)="zoomed.set(null)" [attr.aria-label]="'d3.ride.support.close' | translate">
+      <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+    </button>
+  </div>
+}

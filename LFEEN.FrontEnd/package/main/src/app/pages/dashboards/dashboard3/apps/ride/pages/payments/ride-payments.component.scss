@@ -178,7 +178,9 @@
 
   > div:first-child { border-inline-start: 0; }
 
-  span { color: $faint; font-size: 12px; font-weight: 700; }
+  // BUG-5190: the card's title only. A bare `span` also caught `.rm-amount` inside the figure and
+  // shrank the number to 12px grey while the riyal sign stayed 22px black.
+  > div > span { color: $faint; font-size: 12px; font-weight: 700; }
   strong { font-size: 22px; font-weight: 900; line-height: 1.35; }
   small { color: $sub; font-size: 11.5px; }
   .is-warn { color: $warn; }

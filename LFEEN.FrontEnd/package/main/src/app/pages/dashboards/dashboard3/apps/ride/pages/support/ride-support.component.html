@@ -121,6 +121,13 @@
               <button type="button" class="rsp-kind" [attr.aria-pressed]="kind() === k" (click)="setKind(k)">{{ 'd3.ride.support.kinds.' + k | translate }}</button>
             }
           </div>
+          <!-- TAS-3818: open cases whose reporter wrote last (shown once the relay sends the count) -->
+          @if (counts().awaitingReply !== null || awaiting()) {
+            <button type="button" class="rsp-await-toggle" [attr.aria-pressed]="awaiting()" (click)="setAwaiting(!awaiting())">
+              <i-tabler name="message-reply" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.awaiting.filter' | translate }}
+              @if ((counts().awaitingReply ?? 0) > 0) { <span class="rsp-await-count">{{ counts().awaitingReply }}</span> }
+            </button>
+          }
         </div>
 
         @if (items().length) {
@@ -173,7 +180,16 @@
                         <span class="rsp-answer" [class]="'is-' + (c.answerKey || 'none')">{{ c.answerKey ? text('answer', c.answerKey) : ('d3.ride.support.answer.none' | translate) }}</span>
                       } @else { <span class="rd-muted">—</span> }
                     </td>
-                    <td><span class="rs-status rsp-status" [class]="'is-' + c.statusKey">{{ c.statusText || text('status', c.statusKey) }}</span></td>
+                    <td>
+                      <span class="rsp-status-cell">
+                        <span class="rs-status rsp-status" [class]="'is-' + c.statusKey">{{ c.statusText || text('status', c.statusKey) }}</span>
+                        @if (c.awaitingSupportReply) {
+                          <span class="rsp-await-pill" [attr.title]="c.awaitingReplySinceUtc ? time(c.awaitingReplySinceUtc).full : null">
+                            {{ 'd3.ride.support.awaiting.pill' | translate: { count: c.unansweredMessagesCount } }}
+                          </span>
+                        }
+                      </span>
+                    </td>
                     <td>
                       @switch (c.statusKey) {
                         @case ('open') { <span class="rd-muted">{{ 'd3.ride.support.notTaken' | translate }}</span> }
@@ -197,10 +213,11 @@
             </table>
           </div>
         } @else {
+          @let emptyKey = awaiting() ? 'awaiting' : filter() === 'all' || filter() === 'active' || filter() === 'open' ? 'active' : 'other';
           <div class="rs-empty">
             <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="inbox" class="icon-24"></i-tabler></span>
-            <strong>{{ 'd3.ride.support.empty.' + (filter() === 'all' || filter() === 'active' || filter() === 'open' ? 'active' : 'other') + '.title' | translate }}</strong>
-            <span>{{ 'd3.ride.support.empty.' + (filter() === 'all' || filter() === 'active' || filter() === 'open' ? 'active' : 'other') + '.text' | translate }}</span>
+            <strong>{{ 'd3.ride.support.empty.' + emptyKey + '.title' | translate }}</strong>
+            <span>{{ 'd3.ride.support.empty.' + emptyKey + '.text' | translate }}</span>
           </div>
         }
 

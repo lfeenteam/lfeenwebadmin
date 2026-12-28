@@ -28,6 +28,7 @@ import { RidePaymentsApi, RidePaymentsHttpService } from './services/ride-paymen
 import { RideTripMismatchApi, RideTripMismatchHttpService } from './services/ride-trip-mismatch.service';
 import { RideDriverTermsApi, RideDriverTermsHttpService } from './services/ride-driver-terms.service';
 import { RideRiderTermsApi, RideRiderTermsHttpService } from './services/ride-rider-terms.service';
+import { RidePaymentDeclarationsApi, RidePaymentDeclarationsHttpService } from './services/ride-payment-declarations.service';
 
 /** Pages that have their own component; every other slug opens "coming soon". */
 const BUILT_PAGES = new Set([
@@ -392,6 +393,17 @@ export const RIDE_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/payments/reconciliation/ride-payments-reconciliation.component').then((m) => m.RidePaymentsReconciliationComponent),
     data: pageHeader('d3.ride.payments.recon.title'),
+  },
+  {
+    // TAS-3739: «إقرارات الدفع» — riders' payment declarations that differ from the captain's
+    // (RideSupport.View, read only; sidebar entry added by sidebar.service withRidePaymentDeclarations).
+    // The admin API relay only (api/admin/ride/payment-declarations).
+    path: 'payment-declarations',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.support)],
+    providers: [{ provide: RidePaymentDeclarationsApi, useClass: RidePaymentDeclarationsHttpService }],
+    loadComponent: () =>
+      import('./pages/payment-declarations/ride-payment-declarations.component').then((m) => m.RidePaymentDeclarationsComponent),
+    data: pageHeader('d3.ride.nav.pages.payment-declarations'),
   },
   {
     // TAS-3709: «صندوق لفين رايد المالي» (RideFinance.View): captains' ledgers, riders' debts and debt

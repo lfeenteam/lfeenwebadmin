@@ -1364,6 +1364,7 @@
           "trip-fees": "Cancellation & waiting fees",
           "captain-terms": "Captain terms of service",
           "rider-terms": "Rider terms of use",
+          "payment-declarations": "Payment declarations",
           "fixed-price": "Fixed price & offers",
           "finance": "Finance overview",
           "payments": "Payments & refunds",
@@ -1421,7 +1422,8 @@
           "points": "pts",
           "notAvailable": "Not available yet",
           "notAvailableHint": "Available once the finance decisions are approved",
-          "noTripsInPeriod": "No trips in this period"
+          "noTripsInPeriod": "No trips in this period",
+          "noCompareBase": "No data to compare"
         },
         "decisions": {
           "title": "Needs a decision",
@@ -2717,6 +2719,10 @@
           "other": {
             "title": "No cases match these filters",
             "text": "Change the status or the type to see other cases."
+          },
+          "awaiting": {
+            "title": "No cases waiting for your reply",
+            "text": "The team has replied to every message on the open cases."
           }
         },
         "pager": {
@@ -2753,7 +2759,56 @@
           "closed": "This case was already closed.",
           "notFound": "Case not found.",
           "network": "Couldn't connect. Check your network and try again.",
-          "general": "Something went wrong. Try again."
+          "general": "Something went wrong. Try again.",
+          "messageRequired": "Write a reply or attach a photo.",
+          "messageTooLong": "The reply is longer than 1000 characters. Shorten it, then send.",
+          "photoInvalid": "The file isn't an image, or it's larger than 5 MB.",
+          "messageLimit": "This conversation has reached its message limit."
+        },
+        "awaiting": {
+          "filter": "Waiting for reply",
+          "pill": "Waiting for your reply ({{count}})"
+        },
+        "thread": {
+          "title": "Conversation with {{name}}",
+          "private": "Only the reporter sees it",
+          "count": "{{count}} messages",
+          "refresh": "Refresh the conversation",
+          "listLabel": "Conversation messages",
+          "unread": "Waiting for your reply: {{count}}",
+          "fromSupport": "{{name}} · Support",
+          "team": "Support team",
+          "zoom": "Enlarge the photo",
+          "photoAlt": "Photo attached to the message",
+          "photoFailed": "Couldn't load the photo",
+          "photoSeparate": "The photo is sent as its own message, before the text.",
+          "removePhoto": "Remove the photo",
+          "replyLabel": "Reply",
+          "placeholder": "Write your reply to {{name}}…",
+          "attach": "Attach a photo",
+          "attachHint": "Attach a photo (up to 5 MB)",
+          "send": "Send",
+          "sending": "Sending…",
+          "hint": "Your reply reaches the reporter as a notification from \"Support team\", without your name.",
+          "shortcut": "Ctrl + Enter to send",
+          "empty": {
+            "title": "No messages yet",
+            "text": "The reporter hasn't written anything yet.",
+            "canReply": "Start the conversation with a first reply; the reporter gets it as a notification."
+          },
+          "locked": {
+            "closed": "The case is closed, so no new replies can be sent.",
+            "viewOnly": "View only. Replying needs the RideSupport.Manage permission."
+          },
+          "state": {
+            "forbidden": "You don't have permission to view this conversation.",
+            "unavailable": "Lfeen Ride is unavailable right now, so the conversation couldn't load.",
+            "error": "Couldn't load the conversation."
+          },
+          "errors": {
+            "notImage": "The file isn't an image. Choose a JPG or PNG photo.",
+            "photoTooBig": "The photo is larger than 5 MB. Choose a smaller one."
+          }
         },
         "detail": {
           "pageTitle": "Case details",
@@ -2761,7 +2816,7 @@
           "title": "Case",
           "openedAt": "Opened {{when}} ({{age}} ago)",
           "tripRef": "on trip #{{id}}",
-          "chat": "Chat",
+          "chat": "Trip chat",
           "takeCta": "Take",
           "resolveCta": "Close case",
           "viewOnly": "View only",
@@ -3597,7 +3652,7 @@
           "none": "None",
           "emptyCells": "Cells with no commission: {{n}} of {{total}}",
           "narrower": "Narrower rules running",
-          "covers": "Govern {{n}} of {{total}} cells",
+          "covers": { "zero": "No cells yet", "one": "Governs {{n}} of 1 cell", "other": "Governs {{n}} of {{count}} cells" },
           "scheduled": "Scheduled changes",
           "nearest": "Next on {{date}}",
           "range": "Commission range now",
@@ -3668,7 +3723,7 @@
           "versions": "Versions: {{n}}",
           "notStarted": "Not started",
           "nextOn": "v{{v}} starts {{date}}",
-          "reach": "Governs {{n}} cells",
+          "reach": { "zero": "Governs no cell now", "one": "Governs 1 cell", "other": "Governs {{count}} cells" },
           "noReach": "Governs no cell now",
           "history": "History",
           "newVersion": "New version",
@@ -3716,8 +3771,8 @@
           "incomplete": "Complete the numbers to see the rule's effect.",
           "titleNow": "Effect once saved:",
           "titleLater": "Effect when the version starts:",
-          "text": "Governs {{reach}} cells; the commission changes in {{changed}} of them.",
-          "shielded": "{{n}} cells stay on a narrower rule and don't change."
+          "text": { "zero": "Governs no cell now, so no commission changes.", "one": "Governs 1 cell; the commission changes in {{changed}} of it.", "other": "Governs {{count}} cells; the commission changes in {{changed}} of them." },
+          "shielded": { "one": "1 cell stays on a narrower rule and doesn't change.", "other": "{{count}} cells stay on a narrower rule and don't change." }
         },
         "preview": {
           "title": "Example trip · {{scope}}",
@@ -3757,6 +3812,105 @@
         },
         "notes": {
           "fixedOnTrip": "The commission is fixed on a trip when it's requested, so changing a rule doesn't change trips requested before. It's charged on completed trips only."
+        }
+      },
+      "declarations": {
+        "title": "Differing payment declarations",
+        "subtitle": "Cash and transfer trips where the rider declared an amount different from what the captain said. For review only; the captain isn't paused.",
+        "note": "Read only. No rider data is shown, and this page changes no amount. When the rider owed a debt, the declaration opened a dispute you'll find in riders' debts.",
+        "updatedNow": "Updated just now",
+        "updatedAgo": { "one": "Updated {{count}} minute ago", "other": "Updated {{count}} minutes ago" },
+        "refresh": "Refresh",
+        "retry": "Try again",
+        "listLabel": "Differing payment declarations",
+        "unnamedCaptain": "Unnamed captain",
+        "captainSaid": "Captain said",
+        "riderSaid": "Rider said",
+        "order": "Newest first",
+        "total": { "zero": "No declarations", "one": "{{count}} declaration", "other": "{{count}} declarations" },
+        "pager": "Payment declarations pages",
+        "openDetails": "Open trip {{id}}'s declaration",
+        "openTrip": "Open trip {{id}}",
+        "method": { "cash": "Cash", "transfer": "Transfer" },
+        "summary": {
+          "label": "Declarations summary and outcome filter",
+          "total": "All differing declarations",
+          "inPeriod": "In the chosen period",
+          "legend": "Outcome colors"
+        },
+        "outcomes": {
+          "dispute_opened": {
+            "label": "Paid more · dispute opened",
+            "title": "The rider says they paid more, and a dispute was opened",
+            "text": "The rider owed a debt on this trip, so it became an \"already paid\" dispute waiting for a decision in riders' debts."
+          },
+          "rider_paid_more": {
+            "label": "Paid more · no open debt",
+            "title": "The rider says they paid more, with no debt owed",
+            "text": "The rider had no open debt, so the declaration is recorded for review only. No amount changed."
+          },
+          "rider_paid_less": {
+            "label": "Paid less than in full",
+            "title": "The captain said they got the full fare; the rider says they paid less",
+            "text": "No amount changed. Check the trip and the captain's ledger if it repeats."
+          }
+        },
+        "filters": {
+          "label": "Filter declarations",
+          "period": "Period",
+          "range": { "1": "Today", "7": "7 days", "30": "30 days", "90": "90 days", "all": "All time" },
+          "from": "From",
+          "to": "To",
+          "anyDay": "Any day",
+          "captain": "Captain: {{name}}",
+          "oneCaptain": "One captain",
+          "clearCaptain": "Clear the captain filter",
+          "clearOutcome": "Clear the outcome filter",
+          "clear": "Clear filters"
+        },
+        "cols": {
+          "declaredAt": "Declared at",
+          "trip": "Trip",
+          "captain": "Captain",
+          "amounts": "Amounts",
+          "difference": "Difference",
+          "transfer": "Transfer ref.",
+          "outcome": "Outcome",
+          "open": "Open details"
+        },
+        "details": {
+          "title": "Trip #{{id}} declaration",
+          "close": "Close details",
+          "method": "Payment method",
+          "rider": "Rider",
+          "riderHidden": "Not shown",
+          "declaredRider": "The rider declared paying",
+          "declaredCaptain": "and the captain said",
+          "disputeOpened": "The debt's dispute opened automatically",
+          "openDispute": "Open the debt's dispute",
+          "openDisputes": "Disputed debts",
+          "openTrip": "Open trip",
+          "openLedger": "Captain's ledger",
+          "onlyCaptain": "All of {{name}}'s declarations",
+          "readOnly": "Read only. This page changes no amount."
+        },
+        "empty": {
+          "none": { "title": "No differing declarations", "text": "Everything riders declared in this period matches what the captains said." },
+          "filtered": { "title": "No declarations for this filter", "text": "Choose a longer period or clear the filters." }
+        },
+        "errors": {
+          "filter": "A filter value is wrong. Check the period or the captain.",
+          "order": "The start date is after the end date.",
+          "range": "The period is longer than {{max}} days. Choose a shorter one.",
+          "unavailable": "Lfeen Ride is unavailable right now.",
+          "forbidden": "You don't have permission to view payment declarations.",
+          "network": "Couldn't connect. Check the network and try again.",
+          "general": "Couldn't load the declarations. Try again."
+        },
+        "blocker": {
+          "forbidden": { "title": "No permission to view", "text": "You need \"Lfeen Ride support – view\" to see payment declarations." },
+          "unavailable": { "title": "Lfeen Ride is unavailable", "text": "Couldn't reach the Lfeen Ride service. Try again shortly." },
+          "error": { "title": "Couldn't load the declarations", "text": "Something went wrong loading payment declarations. Try again." }
         }
       },
       "money": {
@@ -3863,16 +4017,18 @@
             "oldestUnpaid": "Oldest unpaid",
             "status": "Status",
             "reports": "Unpaid reports",
+            "declarations": "\"Paid more\" declarations",
             "open": "Open ledger"
           },
           "openLedger": "Open {{name}}'s ledger",
+          "openDeclarations": "Show riders' declarations about {{name}}: {{count}} in 30 days",
           "in30Days": "in 30 days",
           "empty": {
             "title": "No captains in this filter",
             "text": "Choose another filter."
           },
           "order": "Most owing first.",
-          "flagNote": "\"Under review\" means 3 or more reports in 30 days of a rider who didn't pay or paid part. It is for review only and doesn't pause the captain."
+          "flagNote": "\"Under review\" means 3 or more reports in 30 days of a rider who didn't pay or paid part. The \"Paid more\" column counts trips where the rider declared paying more than the captain said. Both are for review only and don't pause the captain."
         },
         "debts": {
           "filters": {
@@ -4321,7 +4477,11 @@
         "excessShort": "{{amount}} excess not refunded",
         "open": "Open payment",
         "openRow": "Open payment {{ref}}",
-        "footer": "{{count}} payments · newest first · Riyadh time",
+        "footer": {
+          "zero": "No payments · newest first · Riyadh time",
+          "one": "1 payment · newest first · Riyadh time",
+          "other": "{{count}} payments · newest first · Riyadh time"
+        },
         "note": "Card details are never shown in the admin. Support refunds excess amounts outside this page.",
         "empty": {
           "title": "No electronic payments yet",
@@ -4437,10 +4597,17 @@
           "rerun": "Run again",
           "healthy": "Everything matches",
           "healthyText": "No differences between Ride and Lfeen Payments, nothing pending and no unrefunded excess in this period.",
-          "needsReview": "{{count}} need review",
+          "needsReview": {
+            "one": "1 payment needs review",
+            "other": "{{count}} payments need review"
+          },
           "needsReviewText": "Open any payment to see its status in Ride and at Lfeen Payments.",
           "checkedAt": "Last checked {{time}} Riyadh time",
-          "checkedCount": "{{count}} paid payments checked at Lfeen",
+          "checkedCount": {
+            "zero": "No paid payments checked at Lfeen",
+            "one": "1 paid payment checked at Lfeen",
+            "other": "{{count}} paid payments checked at Lfeen"
+          },
           "truncated": "This period has more paid payments than one check covers, so only the first {{count}} were checked at Lfeen. Choose a shorter period to check them all.",
           "groups": {
             "mismatch": { "title": "Differences with Lfeen Payments", "hint": "Status or amount doesn't match", "text": "A payment paid in Ride without a succeeded payment of the same amount at Lfeen." },
@@ -6148,10 +6315,18 @@
         "mappedOf": "{{mapped}} of {{total}}",
         "notFoundTitle": "Mapping not found",
         "notFoundDesc": "The mapping may have been replaced or the link is wrong. Go back to the list.",
-        "sameAccounts": "{{count}} accounts have the same headers",
+        "sameAccounts": {
+          "zero": "No account has the same headers",
+          "one": "1 account has the same headers",
+          "other": "{{count}} accounts have the same headers"
+        },
         "promote": "Make general",
         "promoteTitle": "Make the mapping general",
-        "promoteMessage": "This mapping is suggested to every account uploading a file with the same headers ({{count}} accounts now), unless the account has its own. A general mapping for these headers is replaced.",
+        "promoteMessage": {
+          "zero": "This mapping is suggested to every account uploading a file with the same headers (none now), unless the account has its own. A general mapping for these headers is replaced.",
+          "one": "This mapping is suggested to every account uploading a file with the same headers (1 account now), unless the account has its own. A general mapping for these headers is replaced.",
+          "other": "This mapping is suggested to every account uploading a file with the same headers ({{count}} accounts now), unless the account has its own. A general mapping for these headers is replaced."
+        },
         "nameLabel": "General mapping name",
         "rename": "Rename",
         "renameTitle": "Rename the general mapping",

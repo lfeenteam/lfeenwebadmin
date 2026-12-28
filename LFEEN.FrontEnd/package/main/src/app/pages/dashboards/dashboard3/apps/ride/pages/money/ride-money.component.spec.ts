@@ -176,13 +176,16 @@ const zonesOptions = {
 describe('RideMoneyDriversComponent (TAS-3710): city and oldest unpaid', () => {
   let fixture: ComponentFixture<RideMoneyDriversComponent>;
   let api: jasmine.SpyObj<RideMoneyApi>;
+  let navigate: jasmine.Spy;
 
-  function setup(options: unknown = zonesOptions) {
+  function setup(options: unknown = zonesOptions, declarations = 0, perms: string[] = ['RideFinance.View']) {
     api = makeApi();
+    navigate = jasmine.createSpy('navigate');
     api.drivers.and.returnValue(of({
       items: [{
         driverId: 'd1', name: 'أحمد', cityCode: 'riyadh', balanceHalalas: -522, owesHalalas: 522,
         oldestUnpaidAtUtc: '2026-12-15T09:00:00Z', statusKey: 'ok', isFlagged: false, unpaidReportsLast30Days: 0,
+        mismatchedDeclarationsLast30Days: declarations,
       }],
       page: 1, pageSize: 20, totalCount: 1, hasMore: false,
     }));
@@ -192,7 +195,8 @@ describe('RideMoneyDriversComponent (TAS-3710): city and oldest unpaid', () => {
       providers: [
         { provide: RideMoneyApi, useValue: api },
         { provide: ActivatedRoute, useValue: { queryParamMap: new BehaviorSubject(convertToParamMap({})) } },
-        { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
+        { provide: Router, useValue: { navigate } },
+        { provide: LoginService, useValue: { permissions: signal(perms) } },
       ],
     });
     fixture = TestBed.createComponent(RideMoneyDriversComponent);
@@ -210,6 +214,26 @@ describe('RideMoneyDriversComponent (TAS-3710): city and oldest unpaid', () => {
     setup('fail');
     expect(fixture.componentInstance.status()).toBe('ready');
     expect(fixture.componentInstance.city('riyadh')).toBe('riyadh');
+  });
+
+  it('TAS-3739: the declarations count opens the captain\'s declarations, without opening the ledger', () => {
+    setup(zonesOptions, 2, ['RideFinance.View', 'RideSupport.View']);
+    const link = fixture.nativeElement.querySelector('.rm-declarations-link') as HTMLButtonElement;
+    expect(link.textContent).toContain('2');
+    link.click();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate.calls.mostRecent().args[0]).toEqual(['../payment-declarations']);
+    expect(navigate.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ queryParams: { driverId: 'd1' } }));
+  });
+
+  it('TAS-3739: the count is plain text when it is 0 or without RideSupport.View', () => {
+    setup(zonesOptions, 0, ['RideFinance.View', 'RideSupport.View']);
+    expect(fixture.nativeElement.querySelector('.rm-declarations-link')).toBeNull();
+    TestBed.resetTestingModule();
+    setup(zonesOptions, 3, ['RideFinance.View']);
+    expect(fixture.nativeElement.querySelector('.rm-declarations-link')).toBeNull();
+    const headers = Array.from(fixture.nativeElement.querySelectorAll('thead th') as NodeListOf<HTMLElement>).map((th) => th.textContent!.trim());
+    expect(headers).toContain('d3.ride.money.drivers.cols.declarations');
   });
 });
 

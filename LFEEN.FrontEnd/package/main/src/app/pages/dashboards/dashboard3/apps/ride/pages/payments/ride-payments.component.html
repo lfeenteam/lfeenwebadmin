@@ -138,7 +138,7 @@
         }
 
         <div class="rs-foot">
-          <span>{{ 'd3.ride.payments.footer' | translate: { count: data()?.totalCount ?? 0 } }}</span>
+          <span>{{ 'd3.ride.payments.footer' | appPlural: (data()?.totalCount ?? 0) }}</span>
           @if (pages() > 1) {
             <nav class="rs-pager" [attr.aria-label]="'d3.ride.money.pager' | translate">
               <button type="button" class="rd-icon-btn" (click)="goPage(state().page - 1)" [disabled]="state().page <= 1" [attr.aria-label]="'d3.ride.money.prev' | translate">

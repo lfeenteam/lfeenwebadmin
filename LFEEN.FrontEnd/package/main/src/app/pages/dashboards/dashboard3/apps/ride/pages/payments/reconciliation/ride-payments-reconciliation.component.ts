@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { Subscription } from 'rxjs';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { RideRiyalComponent } from '../../../components/ride-riyal.component';
 import {
   RIDE_RECONCILIATION_PERIODS, RidePaymentIssue, RidePaymentReconciliation, RideReconciliationPeriod,
@@ -36,7 +37,7 @@ export function reconciliationGroupOf(kind: string): RideReconciliationGroup | n
 @Component({
   selector: 'app-ride-payments-reconciliation',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule, RideRiyalComponent],
+  imports: [TranslateModule, TablerIconsModule, RideRiyalComponent, AppPluralPipe],
   templateUrl: './ride-payments-reconciliation.component.html',
   styleUrls: ['../../safety/ride-safety.component.scss', '../../money/ride-money.component.scss', '../ride-payments.component.scss'],
 })

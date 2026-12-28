@@ -55,6 +55,8 @@ const RIDE_ROUTES: Record<string, { link: string; icon: string; translationKey?:
   'ride-driver-terms': { link: '/d3/ride/captain-terms', icon: 'file-certificate' },
   // TAS-3815: added by withRideRiderTerms until the payload sends it.
   'ride-rider-terms':  { link: '/d3/ride/rider-terms', icon: 'file-text' },
+  // TAS-3739: added by withRidePaymentDeclarations until the payload sends it.
+  'ride-payment-declarations': { link: '/d3/ride/payment-declarations', icon: 'receipt-2', translationKey: 'd3.ride.nav.pages.payment-declarations' },
 };
 
 /**
@@ -230,6 +232,38 @@ export function withRidePayments(items: NavItem[], canView: boolean): NavItem[] 
     platform: 'ride' as const,
   }));
   return [...items.slice(0, anchorIndex + 1), ...added, ...items.slice(anchorIndex + 1)];
+}
+
+/**
+ * TAS-3739: «إقرارات الدفع» (/d3/ride/payment-declarations) for RideSupport.View holders. It is about
+ * money, so it sits after the electronic payments (else the money box / finance entries) in their
+ * section; an admin without those finance entries finds it after the support entry, in its section
+ * (else after the last Ride entry). Nothing is added once the payload sends its own entry.
+ */
+export function withRidePaymentDeclarations(items: NavItem[], canView: boolean): NavItem[] {
+  const key = 'ride-payment-declarations';
+  if (!canView || items.some(i => i.key === key) || !items.some(i => i.platform === 'ride')) return items;
+  const lastIndex = (pred: (i: NavItem) => boolean) => items.map(pred).lastIndexOf(true);
+  const anchorIndex = [
+    lastIndex(i => i.key === 'ride-payments'),
+    lastIndex(i => i.key === 'ride-reconciliation'),
+    lastIndex(i => i.key === 'ride-money'),
+    lastIndex(i => i.key === 'ride-finance' || i.key === 'ride-financial-reports'),
+    lastIndex(i => i.key === 'ride-support'),
+    lastIndex(i => i.platform === 'ride'),
+  ].find(i => i >= 0)!;
+  const anchor = items[anchorIndex];
+  const added: NavItem = {
+    id: `fallback:${key}`,
+    key,
+    title: '',
+    translationKey: RIDE_ROUTES[key].translationKey,
+    icon: RIDE_ROUTES[key].icon,
+    link: RIDE_ROUTES[key].link,
+    group: anchor.group ?? null,
+    platform: 'ride',
+  };
+  return [...items.slice(0, anchorIndex + 1), added, ...items.slice(anchorIndex + 1)];
 }
 
 /**
@@ -456,6 +490,8 @@ export class SidebarService {
     items = withRideMoney(items, hasPermission(this.loginService.permissions(), 'RideFinance.View'));
     // TAS-3725: «المدفوعات الإلكترونية» and «المطابقة اليومية» after the money box (same permission).
     items = withRidePayments(items, hasPermission(this.loginService.permissions(), 'RideFinance.View'));
+    // TAS-3739: «إقرارات الدفع» after the payments, for RideSupport.View holders (its relay's permission).
+    items = withRidePaymentDeclarations(items, hasPermission(this.loginService.permissions(), 'RideSupport.View'));
 
     // TAS-2711: the payload sorts entries into sections. Without any `group` the list
     // keeps its old flat shape (dividers, Control Center moved to the end).

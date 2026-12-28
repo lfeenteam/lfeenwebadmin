@@ -22,6 +22,7 @@ import { RideTripMapComponent } from '../../trips/detail/ride-trip-map.component
 import { rideTripStatusLabel, rideTripStatusTone, rideTripText, rideTripTime } from '../../trips/ride-trips-format';
 import { rideSafetyInitials } from '../../safety/ride-safety-format';
 import { RideSupportTextGroup, rideSupportAge, rideSupportHasAnswer, rideSupportText } from '../ride-support-format';
+import { RideSupportThreadComponent } from './ride-support-thread.component';
 
 type PageStatus = 'loading' | 'ready' | 'notFound' | 'forbidden' | 'unavailable' | 'error';
 
@@ -31,11 +32,15 @@ type PageStatus = 'loading' | 'ready' | 'notFound' | 'forbidden' | 'unavailable'
  * map. "Chat" opens the trip's chat (allowed to the admin while the trip has a case). Admins with
  * RideSupport.Manage take it (canTake) and close it (canResolve) with an outcome from `outcomes` and
  * a required internal note (≤ 1000). A refusal shows the API's own message.
+ *
+ * TAS-3818: the case's own conversation with its reporter (RideSupportThreadComponent) sits under
+ * the report; "Trip chat" still opens the rider ↔ captain chat. A reply (or a case found closed
+ * while replying) reads the case again, so "waiting for your reply" clears.
  */
 @Component({
   selector: 'app-ride-support-detail',
   standalone: true,
-  imports: [A11yModule, TranslateModule, TablerIconsModule, RideTripMapComponent, RideRiyalComponent, RideTripChatComponent],
+  imports: [A11yModule, TranslateModule, TablerIconsModule, RideTripMapComponent, RideRiyalComponent, RideTripChatComponent, RideSupportThreadComponent],
   templateUrl: './ride-support-detail.component.html',
   // The SOS report page's look (header, cards, close dialog) is reused as it is.
   styleUrls: ['../../safety/detail/ride-safety-detail.component.scss', './ride-support-detail.component.scss'],

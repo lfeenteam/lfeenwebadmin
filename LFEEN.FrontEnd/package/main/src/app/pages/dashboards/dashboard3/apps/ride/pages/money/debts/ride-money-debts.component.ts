@@ -311,6 +311,8 @@ export class RideMoneyDebtsComponent implements OnInit {
 
   paymentBy(method: string | null, by: string | null): string {
     if (method === 'payment_link' || by === 'lfeen-payments') return this.t('d3.ride.money.paymentLink');
+    // BUG-5193: the relay's "system" actor is shown in the page's language, not as the raw word.
+    if (by?.trim().toLowerCase() === 'system') return this.t('d3.ride.money.ledger.system');
     return by || '—';
   }
 

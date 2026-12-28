@@ -71,7 +71,7 @@
           <div class="rc-summary-item">
             <span class="rc-summary-label">{{ 'd3.ride.commission.summary.narrower' | translate }}</span>
             <span class="rc-summary-value">{{ summary().narrower }}</span>
-            <span class="rc-summary-sub">{{ 'd3.ride.commission.summary.covers' | translate: { n: summary().covered, total: summary().cells } }}</span>
+            <span class="rc-summary-sub">{{ 'd3.ride.commission.summary.covers' | appPlural: summary().cells : { n: summary().covered } }}</span>
           </div>
           <div class="rc-summary-item">
             <span class="rc-summary-label">{{ 'd3.ride.commission.summary.scheduled' | translate }}</span>
@@ -296,7 +296,7 @@
                           @if (e.next) { <span class="rd-pill is-info">{{ 'd3.ride.commission.rules.nextOn' | translate: { v: e.next.version, date: startText(e.next) } }}</span> }
                         </span>
                         <span class="rc-meta">
-                          <b>{{ e.current ? ('d3.ride.commission.rules.reach' | translate: { n: e.reach }) : ('d3.ride.commission.rules.noReach' | translate) }}</b>
+                          <b>{{ e.current ? ('d3.ride.commission.rules.reach' | appPlural: e.reach) : ('d3.ride.commission.rules.noReach' | translate) }}</b>
                           <span>{{ e.rule.createdBy || '—' }} · {{ startText(e.rule) }}</span>
                         </span>
                         <span class="rc-acts">
@@ -498,8 +498,8 @@
           {{ 'd3.ride.commission.impact.incomplete' | translate }}
         } @else {
           <strong>{{ (form().when === 'now' ? 'd3.ride.commission.impact.titleNow' : 'd3.ride.commission.impact.titleLater') | translate }}</strong>
-          {{ 'd3.ride.commission.impact.text' | translate: { reach: impact().reach, changed: impact().changed.size } }}
-          @if (impact().shielded) { {{ 'd3.ride.commission.impact.shielded' | translate: { n: impact().shielded } }} }
+          {{ 'd3.ride.commission.impact.text' | appPlural: impact().reach : { changed: impact().changed.size } }}
+          @if (impact().shielded) { {{ 'd3.ride.commission.impact.shielded' | appPlural: impact().shielded }} }
         }
       </p>
 

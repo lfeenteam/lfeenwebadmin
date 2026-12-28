@@ -9,7 +9,10 @@ import { TranslateService } from '@ngx-translate/core';
  * The task asks for the API's own message on a refusal (400 / 409), so `apiMessage` carries it and
  * `text()` prefers it; the translation (messageKey) is only the fallback when the API sends none.
  */
-export type RideSupportErrorTarget = 'outcome' | 'note' | 'closed' | 'general' | 'unavailable' | 'forbidden' | 'notFound';
+export type RideSupportErrorTarget =
+  | 'outcome' | 'note' | 'closed' | 'general' | 'unavailable' | 'forbidden' | 'notFound'
+  // TAS-3818, the case's conversation: under the reply box, under the attached photo, or the 200-message limit.
+  | 'message' | 'photo' | 'limit';
 
 export interface RideSupportError {
   target: RideSupportErrorTarget;
@@ -29,6 +32,10 @@ const BY_CODE: Record<string, { target: RideSupportErrorTarget; key: string }> =
   TRIP_SUPPORT_NOTE_TOO_LONG: { target: 'note', key: 'noteTooLong' },
   TRIP_SUPPORT_CASE_CLOSED: { target: 'closed', key: 'closed' },
   TRIP_SUPPORT_CASE_NOT_FOUND: { target: 'notFound', key: 'notFound' },
+  TRIP_SUPPORT_MESSAGE_REQUIRED: { target: 'message', key: 'messageRequired' },
+  TRIP_SUPPORT_MESSAGE_TOO_LONG: { target: 'message', key: 'messageTooLong' },
+  TRIP_SUPPORT_MESSAGE_PHOTO_INVALID: { target: 'photo', key: 'photoInvalid' },
+  TRIP_SUPPORT_MESSAGE_LIMIT: { target: 'limit', key: 'messageLimit' },
 };
 
 export function parseRideSupportError(err: unknown): RideSupportError {
