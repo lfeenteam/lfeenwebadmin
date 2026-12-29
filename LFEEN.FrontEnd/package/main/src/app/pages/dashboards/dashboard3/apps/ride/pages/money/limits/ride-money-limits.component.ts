@@ -1,4 +1,5 @@
-import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
+import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -27,7 +28,7 @@ type LimitTarget = string;
 @Component({
   selector: 'app-ride-money-limits',
   standalone: true,
-  imports: [TranslateModule, AppPluralPipe, TablerIconsModule, RideRiyalComponent],
+  imports: [A11yModule, TranslateModule, AppPluralPipe, TablerIconsModule, RideRiyalComponent],
   templateUrl: './ride-money-limits.component.html',
   styleUrls: ['../../safety/ride-safety.component.scss', '../ride-money.component.scss', './ride-money-limits.component.scss'],
 })
@@ -37,7 +38,6 @@ export class RideMoneyLimitsComponent implements OnInit {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
-  private host: ElementRef<HTMLElement> = inject(ElementRef);
 
   readonly status = signal<RideMoneyPageStatus>('loading');
   readonly data = signal<RideDebtLimits | null>(null);
@@ -106,11 +106,18 @@ export class RideMoneyLimitsComponent implements OnInit {
     this.errors.set({});
     this.formError.set(null);
     this.confirmReset.set(null);
-    queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>('.rd-dialog input')?.focus());
+    // BUG-5222: the dialog's cdkTrapFocus (auto-capture) moves focus to the first limit once the
+    // dialog is on the page, and gives it back to the opening button when it closes.
   }
 
   close(): void {
     if (!this.saving()) this.target.set(null);
+  }
+
+  /** BUG-5222: Esc closes the form wherever focus is. An Esc a menu or picker already used is left alone. */
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(e: KeyboardEvent): void {
+    if (this.target() !== null && !e.defaultPrevented) this.close();
   }
 
   save(): void {

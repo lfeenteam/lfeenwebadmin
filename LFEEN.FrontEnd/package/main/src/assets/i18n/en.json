@@ -10697,6 +10697,7 @@
         "resolvedByAgent": "Resolved by an agent",
         "closedByClient": "Closed by the client",
         "closedByHost": "Closed by the host",
+        "closedByDriver": "Closed by the captain",
         "closedByAdmin": "Closed by an admin",
         "autoClosed": "Closed automatically"
       },

@@ -9775,6 +9775,7 @@
         "resolvedByAgent": "تم الحل بواسطة موظف",
         "closedByClient": "أغلقها العميل",
         "closedByHost": "أغلقها المضيف",
+        "closedByDriver": "أغلقها الكابتن",
         "closedByAdmin": "أغلقها المشرف",
         "autoClosed": "أُغلقت تلقائيًا"
       },

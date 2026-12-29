@@ -168,7 +168,8 @@
 
 @if (form(); as f) {
   <div class="rd-scrim" (click)="closeForm()"></div>
-  <div class="rd-dialog rm-dialog" role="dialog" aria-modal="true" aria-labelledby="rdl-title" (keydown.escape)="closeForm()">
+  <div class="rd-dialog rm-dialog" role="dialog" aria-modal="true" aria-labelledby="rdl-title"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
     <div class="rd-dialog-head">
       <div class="rd-dialog-titles">
         <h2 id="rdl-title">{{ (f === 'payment' ? 'd3.ride.money.ledger.paymentTitle' : 'd3.ride.money.ledger.adjustmentTitle') | translate }}</h2>
@@ -189,7 +190,7 @@
     <div class="rd-field">
       <label for="rdl-amount">{{ 'd3.ride.money.amount' | translate }}</label>
       <div class="rm-input" [class.is-bad]="amountError()">
-        <input id="rdl-amount" class="is-ltr" inputmode="decimal" autocomplete="off" [value]="amount()" (input)="amount.set($any($event.target).value); amountError.set(null)">
+        <input id="rdl-amount" cdkFocusInitial class="is-ltr" inputmode="decimal" autocomplete="off" [value]="amount()" (input)="amount.set($any($event.target).value); amountError.set(null)">
         <span class="rm-unit"><app-ride-riyal></app-ride-riyal></span>
       </div>
       @if (amountError()) { <span class="rd-err">{{ amountError() }}</span> }

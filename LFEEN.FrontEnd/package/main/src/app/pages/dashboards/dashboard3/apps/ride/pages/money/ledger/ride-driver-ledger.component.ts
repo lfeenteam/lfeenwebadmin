@@ -1,4 +1,5 @@
-import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
+import { Component, DestroyRef, ElementRef, HostListener, Injector, OnInit, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -52,7 +53,7 @@ export function ledgerTickRows(boxes: TickBox[], gap = 8): TickRow[] {
 @Component({
   selector: 'app-ride-driver-ledger',
   standalone: true,
-  imports: [TranslateModule, AppPluralPipe, TablerIconsModule, RideRiyalComponent],
+  imports: [A11yModule, TranslateModule, AppPluralPipe, TablerIconsModule, RideRiyalComponent],
   templateUrl: './ride-driver-ledger.component.html',
   styleUrls: ['../../safety/ride-safety.component.scss', '../ride-money.component.scss', './ride-driver-ledger.component.scss'],
 })
@@ -64,7 +65,6 @@ export class RideDriverLedgerComponent implements OnInit {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
-  private host: ElementRef<HTMLElement> = inject(ElementRef);
 
   readonly noteMax = RIDE_MONEY_RULES.noteMax;
   readonly driverId = signal('');
@@ -199,11 +199,18 @@ export class RideDriverLedgerComponent implements OnInit {
     this.reference.set('');
     this.note.set('');
     this.clearErrors();
-    queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>('.rd-dialog input')?.focus());
+    // BUG-5222: the dialog's cdkTrapFocus (auto-capture) moves focus to the amount once the dialog
+    // is on the page, and gives it back to the opening button when it closes.
   }
 
   closeForm(): void {
     if (!this.saving()) this.form.set(null);
+  }
+
+  /** BUG-5222: Esc closes the form wherever focus is. An Esc a menu or picker already used is left alone. */
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(e: KeyboardEvent): void {
+    if (this.form() && !e.defaultPrevented) this.closeForm();
   }
 
   submit(): void {

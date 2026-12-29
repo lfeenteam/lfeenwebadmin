@@ -102,9 +102,16 @@
 
           <!-- Type badge -->
           <div class="col-r-type" role="cell">
-            <span class="type-badge" [class.type-customer]="c.type === 'customer'" [class.type-host]="c.type === 'host'">
-              {{ (c.type === 'customer' ? 'd3.complaints.table.typeClient' : 'd3.complaints.table.typeMerchant') | translate }}
-            </span>
+            <!-- BUG-4822: a captain's ticket is a "Merchant" ticket in the API — label it as the captain's. -->
+            @if (c.isFromDriver) {
+              <span class="type-badge type-driver">
+                {{ c.sourceName || ('d3.complaints.hostFilters.source.driver' | translate) }}
+              </span>
+            } @else {
+              <span class="type-badge" [class.type-customer]="c.type === 'customer'" [class.type-host]="c.type === 'host'">
+                {{ (c.type === 'customer' ? 'd3.complaints.table.typeClient' : 'd3.complaints.table.typeMerchant') | translate }}
+              </span>
+            }
           </div>
 
           <!-- Ticket number -->

@@ -1,0 +1,51 @@
+{
+  "_doc": "Settings for npm run i18n:check (scripts/i18n-check.mjs). Paths are relative to the project root.",
+  "translations": {
+    "ar": "src/assets/i18n/ar.json",
+    "en": "src/assets/i18n/en.json"
+  },
+  "sources": ["src/app"],
+  "baseline": "scripts/i18n-check.baseline.json",
+
+  "slang": {
+    "_doc": "Colloquial words, matched as whole words in ar.json (a leading و / ف is allowed). allow: { \"some.key\": [\"word\"] } for a key where the word is correct.",
+    "words": [
+      "مش", "مفيش", "اللي", "اللى", "دلوقتي", "دلوقت", "عشان", "علشان", "لسه", "لسة",
+      "بتاع", "بتاعة", "بتاعه", "بتاعت", "بتوع", "كده", "كدا", "إزاي", "ازاي", "ده", "دي",
+      "عايز", "عايزة", "عايزه", "عاوز", "حاجة", "حاجه", "حاجات", "اتحفظ", "اتحفظت", "متحفظ", "متحفظش",
+      "إيه", "ايه", "فين", "امتى", "إمتى", "بقى", "خلاص", "اتعمل", "معلش",
+      "تبي", "تبغى", "تبغي", "يبي", "نبي", "وش", "ليش", "شلون", "بس", "تسوي", "يسوي", "نسوي", "بتسويه", "زي"
+    ],
+    "prefixes": ["و", "ف"],
+    "allow": {
+      "d3.sanctions.errors.demoMerchantExpired": ["حاجة"],
+      "d3.sanctions.errors.demoMerchantStopped": ["حاجة"]
+    }
+  },
+
+  "plural": {
+    "_doc": "required: forms every plural object needs. countParams: the variables that make a text a count. allowPlainCount: keys whose {{count}} is not a number of things (e.g. \"3 of 5\"). allowIncomplete: { \"key\": [\"form\"] } for a plural object that may lack a form (e.g. its 'one' text is a sibling key). functions: { name: index of the key argument }. pipes: { name: \"input\" } when the key is the pipe's input ('key' | appPlural: n).",
+    "required": {
+      "ar": ["one", "two", "few", "many", "other"],
+      "en": ["one", "other"]
+    },
+    "countParams": ["count"],
+    "allowPlainCount": [],
+    "allowIncomplete": {
+      "d3.featureSwitches.callout.many": ["one"]
+    },
+    "functions": { "translatePlural": 1, "plural": 1 },
+    "pipes": { "appPlural": "input" }
+  },
+
+  "helpers": {
+    "_doc": "Component methods this.t('…') / this.text('…') and local `const t = (k) => …` helpers whose key gets a prefix. The prefix is read from `prefix.${key}` in the helper; set it here (\"path/file.ts#t\": \"prefix.\") when it can't be read, or null to skip a helper.",
+    "names": ["t", "text"],
+    "prefixes": {}
+  },
+
+  "code": {
+    "_doc": "ignore: regexes of keys used in the code that are not translation keys.",
+    "ignore": []
+  }
+}

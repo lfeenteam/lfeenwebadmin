@@ -95,7 +95,8 @@
 
 @if (open()) {
   <div class="rd-scrim" (click)="close()"></div>
-  <div class="rd-dialog rm-dialog rtf-dialog" role="dialog" aria-modal="true" aria-labelledby="rtf-title" (keydown.escape)="close()">
+  <div class="rd-dialog rm-dialog rtf-dialog" role="dialog" aria-modal="true" aria-labelledby="rtf-title"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
     <div class="rd-dialog-head">
       <div class="rd-dialog-titles">
         <h2 id="rtf-title">{{ 'd3.ride.tripFees.newVersion' | translate }}</h2>
@@ -109,7 +110,7 @@
         <label for="rtf-zone" id="rtf-zone-label">{{ 'd3.ride.tripFees.zone' | translate }}</label>
         @if (zones().length) {
           <!-- A menu like the commission form's, not the browser's own select (its list can't be styled). -->
-          <button type="button" id="rtf-zone" class="rt-pill rtf-pill-full" [matMenuTriggerFor]="zoneMenu" [disabled]="saving()"
+          <button type="button" id="rtf-zone" cdkFocusInitial class="rt-pill rtf-pill-full" [matMenuTriggerFor]="zoneMenu" [disabled]="saving()"
                   [attr.aria-invalid]="errors().zone ? 'true' : null" aria-labelledby="rtf-zone-label rtf-zone-value">
             <span id="rtf-zone-value" class="rtf-pill-text">{{ zoneName(zone() || null) }}</span>
             <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
@@ -127,7 +128,7 @@
             }
           </mat-menu>
         } @else {
-          <div class="rm-input" [class.is-bad]="errors().zone"><input id="rtf-zone" class="is-ltr" autocomplete="off" [placeholder]="'d3.ride.tripFees.allZones' | translate" [value]="zone()" (input)="zone.set($any($event.target).value.trim())"></div>
+          <div class="rm-input" [class.is-bad]="errors().zone"><input id="rtf-zone" cdkFocusInitial class="is-ltr" autocomplete="off" [placeholder]="'d3.ride.tripFees.allZones' | translate" [value]="zone()" (input)="zone.set($any($event.target).value.trim())"></div>
         }
         @if (errors().zone) { <span class="rd-err">{{ errors().zone }}</span> }
       </div>

@@ -795,6 +795,13 @@
     background: var(--d3-amber-50);
     border-color: var(--d3-amber-200);
   }
+
+  // BUG-4822: same cyan as the captain badge in the host-support tab.
+  &.type-driver {
+    color: var(--d3-cyan-700);
+    background: var(--d3-cyan-50);
+    border-color: var(--d3-cyan-200);
+  }
 }
 
 .resolved-badge {

@@ -671,6 +671,8 @@ export class ComplaintService {
     const replyDateOptions: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
     // `||` not `??` — the API can send userName as "" which `??` would keep as a blank cell.
     const clientName = item.userName?.trim() || item.accountName?.trim() || '-';
+    // BUG-4822: a captain's ticket comes back as ticketType "Merchant" — only isFromDriver tells it apart.
+    const isFromDriver = item.ticketType !== 'Client' && item.isFromDriver === true;
     return {
       id: item.externalId,
       ticketId: item.ticketNumber,
@@ -690,6 +692,8 @@ export class ComplaintService {
       replyDate: repliedAt ? repliedAt.toLocaleDateString(AR_DATE_LOCALE, replyDateOptions) : '-',
       replyDateEn: repliedAt ? repliedAt.toLocaleDateString('en-US', replyDateOptions) : '-',
       resolvedOutcome: this.mapResolvedOutcome(item),
+      isFromDriver,
+      sourceName: isFromDriver ? item.sourceName?.trim() || null : null,
     };
   }
 

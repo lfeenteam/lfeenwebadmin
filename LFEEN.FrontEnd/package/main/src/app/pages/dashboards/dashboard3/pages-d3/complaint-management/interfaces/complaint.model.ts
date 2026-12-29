@@ -767,6 +767,11 @@ export interface TicketsOverviewItem {
   /** BUG-4126: host tickets — who moved it to Closed (last statusHistory entry):
    * Merchant / Admin / System. Absent on older API responses. */
   closedByType?: string | number | null;
+  /** BUG-4822: which app opened a host ticket (null on client rows). Absent on older API responses. */
+  source?: TicketSource | null;
+  sourceName?: string | null;
+  /** BUG-4822: true for a Lfeen Ride captain's ticket (source DriverApp) — still ticketType "Merchant". */
+  isFromDriver?: boolean | null;
 }
 
 /** How a ticket in the "resolved" tab actually ended — drives its status badge. */

@@ -1,4 +1,5 @@
-import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
+import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -28,7 +29,7 @@ const RIYADH_OFFSET_MS = 3 * 3600_000;
 @Component({
   selector: 'app-ride-trip-fees',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule, MatMenuModule, SingleDateCalendarComponent, RideRiyalComponent],
+  imports: [A11yModule, TranslateModule, TablerIconsModule, MatMenuModule, SingleDateCalendarComponent, RideRiyalComponent],
   templateUrl: './ride-trip-fees.component.html',
   styleUrls: ['../safety/ride-safety.component.scss', '../money/ride-money.component.scss', './ride-trip-fees.component.scss'],
 })
@@ -38,7 +39,6 @@ export class RideTripFeesComponent implements OnInit {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
-  private host: ElementRef<HTMLElement> = inject(ElementRef);
 
   readonly status = signal<RideMoneyPageStatus>('loading');
   readonly rules = signal<RideTripFeeRule[]>([]);
@@ -100,11 +100,21 @@ export class RideTripFeesComponent implements OnInit {
     this.errors.set({});
     this.formError.set(null);
     this.open.set(true);
-    queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>('.rd-dialog .rt-pill, .rd-dialog input')?.focus());
+    // BUG-5222: the dialog's cdkTrapFocus (auto-capture) moves focus to the zone field once the
+    // dialog is on the page, and gives it back to the opening button when it closes.
   }
 
   close(): void {
     if (!this.saving()) this.open.set(false);
+  }
+
+  /**
+   * BUG-5222: Esc closes the form wherever focus is. The zone, category and day menus mark the Esc
+   * that closes them (defaultPrevented), so that Esc closes only the menu, not the form behind it.
+   */
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(e: KeyboardEvent): void {
+    if (this.open() && !e.defaultPrevented) this.close();
   }
 
   setValue(f: Exclude<FeeField, 'start'>, v: string): void {

@@ -98,7 +98,8 @@
 
 @if (target() !== null) {
   <div class="rd-scrim" (click)="close()"></div>
-  <div class="rd-dialog rm-dialog" role="dialog" aria-modal="true" aria-labelledby="rml-title" (keydown.escape)="close()">
+  <div class="rd-dialog rm-dialog" role="dialog" aria-modal="true" aria-labelledby="rml-title"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
     <div class="rd-dialog-head">
       <div class="rd-dialog-titles">
         <h2 id="rml-title">
@@ -113,21 +114,21 @@
       <div class="rd-field">
         @if (zones().length) {
           <label for="rml-zone">{{ 'd3.ride.money.limits.zone' | translate }}</label>
-          <div class="rm-input" [class.is-bad]="errors().zone"><select id="rml-zone" class="rml-select" [value]="zoneCode()" (change)="zoneCode.set($any($event.target).value)">
+          <div class="rm-input" [class.is-bad]="errors().zone"><select id="rml-zone" cdkFocusInitial class="rml-select" [value]="zoneCode()" (change)="zoneCode.set($any($event.target).value)">
             <option value="" [selected]="!zoneCode()">{{ 'd3.ride.money.limits.pickZone' | translate }}</option>
             @for (z of freeZones(); track z.code) { <option [value]="z.code" [selected]="z.code === zoneCode()">{{ zoneName(z.code) }}</option> }
           </select></div>
           @if (!freeZones().length && !errors().zone) { <span class="rm-hint">{{ 'd3.ride.money.limits.allZonesSet' | translate }}</span> }
         } @else {
           <label for="rml-zone">{{ 'd3.ride.money.limits.zoneCode' | translate }}</label>
-          <div class="rm-input" [class.is-bad]="errors().zone"><input id="rml-zone" class="is-ltr" autocomplete="off" placeholder="riyadh" [value]="zoneCode()" (input)="zoneCode.set($any($event.target).value)"></div>
+          <div class="rm-input" [class.is-bad]="errors().zone"><input id="rml-zone" cdkFocusInitial class="is-ltr" autocomplete="off" placeholder="riyadh" [value]="zoneCode()" (input)="zoneCode.set($any($event.target).value)"></div>
         }
         @if (errors().zone) { <span class="rd-err">{{ errors().zone }}</span> }
       </div>
     }
     <div class="rd-field">
       <label for="rml-first">{{ 'd3.ride.money.limits.first' | translate }}</label>
-      <div class="rm-input" [class.is-bad]="errors().first"><input id="rml-first" class="is-ltr" inputmode="decimal" [value]="first()" (input)="first.set($any($event.target).value)"><span class="rm-unit"><app-ride-riyal></app-ride-riyal></span></div>
+      <div class="rm-input" [class.is-bad]="errors().first"><input id="rml-first" cdkFocusInitial class="is-ltr" inputmode="decimal" [value]="first()" (input)="first.set($any($event.target).value)"><span class="rm-unit"><app-ride-riyal></app-ride-riyal></span></div>
       @if (errors().first) { <span class="rd-err">{{ errors().first }}</span> } @else { <span class="rm-hint">{{ 'd3.ride.money.limits.firstHint' | translate }}</span> }
     </div>
     <div class="rd-field">

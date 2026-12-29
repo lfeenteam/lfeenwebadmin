@@ -1,4 +1,5 @@
-import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
+import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -32,7 +33,7 @@ type DebtForm = 'pay' | 'decide' | null;
 @Component({
   selector: 'app-ride-money-debts',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule, RideRiyalComponent],
+  imports: [A11yModule, TranslateModule, TablerIconsModule, RideRiyalComponent],
   templateUrl: './ride-money-debts.component.html',
   styleUrls: ['../../safety/ride-safety.component.scss', '../ride-money.component.scss', './ride-money-debts.component.scss'],
 })
@@ -44,7 +45,6 @@ export class RideMoneyDebtsComponent implements OnInit {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
-  private host: ElementRef<HTMLElement> = inject(ElementRef);
 
   readonly filters = RIDE_RIDER_DEBT_FILTERS;
   readonly noteMax = RIDE_MONEY_RULES.noteMax;
@@ -192,12 +192,19 @@ export class RideMoneyDebtsComponent implements OnInit {
     this.decision.set('uphold');
     this.note.set('');
     this.clearErrors();
-    queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>('.rd-dialog input, .rd-dialog textarea')?.focus());
+    // BUG-5222: the dialog's cdkTrapFocus (auto-capture) moves focus to its first field once the
+    // dialog is on the page, and gives it back to the opening button when it closes.
   }
 
   closeForm(): void {
     if (this.saving()) return;
     this.form.set(null);
+  }
+
+  /** BUG-5222: Esc closes the form wherever focus is. An Esc a menu or picker already used is left alone. */
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(e: KeyboardEvent): void {
+    if (this.form() && !e.defaultPrevented) this.closeForm();
   }
 
   pickDecision(d: RideDebtDecision): void {

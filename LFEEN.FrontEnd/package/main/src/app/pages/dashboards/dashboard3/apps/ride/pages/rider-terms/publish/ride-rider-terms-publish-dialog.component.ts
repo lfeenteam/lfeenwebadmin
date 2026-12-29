@@ -1,4 +1,5 @@
-import { Component, ElementRef, OnInit, inject, input, output, signal } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
+import { Component, HostListener, input, output, signal } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 
@@ -12,10 +13,11 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 @Component({
   selector: 'app-ride-rider-terms-publish-dialog',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule],
+  imports: [A11yModule, TranslateModule, TablerIconsModule],
   template: `
     <div class="rd-scrim" (click)="close()"></div>
-    <div class="rd-dialog rdt-publish rrt-publish" role="dialog" aria-modal="true" aria-labelledby="rrt-publish-title" (keydown.escape)="close()">
+    <div class="rd-dialog rdt-publish rrt-publish" role="dialog" aria-modal="true" aria-labelledby="rrt-publish-title"
+         cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
       <div class="rd-dialog-head">
         <span class="rdt-publish-icon" aria-hidden="true"><i-tabler name="alert-triangle" class="icon-20"></i-tabler></span>
         <div class="rd-dialog-titles">
@@ -34,7 +36,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
       </ul>
 
       <label class="rdt-ack" [class.is-on]="ack()">
-        <input type="checkbox" [checked]="ack()" [disabled]="busy()" (change)="ack.set($any($event.target).checked)">
+        <input type="checkbox" cdkFocusInitial [checked]="ack()" [disabled]="busy()" (change)="ack.set($any($event.target).checked)">
         <span>{{ 'd3.ride.riderTerms.publish.ack' | translate }}</span>
       </label>
 
@@ -51,9 +53,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
   `,
   styleUrls: ['../../driver-terms/ride-driver-terms.component.scss'],
 })
-export class RideRiderTermsPublishDialogComponent implements OnInit {
-  private host: ElementRef<HTMLElement> = inject(ElementRef);
-
+export class RideRiderTermsPublishDialogComponent {
   readonly version = input.required<number>();
   /** The version in force now, which this one replaces; null when none is published yet. */
   readonly replaces = input<number | null>(null);
@@ -65,8 +65,13 @@ export class RideRiderTermsPublishDialogComponent implements OnInit {
 
   readonly ack = signal(false);
 
-  ngOnInit(): void {
-    queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>('.rdt-ack input')?.focus());
+  // BUG-5222: cdkTrapFocus (auto-capture) puts focus on the tick box once the dialog is on the page,
+  // keeps Tab inside it, and gives focus back to the "Publish" button when it closes.
+
+  /** BUG-5222: Esc closes the dialog wherever focus is (not while publishing). */
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(e: KeyboardEvent): void {
+    if (!e.defaultPrevented) this.close();
   }
 
   go(): void {

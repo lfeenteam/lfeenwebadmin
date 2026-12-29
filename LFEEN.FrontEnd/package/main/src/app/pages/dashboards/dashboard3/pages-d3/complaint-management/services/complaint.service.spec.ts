@@ -204,6 +204,27 @@ describe('ComplaintService resolved outcome (BUG-4126)', () => {
     expect(service.mapTicketsOverviewItemToComplaint(host()).clientName).toBe('محمد علاء الدين');
     expect(service.mapTicketsOverviewItemToComplaint(host({ userName: null, accountName: 'Lfeen' })).clientName).toBe('Lfeen');
   });
+
+  // BUG-4822: a captain's ticket comes back as ticketType "Merchant" with isFromDriver.
+  it('a captain ticket in the resolved tab carries isFromDriver and its source label', () => {
+    const c = service.mapTicketsOverviewItemToComplaint(host({
+      ticketNumber: 'TK-20261222-89645798', userName: 'كابتن لفين التجريبي', closedBySelf: true,
+      source: 'DriverApp', sourceName: 'كابتن', isFromDriver: true,
+    }));
+    expect(c.isFromDriver).toBeTrue();
+    expect(c.sourceName).toBe('كابتن');
+    expect(c.type).toBe('host');
+    expect(c.resolvedOutcome).toBe('closedBySelf');
+  });
+
+  it('host, client and older responses are not marked as captain tickets', () => {
+    const hostRow = service.mapTicketsOverviewItemToComplaint(
+      host({ source: 'HostApp', sourceName: 'مضيف', isFromDriver: false }));
+    expect(hostRow.isFromDriver).toBeFalse();
+    expect(hostRow.sourceName).toBeNull();
+    expect(service.mapTicketsOverviewItemToComplaint(host()).isFromDriver).toBeFalse();
+    expect(service.mapTicketsOverviewItemToComplaint(client({ isFromDriver: true })).isFromDriver).toBeFalse();
+  });
 });
 
 // BUG-4107: a client ticket carries the client's user id (profile link) and phone, so

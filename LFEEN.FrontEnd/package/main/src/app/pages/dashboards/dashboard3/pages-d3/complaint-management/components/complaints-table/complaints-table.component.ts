@@ -253,6 +253,8 @@ export class ComplaintsTableComponent implements OnChanges {
   resolvedOutcomeLabelKey(complaint: Complaint): string {
     switch (complaint.resolvedOutcome) {
       case 'closedBySelf':
+        // BUG-4822: a captain's own close reads "closed by the captain", not "by the host".
+        if (complaint.isFromDriver) return 'd3.complaints.resolvedOutcome.closedByDriver';
         return complaint.type === 'host'
           ? 'd3.complaints.resolvedOutcome.closedByHost'
           : 'd3.complaints.resolvedOutcome.closedByClient';
