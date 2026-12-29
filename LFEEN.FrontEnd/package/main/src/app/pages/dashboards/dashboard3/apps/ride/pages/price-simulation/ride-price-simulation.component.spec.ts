@@ -1,0 +1,128 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TranslateModule } from '@ngx-translate/core';
+import { TablerIconsModule } from 'angular-tabler-icons';
+import { Observable, of, throwError } from 'rxjs';
+import { RideFareSimulation, RideFareSimulationInput } from '../../interfaces/ride-admin-screens.model';
+import { GoogleMapsLoaderService } from 'src/app/services/google-maps-loader.service';
+import { RideFareSimulationApi } from '../../services/ride-fare-simulation.service';
+import { RIDE_SIM_SAMPLE, RidePriceSimulationComponent } from './ride-price-simulation.component';
+
+const SIM: RideFareSimulation = {
+  zoneCode: 'riyadh', categoryKey: 'economy', distanceMeters: 14400, durationSeconds: 900, isRouteEstimate: false,
+  baseFareHalalas: 700, distanceHalalas: 2200, timeHalalas: 520, minimumApplied: false, fareHalalas: 3420,
+  commissionRuleId: '3', commissionHalalas: 446, driverNetHalalas: 2528, fareExcludingVatHalalas: 2974, vatHalalas: 446,
+  hasFeeRule: true, cancelFeeHalalas: 500, cancelFreeMinutes: 1, waitPerMinuteHalalas: 100, waitFreeMinutes: 1, waitMaxMinutes: 10,
+  feeDriverSharePercent: 80,
+};
+
+describe('RidePriceSimulationComponent (TAS-3728)', () => {
+  let fixture: ComponentFixture<RidePriceSimulationComponent>;
+  let calls: RideFareSimulationInput[];
+  let answer: () => Observable<RideFareSimulation | null>;
+
+  const el = (): HTMLElement => fixture.nativeElement;
+  const cmp = () => fixture.componentInstance;
+
+  function setup() {
+    calls = [];
+    const api: RideFareSimulationApi = {
+      simulate: (i) => { calls.push(i); return answer(); },
+      categories: () => of([{ code: 'economy', nameAr: 'اقتصادي', nameEn: 'Economy' }, { code: 'comfort', nameAr: 'كومفورت', nameEn: 'Comfort' }]),
+      zones: () => of([{ code: 'riyadh', nameAr: 'الرياض', nameEn: 'Riyadh' }]),
+    };
+    TestBed.configureTestingModule({
+      imports: [RidePriceSimulationComponent, TranslateModule.forRoot(), TablerIconsModule.pick({})],
+      providers: [
+        { provide: RideFareSimulationApi, useValue: api },
+        // No Google Maps in tests: the map stays on its loading state; the page works without it.
+        { provide: GoogleMapsLoaderService, useValue: { load: () => new Promise<void>(() => {}) } },
+      ],
+    });
+    fixture = TestBed.createComponent(RidePriceSimulationComponent);
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => (answer = () => of(SIM)));
+
+  it('asks for valid coordinates before calling the API', () => {
+    setup();
+    cmp().patch({ pickup: 'العليا', dropoff: '' });
+    cmp().calculate();
+    fixture.detectChanges();
+    expect(calls.length).toBe(0);
+    expect(el().querySelectorAll('.rd-err').length).toBe(2);
+    expect(el().querySelector('select')).toBeNull(); // the category is a menu pill
+    expect(el().querySelector('.rps-pill')?.textContent).toContain('اقتصادي');
+  });
+
+  it('sends the two points and the category, and shows the fare, VAT, commission, net and fees', () => {
+    setup();
+    cmp().useSample();
+    cmp().patch({ categoryKey: 'comfort' });
+    cmp().calculate();
+    fixture.detectChanges();
+    expect(calls[0]).toEqual({ pickup: { lat: 24.6907, lng: 46.6852 }, dropoff: { lat: 24.8106, lng: 46.6106 }, categoryKey: 'comfort' });
+    expect(cmp().form().pickup).toBe(RIDE_SIM_SAMPLE.pickup);
+    const text = el().textContent ?? '';
+    for (const k of ['line.fare', 'line.vat', 'line.commission', 'line.driverNet', 'fees.cancel', 'fees.wait']) {
+      expect(text).withContext(k).toContain('d3.ride.screens.sim.' + k);
+    }
+    expect(text).toContain('34.20');
+    expect(text).toContain('25.28');
+    expect(text).not.toContain('d3.ride.screens.sim.fees.none');
+    expect(text).not.toContain('d3.ride.screens.sim.estimate');
+  });
+
+  it('a point picked on the map fills its field; after the pickup the next click is the drop-off', () => {
+    setup();
+    expect(el().querySelector('app-ride-sim-point-map')).not.toBeNull();
+    expect(cmp().picking()).toBe('pickup');
+    cmp().onPicked({ kind: 'pickup', point: { lat: 24.69, lng: 46.68 } });
+    expect(cmp().form().pickup).toBe('24.69, 46.68');
+    expect(cmp().picking()).toBe('dropoff');
+    cmp().onPicked({ kind: 'dropoff', point: { lat: 24.81, lng: 46.61 } });
+    cmp().calculate();
+    expect(calls[0]).toEqual(jasmine.objectContaining({ pickup: { lat: 24.69, lng: 46.68 }, dropoff: { lat: 24.81, lng: 46.61 } }));
+    // Dragging the pickup again keeps the drop-off as it is.
+    cmp().onPicked({ kind: 'pickup', point: { lat: 24.7, lng: 46.7 } });
+    expect(cmp().picking()).toBe('dropoff');
+    expect(cmp().form().dropoff).toBe('24.81, 46.61');
+  });
+
+  it('says so when no fee rule runs, and when the distance is an estimate', () => {
+    answer = () => of({ ...SIM, hasFeeRule: false, cancelFeeHalalas: 0, isRouteEstimate: true });
+    setup();
+    cmp().useSample();
+    cmp().calculate();
+    fixture.detectChanges();
+    expect(el().textContent).toContain('d3.ride.screens.sim.fees.none');
+    expect(el().textContent).toContain('d3.ride.screens.sim.estimate');
+    expect(el().querySelector('.rps-fees')).toBeNull();
+  });
+
+  it('explains the API refusals in words and shows no price', () => {
+    const cases: [string, string][] = [
+      ['FARE_NOT_AVAILABLE', 'fare'], ['ZONE_NOT_COVERED', 'zone'], ['CATEGORY_NOT_AVAILABLE', 'category'], ['OTHER', 'failed'],
+    ];
+    setup();
+    cmp().useSample();
+    for (const [code, kind] of cases) {
+      answer = () => throwError(() => new HttpErrorResponse({ status: 400, error: { errorCode: code } }));
+      cmp().calculate();
+      fixture.detectChanges();
+      expect(cmp().failure()).withContext(code).toBe(kind as never);
+      expect(cmp().result()).toBeNull();
+      expect(el().textContent).toContain(`d3.ride.screens.sim.fail.${kind}.title`);
+    }
+  });
+
+  it('an answer with no fare is never shown as a price', () => {
+    answer = () => of(null);
+    setup();
+    cmp().useSample();
+    cmp().calculate();
+    expect(cmp().failure()).toBe('empty');
+    expect(cmp().result()).toBeNull();
+  });
+});

@@ -69,7 +69,7 @@ $busy-soft: var(--d3-blue-50);
 .rl-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 
 .rl-card {
@@ -77,8 +77,8 @@ $busy-soft: var(--d3-blue-50);
   --tone-soft: #{$soft};
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 16px 18px 18px;
+  gap: 12px;
+  padding: 14px 16px;
   border: 1px solid $line;
   border-radius: 16px;
   background: $paper;
@@ -116,56 +116,28 @@ $busy-soft: var(--d3-blue-50);
 .rl-card[data-tone='stale'] .rl-card-value { color: $warn-text; }
 .rl-card-hint { color: $sub; font-size: 12px; text-align: end; }
 
-// ── Map + panel ──────────────────────────────────────────────────────────────
-.rl-body { display: flex; flex-wrap: wrap; align-items: stretch; gap: 16px; }
+// Online captains since the page opened: a small line under the first count (built from each answer).
+.rl-trend { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rl-spark { flex: none; width: 96px; height: 28px; overflow: visible; }
+.rl-spark-area { fill: $ink; opacity: 0.06; }
+.rl-spark-line { fill: none; stroke: $ink; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.rl-spark circle { fill: $ink; }
+.rl-trend-text { color: $sub; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+
+// ── Map + side column ────────────────────────────────────────────────────────
+.rl-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); align-items: stretch; gap: 16px; }
 
 .rl-map {
   position: relative;
-  flex: 999 1 560px;
   min-width: 0;
-  min-height: 540px;
+  // The map leads the page: it fills the screen under the counts.
+  min-height: max(540px, calc(100vh - 330px));
   overflow: hidden;
   border: 1px solid $line;
   border-radius: 16px;
   background: $soft;
 
   app-ride-live-map-canvas { position: absolute; inset: 0; }
-}
-
-.rl-legend {
-  position: absolute;
-  top: 12px;
-  inset-inline-end: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.rl-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 4px 12px;
-  border: 1.5px solid transparent;
-  border-radius: 999px;
-  background: $paper;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
-
-  &:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16); }
-  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
-  &.is-on { border-color: currentColor; }
-
-  i { width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; }
-  .rl-chip-n { min-width: 18px; padding: 0 5px; border-radius: 999px; background: $soft; color: $ink; font-variant-numeric: tabular-nums; text-align: center; }
-  &.is-online { color: $online-text; i { background: $online; } }
-  &.is-busy { color: $busy-text; i { background: $busy; } }
-  &.is-stale { color: $warn-text; i { border: 1.5px dashed $faint; } }
 }
 
 .rl-map-note {
@@ -214,7 +186,8 @@ $busy-soft: var(--d3-blue-50);
   > span:last-child { color: $sub; font-size: 12.5px; line-height: 1.7; }
 }
 
-.rl-side { display: flex; flex: 1 1 300px; flex-direction: column; gap: 12px; max-width: 360px; min-width: 0; }
+.rl-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rl-panel[hidden] { display: none; }
 
 .rl-panel { display: flex; flex: 1; flex-direction: column; gap: 14px; padding: 20px; border-radius: 16px; animation: rd-rise 200ms $ease both; }
 .rl-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -276,6 +249,123 @@ $busy-soft: var(--d3-blue-50);
 
 .rl-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; .rd-btn { flex: 1; } }
 
+// ── The chosen captain: car and plate, three facts, the trip ─────────────────
+.rl-veh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: $canvas;
+}
+
+.rl-veh-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  small { color: $sub; font-size: 11.5px; }
+  strong { overflow-wrap: anywhere; font-size: 13px; font-weight: 800; }
+}
+
+// A Saudi plate: Arabic digits | letters over Latin digits | letters, the country strip on the side.
+.rl-plate {
+  direction: ltr;
+  display: grid;
+  flex: none;
+  grid-template-columns: auto auto 34px;
+  overflow: hidden;
+  border: 1.5px solid $ink;
+  border-radius: 6px;
+  background: $paper;
+  color: $ink;
+  font-weight: 800;
+
+  > span { display: flex; align-items: center; justify-content: center; padding: 2px 8px; font-size: 12.5px; letter-spacing: 0.1em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  > span:nth-child(2), > span:nth-child(4) { border-left: 1px solid $ink; }
+  .rl-plate-ar { border-bottom: 1px solid $ink; font-size: 13.5px; }
+  // Arabic digits read left to right on the plate, like the Latin ones under them (spaced, the
+  // browser would otherwise lay them out right to left).
+  > span:first-child { direction: ltr; unicode-bidi: bidi-override; }
+  .rl-plate-ksa {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 2px;
+    border-left: 1.5px solid $ink;
+    font-size: 7px;
+    letter-spacing: 0;
+    line-height: 1.3;
+    text-align: center;
+    white-space: normal;
+  }
+}
+
+.rl-plate-text { flex: none; padding: 4px 10px; border: 1.5px solid $ink; border-radius: 6px; font-size: 13px; font-weight: 800; white-space: nowrap; }
+
+.rl-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.rl-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  small { color: $sub; font-size: 11.5px; }
+  strong { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; &.is-warn { color: $warn-text; } }
+  &.is-wide { grid-column: 1 / -1; }
+}
+
+.rl-trip { padding: 2px 14px; border: 1px solid $line; border-radius: 12px; }
+.rl-eta { color: $busy-text; }
+
+// ── Nobody chosen: captains and zones, one tab each ──────────────────────────
+.rl-browse { gap: 12px; padding: 0 0 4px; overflow: hidden; }
+
+.rl-tabs { display: flex; gap: 22px; padding: 0 18px; border-bottom: 1px solid $line; }
+
+.rl-tab {
+  position: relative;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: $sub;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+
+  &[aria-selected='true'] { color: $ink; }
+  &[aria-selected='true']::after { content: ''; position: absolute; inset-inline: 0; bottom: -1px; height: 2px; border-radius: 2px; background: $ink; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); border-radius: 6px; }
+}
+
+.rl-tab-body { display: flex; flex: 1; flex-direction: column; gap: 10px; min-height: 0; padding: 0 14px; &[hidden] { display: none; } }
+
+.rl-av {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: $soft;
+  color: $ink;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 0 0 2px $paper, 0 0 0 3.5px $online;
+
+  &[data-tone='busy'] { box-shadow: 0 0 0 2px $paper, 0 0 0 3.5px $busy; }
+  &[data-tone='stale'] { color: $faint; box-shadow: none; outline: 1.5px dashed $faint; outline-offset: 2px; }
+}
+
+.rl-row-meta { text-align: end; white-space: nowrap; }
+.rl-row-meta > * + * { margin-inline-start: 6px; }
+.rl-item-zone { color: $sub; font-size: 11.5px; }
+
 .rl-panel-title.is-sm { font-size: 14px; }
 .rl-zones-title { padding-top: 12px; border-top: 1px solid $line; }
 
@@ -327,7 +417,6 @@ $busy-soft: var(--d3-blue-50);
 
 .rl-table {
   width: 100%;
-  min-width: 760px;
   border-collapse: collapse;
   font-size: 13px;
 
@@ -343,11 +432,11 @@ $busy-soft: var(--d3-blue-50);
   }
 
   td {
-    padding: 8px 12px;
+    padding: 6px 8px;
     border-top: 1px solid $line;
     vertical-align: middle;
-    &:first-child { padding-inline-start: 18px; }
   }
+  tbody tr:first-child td { border-top: 0; }
 
   tbody tr { transition: background-color 140ms ease; }
   tbody tr:hover { background: $canvas; }
@@ -372,25 +461,27 @@ $busy-soft: var(--d3-blue-50);
   &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); border-radius: 8px; }
 }
 
-// The trip number opens the trip: a blue pill with an "open" icon, so it reads as a button.
+// The trip number opens the trip: a neutral pill with an "open" icon, so it reads as a button.
+// Ink and grey only (blue is the "on a trip" status, not a link colour).
 .rl-trip-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--d3-blue-200);
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid $line-strong;
   border-radius: 999px;
-  background: $busy-soft;
-  color: $busy-text;
+  background: $paper;
+  color: $ink;
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 800;
+  font-size: 12px;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease;
 
-  &:hover { border-color: $busy; background: $paper; }
+  i-tabler { color: $sub; }
+  &:hover { border-color: $ink; background: $soft; }
   &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
 }
 
@@ -402,7 +493,8 @@ $busy-soft: var(--d3-blue-50);
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 18px;
+  margin-top: auto;
+  padding: 10px 4px;
   border-top: 1px solid $line;
   color: $sub;
   font-size: 12px;
@@ -498,9 +590,12 @@ $busy-soft: var(--d3-blue-50);
 
 @keyframes rl-pulse { 0% { transform: scale(1); opacity: 0.6; } 100% { transform: scale(2.4); opacity: 0; } }
 
+@media (max-width: 960px) {
+  .rl-body { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 720px) {
   .rl-map { min-height: 420px; }
-  .rl-side { max-width: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

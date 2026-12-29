@@ -26,8 +26,13 @@ export interface CancellationRefund {
   unitId: number | null;
   unitNumber: string | null;
   guestName: string | null;
-  /** Computed live from the booking's financials, not a stored snapshot. */
+  /** Net paid that is still held. Computed live from the booking's financials, not a stored snapshot. */
   amount: number;
+  /**
+   * What the guest is still owed after the cancellation fee — the most mark-resolved accepts
+   * (TAS-3888 / BUG-4900). Missing until Core and lfeenAdminAPI are deployed.
+   */
+  refundDueAmount?: number | null;
   currencyCode: string | null;
   attempts: number;
   /** Raw, untranslated — for support only; show failureReason instead. */
@@ -65,6 +70,19 @@ export const RESOLVE_NOTE_MAX_LENGTH = 1000;
  * every job here stopped after its attempts ran out, and that is exactly what retry is for (BUG-2090).
  */
 const NOT_RETRYABLE_CODES = new Set(['MANUAL_REFUND_REQUIRED', 'REQUIRES_MANUAL_REVIEW']);
+
+/** The backend sent refundDueAmount (older deployments don't). 0 is a real value: the fee took it all. */
+export function hasRefundDue(row: CancellationRefund): boolean {
+  return typeof row.refundDueAmount === 'number' && Number.isFinite(row.refundDueAmount);
+}
+
+/**
+ * The most that can be recorded as refunded: refundDueAmount, or the held amount when the
+ * backend doesn't send it yet (the behaviour before TAS-3888).
+ */
+export function refundDue(row: CancellationRefund): number {
+  return hasRefundDue(row) ? (row.refundDueAmount as number) : (row.amount ?? 0);
+}
 
 export function isRetryable(row: CancellationRefund): boolean {
   return !NOT_RETRYABLE_CODES.has((row.failureReasonCode ?? '').toUpperCase());

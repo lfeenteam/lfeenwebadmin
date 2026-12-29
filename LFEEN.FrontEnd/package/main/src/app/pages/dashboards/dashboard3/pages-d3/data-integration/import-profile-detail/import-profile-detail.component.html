@@ -85,9 +85,10 @@
                   <tr>
                     <td><b>{{ m.title }}</b></td>
                     <td>
-                      @if (m.fieldKey === 'note') { {{ 'd3.dataIntegration.columns.keepAsNote' | translate }} }
-                      @else if (m.fieldKey === 'ignore') { <span class="di-muted">{{ 'd3.dataIntegration.columns.ignore' | translate }}</span> }
-                      @else { {{ m.fieldName }} }
+                      @let name = fieldName(m);
+                      @if (name !== null) { <span [class.di-muted]="m.fieldKey === 'ignore'">{{ name }}</span> }
+                      @else if (m.fieldKey === 'note') { {{ 'd3.dataIntegration.columns.keepAsNote' | translate }} }
+                      @else { <span class="di-muted">{{ 'd3.dataIntegration.columns.ignore' | translate }}</span> }
                     </td>
                   </tr>
                 }
@@ -104,8 +105,16 @@
         <div class="di-card__body">
           <dl class="di-kv">
             <dt>{{ 'd3.dataIntegration.import.kind' | translate }}</dt><dd>{{ kindLabel(p.kind) }}</dd>
-            @if (p.accountId) {
-              <dt>{{ 'd3.dataIntegration.detail.account' | translate }}</dt><dd><span class="di-mono">{{ p.accountId }}</span></dd>
+            @let acc = account(p);
+            @if (acc.kind !== 'none') {
+              <dt>{{ 'd3.dataIntegration.profiles.colAccount' | translate }}</dt>
+              <dd>
+                @switch (acc.kind) {
+                  @case ('name') { <span [attr.title]="p.accountId">{{ acc.text }}</span> }
+                  @case ('general') { {{ 'd3.dataIntegration.profiles.general' | translate }} }
+                  @case ('id') { <span class="di-mono">{{ acc.text }}</span> }
+                }
+              </dd>
             }
             <dt>{{ 'd3.dataIntegration.profiles.colColumns' | translate }}</dt>
             <dd class="di-num">{{ 'd3.dataIntegration.profiles.mappedOf' | translate: { mapped: fmt(p.mappedFields), total: fmt(p.columns) } }}</dd>

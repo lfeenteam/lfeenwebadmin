@@ -1,15 +1,34 @@
 @use '../admin-screens-ui' as *;
+// The category pill and its menu (rt-pill / rt-menu-*), shared with the other Ride filters.
+@use '../trips/trips-ui' as *;
 
-// TAS-3674 (A-019): the trip form, the route summary and the published / draft comparison.
-.rps-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+// TAS-3674 / TAS-3728 (A-019): the trip form (two points + category), the route summary, the fare with
+// its commission / VAT / captain's net, and the fee rule in force.
+.rps-form-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .rps-go { justify-self: start; min-width: 140px; }
+.rps-hint { margin: 0; color: $sub; font-size: 12px; }
+.rps-label { font-size: 13px; font-weight: 700; color: $ink; }
+.rps-pill { width: 100%; justify-content: flex-start; }
+.rps-pill-value { flex: 1; text-align: start; }
+
+.rps-map-card { padding: 0; overflow: hidden; }
+.rps-map-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid $line; }
+.rps-pick { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid $line; border-radius: 999px; background: $canvas; }
+.rps-pick-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px;
+  border: 0; border-radius: 999px; background: transparent; color: $sub; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
+  &.is-on { background: $ink; color: #fff; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+// The pins' own colours on the map (green pickup, red drop-off): colour here means which point.
+.rps-dot { width: 8px; height: 8px; border-radius: 50%; background: #16A34A; &[data-kind='dropoff'] { background: #DC2626; } }
 
 .rps-route { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
 
 .rps-idle-icon { width: 52px; height: 52px; border-radius: 16px; }
 
 .rps-table {
-  min-width: 420px;
+  min-width: 320px;
 
   tbody tr { cursor: default; }
   tbody tr:hover td, tbody tr:hover th { background: transparent; }
@@ -23,14 +42,35 @@
     font-weight: 700;
   }
 
-  td { text-align: end; }
-  thead th:not(:first-child) { text-align: end; }
+  // The amount column lines up with its header at the row's end (left in Arabic). The number keeps its
+  // own ltr inside .ra-num, so the cell itself stays in the page's direction.
+  td, thead th:not(:first-child) { text-align: end; }
 
-  td.is-changed { font-weight: 900; }
-
+  tr.is-dim th, tr.is-dim td { color: $sub; }
   tr.is-total th, tr.is-total td { background: $canvas; font-weight: 900; }
 }
 
+.rps-min { margin-inline-start: 6px; }
+
+// An amount followed by the riyal sign (after it = on its left in Arabic), the money pages' way.
+.rps-money { display: inline-flex; align-items: center; white-space: nowrap; }
+.rps-per { margin-inline-start: 4px; color: $sub; font-size: 12px; font-weight: 700; }
+
+.rps-fees {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+  padding: 4px 16px 12px;
+
+  div { display: flex; flex-direction: column; gap: 2px; }
+  dt { color: $sub; font-size: 12px; }
+  dd { margin: 0; color: $ink; font-size: 14px; font-weight: 800; }
+}
+
+.rps-fees-note { padding: 0 16px 14px; }
+.rps-nofee { padding: 18px 16px; }
+
 @media (max-width: 600px) {
-  .rps-two { grid-template-columns: minmax(0, 1fr); }
+  .rps-fees { grid-template-columns: minmax(0, 1fr); }
 }

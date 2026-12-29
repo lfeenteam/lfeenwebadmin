@@ -7,7 +7,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { Observable, defer, of } from 'rxjs';
+import { Observable, Subscription, defer, of } from 'rxjs';
 import { finalize, tap } from 'rxjs/operators';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
@@ -17,8 +17,11 @@ import { DataImportProfilesService } from '../../../services/data-import-profile
 import { LoginService } from '../../../services/login/login.service';
 import { classifyLoadError, LoadFailure } from '../../../utils/api-error.util';
 import { transportErrorMessage } from '../../../utils/transport-error.util';
+import { CoreService } from 'src/app/services/core.service';
+import { languageSwitches } from '../../../utils/language-switch.util';
 import {
-  DATA_IMPORT_PROFILE_PERMISSIONS, ImportProfileDetail, PROFILE_NAME_MAX, errorCodeOf,
+  DATA_IMPORT_PROFILE_PERMISSIONS, ImportProfile, ImportProfileColumn, ImportProfileDetail, PROFILE_NAME_MAX,
+  ProfileAccountLabel, errorCodeOf, profileAccountLabel, profileFieldName,
 } from '../data-integration.model';
 import { dataIntegrationErrorMessage } from '../data-integration-errors';
 import { diDate, diNumber } from '../data-integration-format';
@@ -49,6 +52,7 @@ export class ImportProfileDetailComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private login = inject(LoginService);
+  private core = inject(CoreService);
 
   readonly canManage = computed(() => hasPermission(this.login.permissions(), DATA_IMPORT_PROFILE_PERMISSIONS.manage));
 
@@ -59,6 +63,7 @@ export class ImportProfileDetailComponent implements OnInit {
   errorDetail: string | null = null;
   busy: Busy = null;
   lang = this.translate.currentLang || 'ar';
+  private loadSub?: Subscription;
 
   constructor() {
     this.translate.onLangChange.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(e => (this.lang = e.lang));
@@ -70,13 +75,29 @@ export class ImportProfileDetailComponent implements OnInit {
       this.detail = null;
       this.load();
     });
+    // TAS-4095: accountName and the field names come in the request's language — read them again on a switch,
+    // keeping the page on screen meanwhile (a failure is a toast then).
+    languageSwitches(this.translate, this.core.getLanguage() || this.lang)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => { if (this.id) this.load(); });
+  }
+
+  account(p: ImportProfile): ProfileAccountLabel {
+    return profileAccountLabel(p);
+  }
+
+  /** The server's own name for the field; null → the screen's words for `ignore` / `note` (older relay). */
+  fieldName(m: ImportProfileColumn): string | null {
+    return profileFieldName(m);
   }
 
   load(): void {
     this.loading = true;
     this.loadError = null;
     this.errorDetail = null;
-    this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    // A newer load (another id, or a language switch) wins over one still on its way.
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: d => {
         this.detail = d;
         this.loading = false;

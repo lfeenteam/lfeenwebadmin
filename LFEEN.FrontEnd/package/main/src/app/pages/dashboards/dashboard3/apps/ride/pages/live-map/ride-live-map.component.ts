@@ -15,13 +15,12 @@ import {
   RideLiveMapPoint, RideLivePage, RideLiveSummary, RideLiveZonesPage,
 } from '../../interfaces/ride-live-drivers.model';
 import { RideTripDetail } from '../../interfaces/ride-trips.model';
-import { RIDE_LIVE_LOCAL_DATA, RideLiveDriversApi } from '../../services/ride-live-drivers.service';
-import { RideTripsApi } from '../../services/ride-trips.service';
+import { RIDE_LIVE_LOCAL_DATA, RideLiveDriversApi } from '../../services/ride-live-drivers.service';import { RideTripsApi } from '../../services/ride-trips.service';
 import { parseRideLiveError } from '../../utils/ride-live-drivers-errors';
 import { liveDriverName, liveName, mapAnswerFromLivePage, pageZones } from '../../utils/ride-live-drivers-normalize';
 import { shortRef } from '../../utils/ride-safety-normalize';
 import { rideTripStatusLabel } from '../trips/ride-trips-format';
-import { LiveMapPin, RideLiveMapCanvasComponent } from './ride-live-map-canvas.component';
+import { LiveMapPin, LiveMapPoint, RideLiveMapCanvasComponent } from './ride-live-map-canvas.component';
 
 type PageStatus = 'loading' | 'ready' | 'forbidden' | 'unavailable' | 'error';
 
@@ -63,6 +62,41 @@ export function sameBounds(a: RideLiveBounds | null, b: RideLiveBounds | null): 
   const r = (n: number) => Math.round(n * 1e4);
   return r(a.north) === r(b.north) && r(a.south) === r(b.south) && r(a.east) === r(b.east) && r(a.west) === r(b.west);
 }
+
+/** Saudi plate letters and the Latin letters printed under them. */
+const PLATE_LATIN: Record<string, string> = {
+  'ا': 'A', 'أ': 'A', 'ب': 'B', 'ح': 'J', 'د': 'D', 'ر': 'R', 'س': 'S', 'ص': 'X', 'ط': 'T', 'ع': 'E',
+  'ق': 'G', 'ك': 'K', 'ل': 'L', 'م': 'Z', 'ن': 'N', 'ه': 'H', 'هـ': 'H', 'و': 'U', 'ى': 'V', 'ي': 'V',
+};
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+
+export interface PlateParts {
+  arLetters: string;
+  latinLetters: string;
+  digits: string;
+  arDigits: string;
+}
+
+/**
+ * A Saudi plate as its four printed parts, from the relay's text ("ت ر ك 6634": letters, then 1–4
+ * digits, in any order). Null when the text isn't a plate of that shape; the page then shows it as is.
+ */
+export function plateParts(plate: string | null): PlateParts | null {
+  const text = (plate ?? '').trim();
+  const digits = (text.match(/[0-9٠-٩]/g) ?? []).join('').replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)));
+  const letters = text.replace(/[0-9٠-٩\s-]/g, '').match(/هـ|[ء-ي]/g) ?? [];
+  if (!digits || digits.length > 4 || !letters.length || letters.length > 3 || letters.some((l) => !PLATE_LATIN[l])) return null;
+  return {
+    arLetters: letters.join(' '),
+    // Printed left to right under the Arabic letters, which read right to left.
+    latinLetters: letters.map((l) => PLATE_LATIN[l]).reverse().join(' '),
+    digits: digits.split('').join(' '),
+    arDigits: digits.replace(/\d/g, (d) => AR_DIGITS[+d]).split('').join(' '),
+  };
+}
+
+/** Points of the online-captains trend kept while the page is open (one per answer: 48 ≈ 12 minutes at 15 s). */
+const TREND_POINTS = 48;
 
 /** A captain known only from their map point (while their details load, or if they fail). */
 function pointDriver(p: RideLiveMapPoint): RideLiveDriver {
@@ -137,6 +171,39 @@ export class RideLiveMapComponent implements OnInit {
   readonly now = signal(Date.now());
   readonly selectedId = signal<string | null>(null);
   readonly trip = signal<TripState | null>(null);
+  /** The side panel's tab while nobody is chosen. */
+  readonly sideTab = signal<'captains' | 'zones'>('captains');
+  /** Online captains (summary.total) at each answer since the page opened, oldest first. */
+  readonly history = signal<number[]>([]);
+
+  /** The trend line under the online count: needs three answers; built here, the relay keeps no history. */
+  readonly trend = computed(() => {
+    const h = this.history();
+    if (h.length < 3) return null;
+    const min = Math.min(...h) - 1;
+    const max = Math.max(...h) + 1;
+    const x = (i: number) => 2 + (i / (h.length - 1)) * 96;
+    const y = (v: number) => 26 - ((v - min) / (max - min)) * 22;
+    const points = h.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    const delta = h[h.length - 1] - h[0];
+    return {
+      points,
+      area: `2,28 ${points} 98,28`,
+      endX: x(h.length - 1).toFixed(1),
+      endY: y(h[h.length - 1]).toFixed(1),
+      delta: delta > 0 ? `+${delta}` : delta < 0 ? `−${Math.abs(delta)}` : '',
+      minutes: Math.max(1, Math.round(((h.length - 1) * RIDE_LIVE_RULES.refreshMs) / 60_000)),
+    };
+  });
+
+  /** The chosen busy captain's drop-off, for the dashed line on the map (from the trip they are on). */
+  readonly dropoff = computed<LiveMapPoint | null>(() => {
+    const d = this.selected();
+    const t = this.trip();
+    if (!d || d.availability !== 'busy' || !t?.detail || t.tripId !== d.currentTripId) return null;
+    const p = t.detail.trip.dropoff;
+    return p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude) ? { lat: p.latitude, lng: p.longitude } : null;
+  });
 
   readonly summary = computed<RideLiveSummary>(() => this.data()?.summary
     ?? { total: 0, online: 0, busy: 0, stale: 0, noLocation: 0, outsideZones: 0, zones: [] });
@@ -359,6 +426,7 @@ export class RideLiveMapComponent implements OnInit {
           this.refreshing.set(false);
           this.stale.set(false);
           this.data.set(page);
+          this.history.update((h) => [...h, page.summary.total].slice(-TREND_POINTS));
           this.loadedAt.set(Date.now());
           this.now.set(Date.now());
           this.status.set('ready');
@@ -645,6 +713,16 @@ export class RideLiveMapComponent implements OnInit {
 
   fare(halalas: number | null): string | null {
     return halalas === null ? null : (halalas / 100).toFixed(2);
+  }
+
+  plate(d: RideLiveDriver): PlateParts | null {
+    return plateParts(d.plateNumber);
+  }
+
+  /** Minutes to the drop-off, rounded up; null when the trip doesn't say. */
+  etaMinutes(t: RideTripDetail): number | null {
+    const s = t.trip.etaSeconds;
+    return s === null || !Number.isFinite(s) || s < 0 ? null : Math.max(1, Math.ceil(s / 60));
   }
 
   /** The trip's short reference, the way the trips list shows a trip. */

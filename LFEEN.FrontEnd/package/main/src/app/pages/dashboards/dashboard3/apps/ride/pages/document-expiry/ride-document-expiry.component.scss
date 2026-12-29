@@ -1,8 +1,30 @@
 @use '../admin-screens-ui' as *;
+// The filter pills and their menus (rt-pill / rt-menu-*), shared with the captains, pricing and commission pages.
+@use '../trips/trips-ui' as *;
 
-// TAS-3674 (A-012): rows don't open a page yet; an expired document marks its row (rs-table is-open).
+// TAS-3674 / TAS-3728 (A-012): rows don't open a page; an expired document marks its row (rs-table is-open).
+.rde-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+// Colour for meaning only: red = expired, amber = expiring within 7 days, green = still valid (30 days).
+.rde-icon {
+  &[data-tone='danger'] { background: $danger-soft; color: $danger; }
+  &[data-tone='warn'] { background: $warn-soft; color: $warn; }
+  &[data-tone='ok'] { background: $ok-soft; color: $ok; }
+}
+
 .rde-table {
-  min-width: 860px;
+  min-width: 720px;
 
   tbody tr { cursor: default; }
+  .rs-stack .rd-pill { margin-inline-end: 6px; }
+}
+
+.rde-hint { margin: 0; padding: 0 16px 10px; color: $sub; font-size: 12px; }
+.rde-offline { color: $sub; font-size: 13px; }
+
+.rde-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.rde-pager { display: flex; align-items: center; gap: 8px; }
+
+@media (max-width: 600px) {
+  .rde-kpis { grid-template-columns: minmax(0, 1fr); }
 }

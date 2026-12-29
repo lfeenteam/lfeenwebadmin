@@ -18,7 +18,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { LoginService } from '../../services/login/login.service';
 import { transportErrorMessage } from '../../utils/transport-error.util';
 import {
-  CANCELLATION_REFUND_PERMISSIONS, CancellationRefund, hasCancellationRefundPermission, isRetryable,
+  CANCELLATION_REFUND_PERMISSIONS, CancellationRefund, hasCancellationRefundPermission, hasRefundDue, isRetryable,
 } from './cancellation-refund.model';
 import { CancellationRefundsService } from './cancellation-refunds.service';
 import {
@@ -73,6 +73,8 @@ export class CancellationRefundsComponent implements OnInit {
 
   /** Retry can't fix MANUAL_REFUND_REQUIRED & co. — those only close with "mark resolved". */
   readonly isRetryable = isRetryable;
+  /** refundDueAmount arrived (it's missing until the backend is deployed). */
+  readonly hasRefundDue = hasRefundDue;
 
   rows: CancellationRefund[] = [];
   currentPage = 1;
@@ -364,6 +366,11 @@ export class CancellationRefundsComponent implements OnInit {
 
   fmtAmountValue(row: CancellationRefund): string {
     return formatSarAmount(row.amount ?? 0, this.translate.currentLang);
+  }
+
+  /** What the guest is owed after the cancellation fee (TAS-3888); only called when it was sent. */
+  fmtDueValue(row: CancellationRefund): string {
+    return formatSarAmount(row.refundDueAmount ?? 0, this.translate.currentLang);
   }
 
   /** "محمد علاء الدين" → "مع"; one word → its first letter. */

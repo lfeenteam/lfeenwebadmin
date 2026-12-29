@@ -772,6 +772,8 @@ export interface TicketsOverviewItem {
   sourceName?: string | null;
   /** BUG-4822: true for a Lfeen Ride captain's ticket (source DriverApp) — still ticketType "Merchant". */
   isFromDriver?: boolean | null;
+  /** BUG-5236: true for a worker's ticket (source ServiceApp), if the API sends it — source is enough. */
+  isFromWorker?: boolean | null;
 }
 
 /** How a ticket in the "resolved" tab actually ended — drives its status badge. */

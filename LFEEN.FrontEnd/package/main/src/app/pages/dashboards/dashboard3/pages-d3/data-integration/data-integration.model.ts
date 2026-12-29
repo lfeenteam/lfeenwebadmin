@@ -413,6 +413,9 @@ export const PROFILE_NAME_MAX = 100;
 export interface ImportProfile {
   id: string;
   accountId: string | null;
+  /** TAS-4095: the account's trade name in the request's language (else the other one, else its reference);
+   *  null on a general mapping — and from a relay that doesn't send it yet (the screens then show accountId). */
+  accountName: string | null;
   scope: ProfileScope;
   kind: string;
   name: string;
@@ -427,7 +430,32 @@ export interface ImportProfile {
   lastUsedAtUtc: string | null;
 }
 
+/** fieldName comes in the request's language (Accept-Language), «تجاهل» / «ملاحظة» included (TAS-4095). */
 export interface ImportProfileColumn { title: string; fieldKey: string; fieldName: string; }
+
+/** The account a saved mapping belongs to, as the screens show it (TAS-4095). */
+export type ProfileAccountLabel =
+  | { kind: 'name'; text: string }
+  | { kind: 'general' }
+  | { kind: 'id'; text: string }
+  | { kind: 'none' };
+
+export function profileAccountLabel(p: Pick<ImportProfile, 'scope' | 'accountId' | 'accountName'>): ProfileAccountLabel {
+  if (p.accountName) return { kind: 'name', text: p.accountName };
+  if (p.scope === 'platform') return { kind: 'general' };
+  // An account's mapping from a relay that doesn't send the name yet: its id, as before.
+  return p.accountId ? { kind: 'id', text: p.accountId } : { kind: 'none' };
+}
+
+/**
+ * The field a column maps to, as the server named it. Null only when the server sent no name of its own (a relay
+ * older than TAS-4095 echoes the key) for `ignore` / `note` — the screen then uses its own words, as before.
+ */
+export function profileFieldName(m: ImportProfileColumn): string | null {
+  const own = m.fieldName && m.fieldName !== m.fieldKey;
+  if (own) return m.fieldName;
+  return m.fieldKey === 'ignore' || m.fieldKey === 'note' ? null : m.fieldName || m.fieldKey;
+}
 
 export interface ImportProfileDetail { profile: ImportProfile; mapping: ImportProfileColumn[]; }
 
@@ -447,6 +475,7 @@ export function normalizeProfile(raw: any): ImportProfile {
   return {
     id: String(raw?.id ?? ''),
     accountId: str(raw?.accountId),
+    accountName: str(raw?.accountName),
     scope: (str(raw?.scope) ?? '').toLowerCase() === 'platform' ? 'platform' : 'account',
     kind: str(raw?.kind) ?? '',
     name: str(raw?.name) ?? '',

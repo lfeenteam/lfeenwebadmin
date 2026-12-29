@@ -11,7 +11,12 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { DataImportProfilesService } from '../../../services/data-import-profiles.service';
 import { transportErrorMessage } from '../../../utils/transport-error.util';
-import { ImportProfile, ImportProfilePage, PROFILE_KINDS, PROFILE_SCOPE_FILTERS, ProfileScopeFilter } from '../data-integration.model';
+import { CoreService } from 'src/app/services/core.service';
+import { languageSwitches } from '../../../utils/language-switch.util';
+import {
+  ImportProfile, ImportProfilePage, PROFILE_KINDS, PROFILE_SCOPE_FILTERS, ProfileAccountLabel, ProfileScopeFilter,
+  profileAccountLabel,
+} from '../data-integration.model';
 import { diDate, diNumber } from '../data-integration-format';
 
 const PAGE_SIZE = 20;
@@ -33,6 +38,7 @@ export class ImportProfilesComponent implements OnInit {
   private translate = inject(TranslateService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private core = inject(CoreService);
 
   readonly scopes = PROFILE_SCOPE_FILTERS;
   readonly kinds = PROFILE_KINDS;
@@ -60,6 +66,14 @@ export class ImportProfilesComponent implements OnInit {
       this.pageNumber = Math.max(1, Number(q.get('page')) || 1);
       this.load();
     });
+    // TAS-4095: accountName and the field names come in the request's language — read them again on a switch.
+    languageSwitches(this.translate, this.core.getLanguage() || this.lang)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.load());
+  }
+
+  account(p: ImportProfile): ProfileAccountLabel {
+    return profileAccountLabel(p);
   }
 
   load(): void {

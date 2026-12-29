@@ -28,84 +28,132 @@ export interface LiveMapPin {
   lng: number;
   name: string;
   tone: LivePinTone;
-  /** Degrees, 0 = north, clockwise; null = no direction (the car points north). */
+  /** Degrees, 0 = north, clockwise; null = no direction (the car keeps its last direction). */
   heading: number | null;
 }
 
 export type LivePinTone = 'online' | 'busy' | 'stale';
 
-/** Plain colours for Google Maps' SVG markers (the palette's green-600, blue-600, ink-400). */
-export const LIVE_PIN_COLORS: Record<LivePinTone, string> = { online: '#16A34A', busy: '#2563EB', stale: '#9CA3AF' };
+/** A point on the map (the chosen captain's drop-off). */
+export interface LiveMapPoint {
+  lat: number;
+  lng: number;
+}
+
+/** Plain colours for what Google draws itself (the drop-off line): the palette's blue-600 and ink. */
+const TRIP_BLUE = '#2563EB';
 const INK = '#141414';
 const RIYADH = { lat: 24.7136, lng: 46.6753 };
+/** How long a car takes to drive to its new position after a refresh. */
+const GLIDE_MS = 1400;
+/** Farther than this on screen (px), the car jumps instead of driving (a long gap or a GPS jump). */
+const GLIDE_MAX_PX = 480;
 
 const escapeXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const svgUrl = (svg: string) => `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+/** The car seen from above, pointing north in a 52 × 52 box; the body takes the status colour (currentColor). */
+const CAR_SVG = `<svg viewBox="0 0 52 52" width="100%" height="100%" aria-hidden="true">`
+  + `<path d="M19 7.5Q26 4 33 7.5Q36.5 9.2 36.5 14.5L36.5 39Q36.5 45 31 46Q26 47 21 46Q15.5 45 15.5 39L15.5 14.5Q15.5 9.2 19 7.5Z" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width="1"/>`
+  + `<rect x="13" y="16" width="3" height="4.4" rx="1.4" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width=".8"/>`
+  + `<rect x="36" y="16" width="3" height="4.4" rx="1.4" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width=".8"/>`
+  + `<path d="M19 16.5Q26 13.3 33 16.5L31.8 22.6Q26 21.1 20.2 22.6Z" fill="#1B1D21"/>`
+  + `<rect x="20.4" y="23.8" width="11.2" height="10.4" rx="2.4" fill="#FFFFFF" fill-opacity=".22"/>`
+  + `<path d="M20.4 35.4Q26 36.9 31.6 35.4L32.2 40Q26 41.9 19.8 40Z" fill="#1B1D21"/>`
+  + `<path d="M18 23.6L19.5 24L19.5 34L18 34.8Z" fill="#1B1D21"/><path d="M34 23.6L32.5 24L32.5 34L34 34.8Z" fill="#1B1D21"/>`
+  + `<rect x="18.6" y="8.4" width="4.2" height="1.8" rx=".9" fill="#FFFFFF"/><rect x="29.2" y="8.4" width="4.2" height="1.8" rx=".9" fill="#FFFFFF"/>`
+  + `</svg>`;
 
 /**
- * The car seen from above (white body, dark windows, the same drawing as the trip map), turned to
- * its heading, on a soft disc in the status colour (dashed for a captain not heard from). Drawn in
- * a 52 × 52 box, scaled to fit a 44 px marker.
+ * A captain's marker as HTML, anchored (0 × 0) on the car's centre: the car turned to `angle`, and
+ * above it (when names show, or for the chosen captain) a label with the name and a status dot.
  */
-function carSvg(cx: number, cy: number, tone: LivePinTone, heading: number | null, selected: boolean): string {
-  const color = LIVE_PIN_COLORS[tone];
-  return `<g>`
-    + `<circle cx="${cx}" cy="${cy}" r="${selected ? 21 : 19}" fill="${color}" fill-opacity="${selected ? 0.32 : 0.2}"`
-    + ` stroke="${selected ? INK : color}" stroke-width="${selected ? 2 : 1.2}"${tone === 'stale' ? ' stroke-dasharray="4 3"' : ''}/>`
-    + `<g transform="translate(${cx} ${cy}) rotate(${Math.round(heading ?? 0)}) scale(0.74) translate(-26 -26)">`
-    // Body and mirrors
-    + `<path d="M19 9.5 Q26 6 33 9.5 Q36 11 36 16 L36 38 Q36 43.5 31 44.5 Q26 45.5 21 44.5 Q16 43.5 16 38 L16 16 Q16 11 19 9.5 Z" fill="#FFFFFF" stroke="#3A3A38" stroke-width="1.3"/>`
-    + `<rect x="13.6" y="17" width="3" height="4.2" rx="1.4" fill="#FFFFFF" stroke="#3A3A38" stroke-width="1"/>`
-    + `<rect x="35.4" y="17" width="3" height="4.2" rx="1.4" fill="#FFFFFF" stroke="#3A3A38" stroke-width="1"/>`
-    // Windscreen, roof, rear window, side windows
-    + `<path d="M19.2 17.5 Q26 14.5 32.8 17.5 L31.6 23.2 Q26 21.8 20.4 23.2 Z" fill="#1F2328"/>`
-    + `<rect x="20.6" y="24.4" width="10.8" height="9.6" rx="2.2" fill="#F2F2F0" stroke="#D6D6D2" stroke-width="0.8"/>`
-    + `<path d="M20.6 35.4 Q26 36.8 31.4 35.4 L32 39.6 Q26 41.4 20 39.6 Z" fill="#1F2328"/>`
-    + `<path d="M18.4 24.2 L19.8 24.6 L19.8 33.8 L18.4 34.6 Z" fill="#1F2328"/>`
-    + `<path d="M33.6 24.2 L32.2 24.6 L32.2 33.8 L33.6 34.6 Z" fill="#1F2328"/>`
-    // Headlights
-    + `<rect x="19" y="10.2" width="4" height="1.8" rx="0.9" fill="#F4C542"/><rect x="29" y="10.2" width="4" height="1.8" rx="0.9" fill="#F4C542"/>`
-    + `</g></g>`;
-}
-
-/**
- * The marker: the car, and above it (when names show, or for the chosen captain) a label with the
- * name and a dot in the status colour, black for the chosen one. Anchored on the car's centre.
- */
-export function pinIcon(pin: Pick<LiveMapPin, 'name' | 'tone' | 'heading'>, selected: boolean, withName: boolean): { svg: string; width: number; height: number; anchorX: number; anchorY: number } {
-  const carBox = 46;
-  const half = carBox / 2;
-  if (!withName && !selected) {
-    return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${carBox}" height="${carBox}" viewBox="0 0 ${carBox} ${carBox}">${carSvg(half, half, pin.tone, pin.heading, false)}</svg>`, width: carBox, height: carBox, anchorX: half, anchorY: half };
-  }
+export function carMarkerHtml(pin: Pick<LiveMapPin, 'name' | 'tone'>, selected: boolean, withName: boolean, angle: number): string {
   const name = pin.name.length > 24 ? `${pin.name.slice(0, 23)}…` : pin.name;
-  const width = Math.max(carBox, Math.round(name.length * 7.4) + 38);
-  const height = 32 + carBox;
-  const bg = selected ? INK : '#FFFFFF';
-  const fg = selected ? '#FFFFFF' : INK;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`
-    + `<defs><filter id="t" x="-20%" y="-40%" width="140%" height="180%"><feDropShadow dx="0" dy="1" stdDeviation="1.4" flood-color="#000" flood-opacity="0.2"/></filter></defs>`
-    + `<rect x="2" y="2" width="${width - 4}" height="26" rx="13" fill="${bg}" filter="url(#t)"/>`
-    + `<circle cx="15" cy="15" r="4" fill="${LIVE_PIN_COLORS[pin.tone]}" stroke="${selected ? '#FFFFFF' : 'none'}" stroke-width="1"/>`
-    + `<text x="${(width + 22) / 2}" y="20" text-anchor="middle" font-family="Cairo, Arial, sans-serif" font-size="12" font-weight="800" fill="${fg}">${escapeXml(name)}</text>`
-    + carSvg(width / 2, 32 + half, pin.tone, pin.heading, selected)
-    + `</svg>`;
-  return { svg, width, height, anchorX: width / 2, anchorY: 32 + half };
+  const label = withName || selected
+    ? `<span class="rlc-label"><i class="rlc-dot"></i><span>${escapeXml(name)}</span></span>`
+    : '';
+  return `<div class="rlc-pin is-${pin.tone}${selected ? ' is-selected' : ''}">`
+    + label
+    + `<span class="rlc-car" style="transform: rotate(${Math.round(angle)}deg)">${CAR_SVG}</span>`
+    + `</div>`;
 }
 
-/** Google's own colours, only the clutter hidden (places, transit, road badges), as on the trip map. */
+/** A group of nearby captains: a white disc with their count, ringed in the colour most of them have. */
+export function groupMarkerHtml(members: LiveMapPin[]): { html: string; size: number } {
+  const n = members.length;
+  const size = n < 10 ? 32 : n < 100 ? 38 : 46;
+  const half = size / 2;
+  return {
+    html: `<div class="rlc-group is-${groupTone(members)}" style="width:${size}px;height:${size}px;margin:-${half}px 0 0 -${half}px">${n}</div>`,
+    size,
+  };
+}
+
+/**
+ * Google's map in greys, so the only colours on it are the captains' statuses. Places, transit and
+ * road badges hidden; parks and water kept as soft greys for orientation.
+ */
 const MAP_STYLES = [
-  { featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] },
-  { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
+  { elementType: 'geometry', stylers: [{ color: '#F3F3F2' }] },
+  { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#7C7C7A' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#F7F7F6' }] },
+  { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
+  { featureType: 'administrative.neighborhood', elementType: 'labels.text.fill', stylers: [{ color: '#A3A3A0' }] },
+  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ visibility: 'on' }, { color: '#E7E8E5' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#FFFFFF' }] },
+  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#8E8E8B' }] },
+  { featureType: 'road.highway', elementType: 'geometry.fill', stylers: [{ color: '#E4E4E1' }] },
+  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#D2D2CE' }] },
   { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-  { featureType: 'road', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#DADCDD' }] },
+  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#A0A0A0' }] },
 ];
 
+/** One marker on the map: a captain, or a group of nearby captains. */
+interface Mark {
+  el: HTMLDivElement;
+  iconKey: string;
+  members: LiveMapPin[];
+  /** The status shown last, to mark a change (ripple). */
+  tone: LivePinTone | null;
+  /** Where the marker is drawn now, and the drive it is on (from → to, started at t0). */
+  cur: LiveMapPoint;
+  from: LiveMapPoint;
+  to: LiveMapPoint;
+  t0: number;
+  moving: boolean;
+  /** The car's turn so far, in degrees, kept continuous so 350° → 10° turns 20°, not 340°. */
+  angle: number;
+}
+
+/** Google's OverlayView exists only once the SDK loads, so the layer is made then. */
+function createLayer(g: any, place: (proj: any) => void): any {
+  return new (class extends g.OverlayView {
+    readonly root = document.createElement('div');
+    onAdd(): void {
+      this.root.className = 'rlc-layer';
+      (this as any).getPanes().overlayMouseTarget.appendChild(this.root);
+    }
+    draw(): void {
+      const proj = (this as any).getProjection();
+      if (proj) place(proj);
+    }
+    onRemove(): void {
+      this.root.remove();
+    }
+  })();
+}
+
 /**
- * TAS-3542: the working captains on Google Maps. One marker per captain with a location, moved in
- * place on each refresh (the admin's zoom stays). Framed again only when `frameKey` changes (a new
- * filter or zone). Clicking a captain emits `picked`. Without the map (loading or no key) a message
- * shows instead; the page still works.
+ * TAS-3542: the working captains on Google Maps (in greys). One marker per captain with a location.
+ * On each refresh the car drives to its new position and turns to its heading (a jump when the gap
+ * is too long, or with reduced motion); a status change sends one ripple in the new colour. The
+ * admin's zoom stays. Framed again only when `frameKey` changes (a new filter or zone). Clicking a
+ * captain emits `picked`. The chosen captain on a trip shows a line to `route` (the drop-off).
+ * Without the map (loading or no key) a message shows instead; the page still works.
  */
 @Component({
   selector: 'app-ride-live-map-canvas',
@@ -126,6 +174,57 @@ const MAP_STYLES = [
     .rlc-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--d3-ink-600); background: var(--d3-ink-100); font-size: 13px; }
     .rlc-icon { display: inline-flex; width: 28px; height: 28px; color: var(--d3-ink-900); }
     .rlc-icon ::ng-deep svg { width: 100%; height: 100%; stroke-width: 1.75; }
+
+    /* Markers live inside Google's panes (still inside this host), hence ::ng-deep. */
+    :host ::ng-deep .rlc-layer { position: absolute; left: 0; top: 0; }
+    :host ::ng-deep .rlc-mark { position: absolute; left: 0; top: 0; width: 0; height: 0; animation: rlc-in 220ms ease-out; }
+    :host ::ng-deep .rlc-mark:hover { z-index: 2000 !important; }
+    :host ::ng-deep .rlc-pin { position: relative; width: 0; height: 0; cursor: pointer; font-family: inherit; }
+    :host ::ng-deep .rlc-pin.is-online { color: var(--d3-green-600, #16A34A); }
+    :host ::ng-deep .rlc-pin.is-busy { color: var(--d3-blue-600, #2563EB); }
+    :host ::ng-deep .rlc-pin.is-stale { color: #A3A3A0; }
+    :host ::ng-deep .rlc-car {
+      position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; display: block;
+      filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .35));
+      transition: transform 900ms cubic-bezier(.3, .7, .3, 1), scale 200ms ease;
+    }
+    :host ::ng-deep .rlc-pin.is-stale .rlc-car { opacity: .7; }
+    :host ::ng-deep .rlc-pin:hover .rlc-car { scale: 1.12; }
+    :host ::ng-deep .rlc-pin.is-selected .rlc-car { scale: 1.25; }
+    :host ::ng-deep .rlc-pin.is-selected::before {
+      content: ''; position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; border-radius: 50%;
+      border: 2px solid ${INK}; background: rgba(255, 255, 255, .55);
+    }
+    :host ::ng-deep .rlc-label {
+      position: absolute; bottom: 20px; left: 0; transform: translateX(-50%);
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+      background: #FFFFFF; color: ${INK}; box-shadow: 0 1px 4px rgba(0, 0, 0, .18);
+      font-size: 12px; font-weight: 700; line-height: 1.4; white-space: nowrap;
+    }
+    :host ::ng-deep .rlc-pin.is-selected .rlc-label { bottom: 28px; background: ${INK}; color: #FFFFFF; }
+    :host ::ng-deep .rlc-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+    :host ::ng-deep .rlc-pin.is-stale .rlc-dot { background: transparent; border: 1.5px dashed #8E8E8B; box-sizing: border-box; }
+    :host ::ng-deep .rlc-ripple {
+      position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; border-radius: 50%; box-sizing: border-box;
+      border: 2.5px solid currentColor; pointer-events: none; animation: rlc-ripple 1.1s ease-out forwards;
+    }
+    :host ::ng-deep .rlc-group {
+      display: grid; place-items: center; border-radius: 50%; box-sizing: border-box; cursor: pointer;
+      background: #FFFFFF; color: ${INK}; border: 2px solid #A3A3A0; box-shadow: 0 1px 4px rgba(0, 0, 0, .2);
+      font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; transition: scale 160ms ease;
+    }
+    :host ::ng-deep .rlc-group:hover { scale: 1.08; }
+    :host ::ng-deep .rlc-group.is-online { border-color: var(--d3-green-600, #16A34A); }
+    :host ::ng-deep .rlc-group.is-busy { border-color: var(--d3-blue-600, #2563EB); }
+    :host ::ng-deep .rlc-dest { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 5px; background: ${INK}; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); pointer-events: none; }
+    :host ::ng-deep .rlc-dest::after { content: ''; position: absolute; inset: 6px; border-radius: 2px; background: #FFFFFF; }
+    @keyframes rlc-in { from { opacity: 0; } }
+    @keyframes rlc-ripple { from { transform: scale(.7); opacity: .9; } to { transform: scale(3.2); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      :host ::ng-deep .rlc-mark { animation: none; }
+      :host ::ng-deep .rlc-car, :host ::ng-deep .rlc-group { transition: none; }
+      :host ::ng-deep .rlc-ripple { display: none; }
+    }
   `],
 })
 export class RideLiveMapCanvasComponent implements AfterViewInit, OnDestroy {
@@ -138,6 +237,8 @@ export class RideLiveMapCanvasComponent implements AfterViewInit, OnDestroy {
   readonly showNames = input(true);
   /** A new value frames the map again (filter or zone changed). */
   readonly frameKey = input('');
+  /** The chosen captain's drop-off, while they are on a trip: a dashed line from their car to it. */
+  readonly route = input<LiveMapPoint | null>(null);
   readonly picked = output<string>();
   /**
    * TAS-3861: the part of the map on screen, each time the map stops moving or zooming, once the
@@ -153,10 +254,15 @@ export class RideLiveMapCanvasComponent implements AfterViewInit, OnDestroy {
   @ViewChild('canvas', { static: true }) private canvas!: ElementRef<HTMLDivElement>;
   private translate = inject(TranslateService);
   private map: any = null;
+  private layer: any = null;
   /** Markers by key: a captain's id, or `group:<first id>` for a group of nearby captains. */
-  private markers = new Map<string, { marker: any; iconKey: string; members: LiveMapPin[] }>();
+  private marks = new Map<string, Mark>();
   private framedKey: string | null = null;
   private focusedId: string | null = null;
+  private frameId: number | null = null;
+  private routeLine: any = null;
+  private destEl: HTMLDivElement | null = null;
+  private readonly reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor() {
     effect(() => {
@@ -165,6 +271,7 @@ export class RideLiveMapCanvasComponent implements AfterViewInit, OnDestroy {
       const names = this.showNames();
       const key = this.frameKey();
       const zoom = this.zoom();
+      this.route();
       if (this.map) this.draw(pins, selected, names, key, zoom);
     });
   }
@@ -177,8 +284,12 @@ export class RideLiveMapCanvasComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.markers.forEach((m) => m.marker.setMap(null));
-    this.markers.clear();
+    if (this.frameId !== null) cancelAnimationFrame(this.frameId);
+    this.marks.forEach((m) => m.el.remove());
+    this.marks.clear();
+    this.routeLine?.setMap(null);
+    this.layer?.setMap(null);
+    this.layer = null;
     this.map = null;
   }
 
@@ -197,6 +308,8 @@ export class RideLiveMapCanvasComponent implements AfterViewInit, OnDestroy {
       gestureHandling: 'cooperative',
       styles: MAP_STYLES,
     });
+    this.layer = createLayer(g, (proj) => this.place(proj));
+    this.layer.setMap(this.map);
     // Grouping depends on the zoom: regroup once the zoom settles.
     this.map.addListener('idle', () => this.zone.run(() => {
       const z = this.map?.getZoom();
@@ -212,54 +325,62 @@ export class RideLiveMapCanvasComponent implements AfterViewInit, OnDestroy {
 
   private draw(pins: LiveMapPin[], selectedId: string | null, names: boolean, frameKey: string, zoom: number): void {
     const g = (window as any).google?.maps;
-    if (!g || !this.map) return;
+    if (!g || !this.map || !this.layer) return;
 
     // Captains closer than a label's width on screen share one round marker with their count.
     const groups = groupPins(pins, zoom, selectedId, names ? GROUP_RADIUS_NAMES : GROUP_RADIUS);
     const wanted = new Map(groups.map((grp) => [grp.members.length === 1 ? grp.members[0].id : `group:${grp.members[0].id}`, grp]));
 
     // Markers no longer wanted (captain gone, or now inside / outside a group) leave the map.
-    this.markers.forEach((m, key) => {
+    this.marks.forEach((m, key) => {
       if (!wanted.has(key)) {
-        m.marker.setMap(null);
-        this.markers.delete(key);
+        m.el.remove();
+        this.marks.delete(key);
       }
     });
 
+    const proj = this.layer.getProjection?.();
     wanted.forEach((grp, key) => {
       const single = grp.members.length === 1 ? grp.members[0] : null;
       const selected = !!single && single.id === selectedId;
       const at = { lat: grp.lat, lng: grp.lng };
-      const iconKey = single
-        ? `${single.name}|${single.tone}|${Math.round(single.heading ?? 0)}|${selected}|${names}`
-        : `group|${grp.members.length}|${groupTone(grp.members)}`;
+      const iconKey = single ? `${single.name}|${single.tone}|${selected}|${names}` : `group|${grp.members.length}|${groupTone(grp.members)}`;
       const zIndex = selected ? 1000 : single ? (single.tone === 'stale' ? 1 : 10) : 20;
-      const opacity = single && single.tone === 'stale' && !selected ? 0.7 : 1;
-      const existing = this.markers.get(key);
-      if (existing) {
-        existing.marker.setPosition(at);
-        existing.marker.setZIndex(zIndex);
-        existing.members = grp.members;
-        if (existing.iconKey !== iconKey) {
-          existing.marker.setIcon(single ? this.icon(single, selected, names) : this.groupIcon(grp.members));
-          existing.marker.setOpacity(opacity);
-          existing.marker.setTitle(single ? single.name : this.groupTitle(grp.members.length));
-          existing.iconKey = iconKey;
-        }
-        return;
+      let mark = this.marks.get(key);
+      if (!mark) {
+        const el = document.createElement('div');
+        el.className = 'rlc-mark';
+        mark = { el, iconKey: '', members: grp.members, tone: null, cur: at, from: at, to: at, t0: 0, moving: false, angle: single?.heading ?? 0 };
+        const entry = mark;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.zone.run(() => {
+            if (entry.members.length === 1) this.picked.emit(entry.members[0].id);
+            else this.zoomInto(entry.members);
+          });
+        });
+        g.OverlayView.preventMapHitsAndGesturesFrom?.(el);
+        this.layer.root.appendChild(el);
+        this.marks.set(key, mark);
+      } else {
+        this.driveTo(mark, at, proj);
       }
-      const marker = new g.Marker({
-        position: at, map: this.map, zIndex, opacity, optimized: false,
-        title: single ? single.name : this.groupTitle(grp.members.length),
-        icon: single ? this.icon(single, selected, names) : this.groupIcon(grp.members),
-      });
-      const entry = { marker, iconKey, members: grp.members };
-      marker.addListener('click', () => this.zone.run(() => {
-        if (entry.members.length === 1) this.picked.emit(entry.members[0].id);
-        else this.zoomInto(entry.members);
-      }));
-      this.markers.set(key, entry);
+      mark.members = grp.members;
+      mark.el.style.zIndex = String(zIndex);
+      mark.el.title = single ? single.name : this.groupTitle(grp.members.length);
+      if (single && single.heading !== null) this.turnTo(mark, single.heading);
+      if (mark.iconKey !== iconKey) {
+        mark.el.innerHTML = single ? carMarkerHtml(single, selected, names, mark.angle) : groupMarkerHtml(grp.members).html;
+        mark.iconKey = iconKey;
+      }
+      // A captain whose status changed since the last answer: one ripple in the new colour.
+      if (single) {
+        if (mark.tone && mark.tone !== single.tone && !this.reduceMotion) this.ripple(mark);
+        mark.tone = single.tone;
+      }
     });
+    this.drawRoute(g, selectedId);
+    if (proj) this.place(proj);
 
     if (this.framedKey !== frameKey) this.frame(pins, frameKey);
 
@@ -269,6 +390,111 @@ export class RideLiveMapCanvasComponent implements AfterViewInit, OnDestroy {
       const p = pins.find((x) => x.id === selectedId);
       if (p) this.map.panTo({ lat: p.lat, lng: p.lng });
     }
+  }
+
+  private ripple(mark: Mark): void {
+    const pin = mark.el.querySelector('.rlc-pin');
+    if (!pin) return;
+    const r = document.createElement('span');
+    r.className = 'rlc-ripple';
+    pin.appendChild(r);
+    r.addEventListener('animationend', () => r.remove());
+  }
+
+  /** The chosen captain's line to their drop-off (Google draws it), and a small square on the drop-off. */
+  private drawRoute(g: any, selectedId: string | null): void {
+    const dest = this.route();
+    const mark = selectedId ? this.marks.get(selectedId) : undefined;
+    if (!dest || !mark) {
+      this.routeLine?.setMap(null);
+      this.routeLine = null;
+      this.destEl?.remove();
+      this.destEl = null;
+      return;
+    }
+    if (!this.routeLine) {
+      this.routeLine = new g.Polyline({
+        map: this.map, clickable: false, strokeOpacity: 0, zIndex: 5,
+        icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: TRIP_BLUE, strokeWeight: 3, scale: 3 }, offset: '0', repeat: '14px' }],
+      });
+    }
+    if (!this.destEl) {
+      this.destEl = document.createElement('div');
+      this.destEl.className = 'rlc-mark';
+      this.destEl.innerHTML = '<span class="rlc-dest"></span>';
+      this.destEl.style.zIndex = '900';
+      this.layer.root.appendChild(this.destEl);
+    }
+    this.routeLine.setPath([mark.cur, dest]);
+  }
+
+  /** Starts the car's drive to its new position, or jumps there when the gap is too long to drive. */
+  private driveTo(mark: Mark, to: LiveMapPoint, proj: any): void {
+    if (to.lat === mark.to.lat && to.lng === mark.to.lng) return;
+    const g = (window as any).google.maps;
+    let far = true;
+    if (proj && !this.reduceMotion) {
+      const a = proj.fromLatLngToDivPixel(new g.LatLng(mark.cur.lat, mark.cur.lng));
+      const b = proj.fromLatLngToDivPixel(new g.LatLng(to.lat, to.lng));
+      far = !a || !b || Math.hypot(a.x - b.x, a.y - b.y) > GLIDE_MAX_PX;
+    }
+    if (far) {
+      mark.cur = mark.from = mark.to = to;
+      mark.moving = false;
+      return;
+    }
+    mark.from = { ...mark.cur };
+    mark.to = to;
+    mark.t0 = performance.now();
+    mark.moving = true;
+    this.animate();
+  }
+
+  /** Turns the car the short way round to `heading`; CSS eases the turn. */
+  private turnTo(mark: Mark, heading: number): void {
+    const delta = ((((heading - mark.angle) % 360) + 540) % 360) - 180;
+    if (Math.abs(delta) < 1) return;
+    mark.angle += delta;
+    const car = mark.el.querySelector<HTMLElement>('.rlc-car');
+    if (car) car.style.transform = `rotate(${Math.round(mark.angle)}deg)`;
+  }
+
+  /** One animation loop for every driving car, outside Angular (it only moves DOM). */
+  private animate(): void {
+    if (this.frameId !== null) return;
+    this.zone.runOutsideAngular(() => {
+      const step = (now: number) => {
+        let moving = false;
+        this.marks.forEach((m) => {
+          if (!m.moving) return;
+          const t = Math.min(1, (now - m.t0) / GLIDE_MS);
+          const e = ease(t);
+          m.cur = { lat: m.from.lat + (m.to.lat - m.from.lat) * e, lng: m.from.lng + (m.to.lng - m.from.lng) * e };
+          if (t >= 1) m.moving = false;
+          else moving = true;
+        });
+        const proj = this.layer?.getProjection?.();
+        if (proj) this.place(proj);
+        const sel = this.focusedId ? this.marks.get(this.focusedId) : undefined;
+        const dest = this.route();
+        if (sel && this.routeLine && dest) this.routeLine.setPath([sel.cur, dest]);
+        this.frameId = moving ? requestAnimationFrame(step) : null;
+      };
+      this.frameId = requestAnimationFrame(step);
+    });
+  }
+
+  /** Puts every marker (and the drop-off square) at its current position on screen. */
+  private place(proj: any): void {
+    const g = (window as any).google?.maps;
+    if (!g) return;
+    const at = (el: HTMLElement, p: LiveMapPoint) => {
+      const px = proj.fromLatLngToDivPixel(new g.LatLng(p.lat, p.lng));
+      if (px) el.style.transform = `translate(${px.x.toFixed(1)}px, ${px.y.toFixed(1)}px)`;
+    };
+    this.marks.forEach((m) => at(m.el, m.cur));
+    const dest = this.route();
+    if (this.destEl && dest) at(this.destEl, dest);
   }
 
   /** Shows every captain; waits for the first answer that has one, so the map doesn't stay on Riyadh by mistake. */
@@ -283,20 +509,7 @@ export class RideLiveMapCanvasComponent implements AfterViewInit, OnDestroy {
     }
     const bounds = new g.LatLngBounds();
     pins.forEach((p) => bounds.extend({ lat: p.lat, lng: p.lng }));
-    // Room at the top for the names and the legend.
-    this.map.fitBounds(bounds, { top: 80, bottom: 40, left: 40, right: 40 });
-  }
-
-  private icon(p: LiveMapPin, selected: boolean, names: boolean): any {
-    const g = (window as any).google.maps;
-    const i = pinIcon(p, selected, names);
-    return { url: svgUrl(i.svg), scaledSize: new g.Size(i.width, i.height), anchor: new g.Point(i.anchorX, i.anchorY) };
-  }
-
-  private groupIcon(members: LiveMapPin[]): any {
-    const g = (window as any).google.maps;
-    const i = groupIconSvg(members);
-    return { url: svgUrl(i.svg), scaledSize: new g.Size(i.size, i.size), anchor: new g.Point(i.size / 2, i.size / 2) };
+    this.map.fitBounds(bounds, { top: 60, bottom: 40, left: 40, right: 40 });
   }
 
   private groupTitle(n: number): string {
@@ -323,7 +536,7 @@ export class RideLiveMapCanvasComponent implements AfterViewInit, OnDestroy {
 // ── Grouping nearby captains ──────────────────────────────────────────────────
 
 /** Screen distance (px) under which captains share one marker: wider while names show. */
-const GROUP_RADIUS = 44;
+const GROUP_RADIUS = 36;
 const GROUP_RADIUS_NAMES = 110;
 
 export interface PinGroup {
@@ -373,21 +586,4 @@ function groupTone(members: LiveMapPin[]): LivePinTone {
   const online = members.filter((p) => p.tone === 'online').length;
   if (!busy && !online) return 'stale';
   return busy > online ? 'busy' : 'online';
-}
-
-/**
- * A group: a dark disc with the number of captains, ringed in the colour most of them have, with a
- * soft halo. Bigger for bigger groups.
- */
-export function groupIconSvg(members: LiveMapPin[]): { svg: string; size: number } {
-  const n = members.length;
-  const size = n < 10 ? 44 : n < 100 ? 50 : 58;
-  const c = size / 2;
-  const color = LIVE_PIN_COLORS[groupTone(members)];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">`
-    + `<circle cx="${c}" cy="${c}" r="${c - 1}" fill="${color}" fill-opacity="0.22"/>`
-    + `<circle cx="${c}" cy="${c}" r="${c - 7}" fill="${INK}" stroke="${color}" stroke-width="3"/>`
-    + `<text x="${c}" y="${c + 4.5}" text-anchor="middle" font-family="Cairo, Arial, sans-serif" font-size="${n < 100 ? 13 : 12}" font-weight="800" fill="#FFFFFF">${n}</text>`
-    + `</svg>`;
-  return { svg, size };
 }

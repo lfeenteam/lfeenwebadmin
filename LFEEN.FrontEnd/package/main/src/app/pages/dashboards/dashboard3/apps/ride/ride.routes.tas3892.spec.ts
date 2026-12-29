@@ -56,16 +56,17 @@ const EXPECTED: Record<string, string> = {
   payments: 'RideFinance.View',
   'payments/:paymentId': 'RideFinance.View',
   reconciliation: 'RideFinance.View',
+  // TAS-3728: A-012 and A-019 read the relay now (document-expiry, pricing-rules/simulate).
+  'document-expiry': 'RideDrivers.View',
+  'pricing/simulation': 'RidePricing.View',
 };
 
 /**
- * TAS-3674: the four new screens run on local sample data for now, so their guard lets every Ride
- * admin in (rideViewGuard's localData). Once wired to the relay they move to EXPECTED with these.
+ * TAS-3674: the new screens still on local sample data, so their guard lets every Ride admin in
+ * (rideViewGuard's localData). Once wired to the relay they move to EXPECTED with these.
  */
 const LOCAL_DATA_PAGES: Record<string, string> = {
   dispatch: 'RideTrips.View',
-  'document-expiry': 'RideDrivers.View',
-  'pricing/simulation': 'RidePricing.View',
   'payment-settings': 'RideFinance.View',
 };
 

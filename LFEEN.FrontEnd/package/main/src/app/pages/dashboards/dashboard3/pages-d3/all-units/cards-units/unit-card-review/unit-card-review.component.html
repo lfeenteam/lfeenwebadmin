@@ -69,12 +69,12 @@
     </div>
 
     <!-- col 3: type -->
-    <div class="list-type-col" role="cell">
+    <div class="list-type-col" role="cell" [attr.title]="unit.type || null">
       {{ unit.type }}
     </div>
 
-    <!-- col 4: description -->
-    <div class="list-desc-col" role="cell">
+    <!-- col 4: description (two lines; full text on hover, BUG-5237) -->
+    <div class="list-desc-col" role="cell" [attr.title]="unit.description || null">
       {{ unit.description }}
     </div>
 

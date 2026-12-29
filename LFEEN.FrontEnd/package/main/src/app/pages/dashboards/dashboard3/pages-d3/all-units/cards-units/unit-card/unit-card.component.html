@@ -51,10 +51,10 @@
     </div>
 
     <!-- col 3: type -->
-    <div class="list-type-col" role="cell">{{ unit.type }}</div>
+    <div class="list-type-col" role="cell" [attr.title]="unit.type || null">{{ unit.type }}</div>
 
     <!-- col 4: description -->
-    <div class="list-desc-col" role="cell">{{ unit.description }}</div>
+    <div class="list-desc-col" role="cell" [attr.title]="unit.description || null">{{ unit.description }}</div>
 
     <!-- col 5: status -->
     <div class="list-status-col" role="cell">

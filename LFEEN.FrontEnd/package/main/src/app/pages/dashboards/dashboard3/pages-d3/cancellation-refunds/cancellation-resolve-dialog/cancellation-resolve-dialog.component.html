@@ -25,6 +25,16 @@
   <input id="cr-resolve-amount" name="amount" class="rf-input" type="text" inputmode="decimal" appNumericInput="decimal"
     dir="ltr" [(ngModel)]="amount" [disabled]="submitting" [class.has-error]="submitted && amountError"
     [appFieldError]="submitted && amountError" fieldErrorId="cr-resolve-amount-err" />
+  @if (showsHeld) {
+    <!-- TAS-3888: what's held is more than what's due — say why the field holds less -->
+    <span class="rf-hint cr-resolve-held" id="cr-resolve-held">
+      @if (isSar && heldSentence.hasAmount) {
+        {{ heldSentence.before }}<span style="white-space: nowrap">{{ heldText }}&nbsp;<app-lp-riyal></app-lp-riyal></span>{{ heldSentence.after }}
+      } @else {
+        {{ 'd3.cancellationRefunds.resolveDialog.heldHint' | translate: { amount: heldText, currency: data.currencyLabel } }}
+      }
+    </span>
+  }
   @if (submitted && amountError) {
     <span class="rf-error" id="cr-resolve-amount-err" role="alert">
       @if (isSar && amountErrorSentence.hasAmount) {

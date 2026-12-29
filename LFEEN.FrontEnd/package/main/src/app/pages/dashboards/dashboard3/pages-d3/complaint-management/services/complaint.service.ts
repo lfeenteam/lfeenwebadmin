@@ -673,6 +673,9 @@ export class ComplaintService {
     const clientName = item.userName?.trim() || item.accountName?.trim() || '-';
     // BUG-4822: a captain's ticket comes back as ticketType "Merchant" — only isFromDriver tells it apart.
     const isFromDriver = item.ticketType !== 'Client' && item.isFromDriver === true;
+    // BUG-5236: a worker's ticket (ServiceApp) is also "Merchant" — the API marks it by source only.
+    const isFromWorker = item.ticketType !== 'Client' && !isFromDriver
+      && (item.source === 'ServiceApp' || item.isFromWorker === true);
     return {
       id: item.externalId,
       ticketId: item.ticketNumber,
@@ -693,7 +696,8 @@ export class ComplaintService {
       replyDateEn: repliedAt ? repliedAt.toLocaleDateString('en-US', replyDateOptions) : '-',
       resolvedOutcome: this.mapResolvedOutcome(item),
       isFromDriver,
-      sourceName: isFromDriver ? item.sourceName?.trim() || null : null,
+      isFromWorker,
+      sourceName: isFromDriver || isFromWorker ? item.sourceName?.trim() || null : null,
     };
   }
 

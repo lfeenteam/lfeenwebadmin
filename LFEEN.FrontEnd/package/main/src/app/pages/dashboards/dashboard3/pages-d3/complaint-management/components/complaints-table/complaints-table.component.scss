@@ -802,6 +802,13 @@
     background: var(--d3-cyan-50);
     border-color: var(--d3-cyan-200);
   }
+
+  // BUG-5236: same violet as the worker badge in the host-support tab.
+  &.type-worker {
+    color: var(--d3-violet-700);
+    background: var(--d3-violet-50);
+    border-color: var(--d3-violet-200);
+  }
 }
 
 .resolved-badge {

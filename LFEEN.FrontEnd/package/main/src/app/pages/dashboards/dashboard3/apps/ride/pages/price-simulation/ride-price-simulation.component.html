@@ -4,7 +4,6 @@
       <div class="rs-titles">
         <div class="rs-title-row">
           <h2 class="rs-title">{{ 'd3.ride.screens.sim.title' | translate }}</h2>
-          @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.screens.localData' | translate }}</span> }
         </div>
         <p class="rs-sub">{{ 'd3.ride.screens.sim.subtitle' | translate }}</p>
       </div>
@@ -13,43 +12,48 @@
     <div class="ra-grid is-even">
       <section class="ra-col">
         <form class="rd-card ra-form" (submit)="$event.preventDefault(); calculate()" novalidate [attr.aria-label]="'d3.ride.screens.sim.trip' | translate">
-          <h3 class="rd-card-title">{{ 'd3.ride.screens.sim.trip' | translate }}</h3>
-
-          <div class="rd-field">
-            <label for="rps-from">{{ 'd3.ride.screens.sim.from' | translate }}</label>
-            <input id="rps-from" class="ra-input" [class.is-bad]="touched() && missing().from" [value]="form().from" maxlength="120" autocomplete="off"
-                   [placeholder]="'d3.ride.screens.sim.fromPlaceholder' | translate" (input)="patch({ from: $any($event.target).value })"
-                   [attr.aria-invalid]="touched() && missing().from" aria-describedby="rps-from-err">
-            @if (touched() && missing().from) { <span id="rps-from-err" class="rd-err">{{ 'd3.ride.screens.sim.required' | translate }}</span> }
+          <div class="rps-form-head">
+            <h3 class="rd-card-title">{{ 'd3.ride.screens.sim.trip' | translate }}</h3>
+            <button type="button" class="rd-btn rd-btn-sm rd-btn-link" (click)="useSample()">{{ 'd3.ride.screens.sim.sample' | translate }}</button>
           </div>
 
           <div class="rd-field">
-            <label for="rps-to">{{ 'd3.ride.screens.sim.to' | translate }}</label>
-            <input id="rps-to" class="ra-input" [class.is-bad]="touched() && missing().to" [value]="form().to" maxlength="120" autocomplete="off"
-                   [placeholder]="'d3.ride.screens.sim.toPlaceholder' | translate" (input)="patch({ to: $any($event.target).value })"
-                   [attr.aria-invalid]="touched() && missing().to" aria-describedby="rps-to-err">
-            @if (touched() && missing().to) { <span id="rps-to-err" class="rd-err">{{ 'd3.ride.screens.sim.required' | translate }}</span> }
-          </div>
-
-          <div class="rps-two">
-            <div class="rd-field">
-              <label for="rps-zone">{{ 'd3.ride.screens.sim.zone' | translate }}</label>
-              <select id="rps-zone" class="ra-select" (change)="patch({ zoneCode: $any($event.target).value })">
-                @for (z of zones(); track z.code) { <option [value]="z.code" [selected]="form().zoneCode === z.code">{{ name(z) }}</option> }
-              </select>
-            </div>
-            <div class="rd-field">
-              <label for="rps-cat">{{ 'd3.ride.screens.sim.category' | translate }}</label>
-              <select id="rps-cat" class="ra-select" (change)="patch({ categoryKey: $any($event.target).value })">
-                @for (c of categories(); track c.code) { <option [value]="c.code" [selected]="form().categoryKey === c.code">{{ name(c) }}</option> }
-              </select>
-            </div>
+            <label for="rps-pickup">{{ 'd3.ride.screens.sim.pickup' | translate }}</label>
+            <input id="rps-pickup" class="ra-input ra-num" dir="ltr" inputmode="decimal" [class.is-bad]="touched() && invalid().pickup" [value]="form().pickup"
+                   maxlength="60" autocomplete="off" placeholder="24.7136, 46.6753" (input)="patch({ pickup: $any($event.target).value })"
+                   [attr.aria-invalid]="touched() && invalid().pickup" aria-describedby="rps-pickup-hint rps-pickup-err">
+            <span id="rps-pickup-hint" class="rps-hint">{{ 'd3.ride.screens.sim.pointHint' | translate }}</span>
+            @if (touched() && invalid().pickup) { <span id="rps-pickup-err" class="rd-err">{{ 'd3.ride.screens.sim.pointInvalid' | translate }}</span> }
           </div>
 
           <div class="rd-field">
-            <label for="rps-at">{{ 'd3.ride.screens.sim.at' | translate }}</label>
-            <input id="rps-at" type="datetime-local" class="ra-input ra-num" [value]="form().at" (change)="patch({ at: $any($event.target).value })">
+            <label for="rps-dropoff">{{ 'd3.ride.screens.sim.dropoff' | translate }}</label>
+            <input id="rps-dropoff" class="ra-input ra-num" dir="ltr" inputmode="decimal" [class.is-bad]="touched() && invalid().dropoff" [value]="form().dropoff"
+                   maxlength="60" autocomplete="off" placeholder="24.7743, 46.7386" (input)="patch({ dropoff: $any($event.target).value })"
+                   [attr.aria-invalid]="touched() && invalid().dropoff" aria-describedby="rps-dropoff-err">
+            @if (touched() && invalid().dropoff) { <span id="rps-dropoff-err" class="rd-err">{{ 'd3.ride.screens.sim.pointInvalid' | translate }}</span> }
           </div>
+
+          <div class="rd-field">
+            <span id="rps-cat-label" class="rps-label">{{ 'd3.ride.screens.sim.category' | translate }}</span>
+            <!-- A menu pill like the other Ride filters (not the browser's own select). -->
+            <button #catTrigger type="button" class="rt-pill rps-pill" aria-labelledby="rps-cat-label rps-cat-value" [matMenuTriggerFor]="catMenu"
+                    (menuOpened)="fitMenu(catTrigger)">
+              <i-tabler name="car" class="icon-16" aria-hidden="true"></i-tabler>
+              <span id="rps-cat-value" class="rps-pill-value">{{ categoryName(form().categoryKey) }}</span>
+              <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+            </button>
+            <mat-menu #catMenu="matMenu" class="rt-menu-panel is-scroll rps-cat-panel" xPosition="before">
+              @for (c of categories(); track c.code) {
+                <button mat-menu-item type="button" class="rt-menu-item" (click)="patch({ categoryKey: c.code })">
+                  <span class="rt-menu-text">{{ name(c) }}</span>
+                  @if (form().categoryKey === c.code) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+                </button>
+              }
+            </mat-menu>
+          </div>
+
+          <p class="rps-hint">{{ 'd3.ride.screens.sim.nowHint' | translate }}</p>
 
           <button type="submit" class="rd-btn rps-go" [disabled]="status() === 'calculating'">
             @if (status() === 'calculating') { <span class="rd-spinner" aria-hidden="true"></span> } @else { <i-tabler name="calculator" class="icon-16" aria-hidden="true"></i-tabler> }
@@ -57,11 +61,34 @@
           </button>
         </form>
 
-        @if (result()) {
+        <div class="rd-card rps-map-card">
+          <div class="rps-map-head">
+            <span class="rps-hint">{{ 'd3.ride.screens.sim.map.hint' | translate }}</span>
+            <div class="rps-pick" role="group" [attr.aria-label]="'d3.ride.screens.sim.map.pickLabel' | translate">
+              @for (k of pointKinds; track k) {
+                <button type="button" class="rps-pick-btn" [class.is-on]="picking() === k" [attr.data-kind]="k"
+                        [attr.aria-pressed]="picking() === k" (click)="picking.set(k)">
+                  <span class="rps-dot" [attr.data-kind]="k" aria-hidden="true"></span>
+                  {{ 'd3.ride.screens.sim.' + k | translate }}
+                </button>
+              }
+            </div>
+          </div>
+          <app-ride-sim-point-map [pickup]="points().pickup" [dropoff]="points().dropoff" [picking]="picking()"
+                                  [label]="result() ? routeText() : ''" (picked)="onPicked($event)"></app-ride-sim-point-map>
+        </div>
+
+        @if (result(); as r) {
           <div class="rd-card rps-route" aria-live="polite">
             <span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="route" class="icon-16"></i-tabler></span>
-            <span class="rs-stack"><strong>{{ routeText() }}</strong><span>{{ 'd3.ride.screens.sim.fromTo' | translate: { from: pricedFor()?.from, to: pricedFor()?.to } }}</span></span>
+            <span class="rs-stack">
+              <strong>{{ routeText() }}</strong>
+              <span>{{ 'd3.ride.screens.sim.zoneCategory' | translate: { zone: zoneName(r.zoneCode), category: categoryName(r.categoryKey) } }}</span>
+            </span>
           </div>
+          @if (r.isRouteEstimate) {
+            <p class="rd-alert is-warn"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.sim.estimate' | translate }}</p>
+          }
         }
       </section>
 
@@ -77,26 +104,23 @@
           @case ('calculating') {
             <span class="rd-skel rs-skel-table" aria-hidden="true"></span>
           }
-          @case ('routeFailed') {
-            <div class="rd-card rd-blocker" role="alert">
-              <span class="rd-blocker-icon" data-tone="unavailable" aria-hidden="true"><i-tabler name="route" class="icon-24"></i-tabler></span>
-              <h2>{{ 'd3.ride.screens.sim.routeFailed.title' | translate }}</h2>
-              <p>{{ 'd3.ride.screens.sim.routeFailed.text' | translate }}</p>
-            </div>
-          }
           @case ('error') {
             <div class="rd-card rd-blocker" role="alert">
-              <span class="rd-blocker-icon" data-tone="error" aria-hidden="true"><i-tabler name="alert-triangle" class="icon-24"></i-tabler></span>
-              <h2>{{ 'd3.ride.screens.error.title' | translate }}</h2>
-              <p>{{ 'd3.ride.screens.error.text' | translate }}</p>
-              <button type="button" class="rd-btn" (click)="calculate()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.retry' | translate }}</button>
+              <span class="rd-blocker-icon" [attr.data-tone]="failure() === 'failed' ? 'error' : 'unavailable'" aria-hidden="true">
+                <i-tabler [name]="failure() === 'failed' ? 'alert-triangle' : 'route'" class="icon-24"></i-tabler>
+              </span>
+              <h2>{{ 'd3.ride.screens.sim.fail.' + (failure() ?? 'failed') + '.title' | translate }}</h2>
+              <p>{{ 'd3.ride.screens.sim.fail.' + (failure() ?? 'failed') + '.text' | translate }}</p>
+              @if (failure() === 'failed' || failure() === 'empty') {
+                <button type="button" class="rd-btn" (click)="calculate()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.retry' | translate }}</button>
+              }
             </div>
           }
           @case ('ready') {
             @if (result(); as r) {
               <div class="rd-card rs-card">
                 <div class="rs-card-head">
-                  <h3 class="rd-card-title">{{ 'd3.ride.screens.sim.compare' | translate }}</h3>
+                  <h3 class="rd-card-title">{{ 'd3.ride.screens.sim.fare' | translate }}</h3>
                   @if (stale()) { <span class="rd-pill is-warn">{{ 'd3.ride.screens.sim.stale' | translate }}</span> }
                 </div>
                 <div class="rs-scroll">
@@ -104,16 +128,27 @@
                     <thead>
                       <tr>
                         <th scope="col">{{ 'd3.ride.screens.sim.col.item' | translate }}</th>
-                        <th scope="col">{{ 'd3.ride.screens.sim.col.published' | translate: { v: r.published.version } }}</th>
-                        @if (r.draft) { <th scope="col">{{ 'd3.ride.screens.sim.col.draft' | translate: { v: r.draft.version } }}</th> }
+                        <th scope="col">{{ 'd3.ride.screens.sim.col.amount' | translate }}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      @for (row of rows(); track row.key) {
-                        <tr [class.is-total]="row.key === 'total'">
+                      @for (row of fareRows(); track row.key) {
+                        <tr [class.is-dim]="r.minimumApplied">
                           <th scope="row">{{ lineLabel(row.key) }}</th>
-                          <td class="ra-num">{{ money(row.published) }}</td>
-                          @if (r.draft) { <td class="ra-num" [class.is-changed]="row.changed">{{ money(row.draft ?? 0) }}</td> }
+                          <td><span class="rps-money"><span class="ra-num">{{ money(row.value) }}</span><app-ride-riyal></app-ride-riyal></span></td>
+                        </tr>
+                      }
+                      <tr class="is-total">
+                        <th scope="row">
+                          {{ 'd3.ride.screens.sim.line.fare' | translate }}
+                          @if (r.minimumApplied) { <span class="rd-pill is-warn rps-min">{{ 'd3.ride.screens.sim.minimumApplied' | translate }}</span> }
+                        </th>
+                        <td><span class="rps-money"><span class="ra-num">{{ money(r.fareHalalas) }}</span><app-ride-riyal></app-ride-riyal></span></td>
+                      </tr>
+                      @for (row of splitRows(); track row.key) {
+                        <tr [class.is-total]="row.key === 'driverNet'">
+                          <th scope="row">{{ lineLabel(row.key) }}</th>
+                          <td><span class="rps-money"><span class="ra-num">{{ money(row.value) }}</span><app-ride-riyal></app-ride-riyal></span></td>
                         </tr>
                       }
                     </tbody>
@@ -121,19 +156,52 @@
                 </div>
                 <div class="rs-foot"><span>{{ 'd3.ride.screens.sim.currency' | translate }}</span></div>
               </div>
-
-              @if (delta(); as dl) {
-                @if (dl.diff === 0) {
-                  <p class="rd-alert is-info"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.sim.same' | translate }}</p>
-                } @else {
-                  <p class="rd-alert is-warn">
-                    <i-tabler [name]="dl.diff > 0 ? 'trending-up' : 'trending-down'" class="icon-16" aria-hidden="true"></i-tabler>
-                    {{ (dl.diff > 0 ? 'd3.ride.screens.sim.up' : 'd3.ride.screens.sim.down') | translate: { amount: money(dl.diff < 0 ? -dl.diff : dl.diff), pct: percent(dl.pct) } }}
-                  </p>
-                }
-              } @else {
-                <p class="rd-alert is-info"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.sim.noDraft' | translate }}</p>
+              @if (!r.commissionRuleId) {
+                <p class="rd-alert is-info"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.sim.noCommissionRule' | translate }}</p>
               }
+
+              <div class="rd-card rs-card">
+                <div class="rs-card-head">
+                  <h3 class="rd-card-title">{{ 'd3.ride.screens.sim.fees.title' | translate }}</h3>
+                </div>
+                @if (r.hasFeeRule) {
+                  <dl class="rps-fees">
+                    <div>
+                      <dt>{{ 'd3.ride.screens.sim.fees.cancel' | translate }}</dt>
+                      <dd><span class="rps-money"><span class="ra-num">{{ money(r.cancelFeeHalalas) }}</span><app-ride-riyal></app-ride-riyal></span></dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'd3.ride.screens.sim.fees.cancelFree' | translate }}</dt>
+                      <dd>{{ minutes(r.cancelFreeMinutes) }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'd3.ride.screens.sim.fees.wait' | translate }}</dt>
+                      <dd>
+                        <span class="rps-money"><span class="ra-num">{{ money(r.waitPerMinuteHalalas) }}</span><app-ride-riyal></app-ride-riyal></span>
+                        <span class="rps-per">{{ 'd3.ride.screens.sim.fees.perMinute' | translate }}</span>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'd3.ride.screens.sim.fees.waitFree' | translate }}</dt>
+                      <dd>{{ minutes(r.waitFreeMinutes) }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'd3.ride.screens.sim.fees.waitMax' | translate }}</dt>
+                      <dd>{{ minutes(r.waitMaxMinutes) }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'd3.ride.screens.sim.fees.driverShare' | translate }}</dt>
+                      <dd><span class="ra-num">{{ 'd3.ride.screens.sim.fees.percent' | translate: { n: count(r.feeDriverSharePercent) } }}</span></dd>
+                    </div>
+                  </dl>
+                  <p class="rps-hint rps-fees-note">{{ 'd3.ride.screens.sim.fees.note' | translate }}</p>
+                } @else {
+                  <div class="rs-empty rps-nofee">
+                    <strong>{{ 'd3.ride.screens.sim.fees.none' | translate }}</strong>
+                    <span>{{ 'd3.ride.screens.sim.fees.noneText' | translate }}</span>
+                  </div>
+                }
+              </div>
             }
           }
         }

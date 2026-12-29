@@ -85,7 +85,7 @@
           </div>
         }
 
-        <!-- Counts: each one filters the map -->
+        <!-- Counts: each one filters the map (they are also its legend) -->
         <div class="rl-cards" role="group" [attr.aria-label]="'d3.ride.liveMap.cards.label' | translate">
           @for (c of cards(); track c.key) {
             <button type="button" class="rl-card" [attr.data-tone]="c.key" [class.is-on]="filter() === c.key"
@@ -95,32 +95,33 @@
                   <span class="rl-card-icon" aria-hidden="true"><i-tabler [name]="c.icon" class="icon-18"></i-tabler></span>
                   {{ 'd3.ride.liveMap.cards.' + c.key | translate }}
                 </span>
-                <i-tabler name="chevron-left" class="icon-16 rl-card-go rd-flip" aria-hidden="true"></i-tabler>
               </span>
               <span class="rl-card-bottom">
                 <strong class="rl-card-value">{{ c.value }}</strong>
                 <span class="rl-card-hint">{{ c.hint }}</span>
               </span>
+              @if (c.key === 'all' && trend(); as tr) {
+                <!-- Online captains since the page opened (built here from each answer). -->
+                <span class="rl-trend">
+                  <svg class="rl-spark" viewBox="0 0 100 30" role="img" [attr.aria-label]="'d3.ride.liveMap.cards.trendLabel' | translate">
+                    <polygon class="rl-spark-area" [attr.points]="tr.area"></polygon>
+                    <polyline class="rl-spark-line" [attr.points]="tr.points"></polyline>
+                    <circle [attr.cx]="tr.endX" [attr.cy]="tr.endY" r="2.4"></circle>
+                  </svg>
+                  <span class="rl-trend-text">
+                    {{ (tr.delta ? 'd3.ride.liveMap.cards.trend' : 'd3.ride.liveMap.cards.trendFlat') | translate: { delta: tr.delta, m: tr.minutes } }}
+                  </span>
+                </span>
+              }
             </button>
           }
         </div>
 
         <div class="rl-body">
-          <!-- Map -->
+          <!-- Map: nothing floats on it but its own controls and short notes -->
           <section #mapBox class="rl-map" [attr.aria-label]="'d3.ride.liveMap.map.label' | translate">
-            <app-ride-live-map-canvas [pins]="pins()" [selectedId]="selectedId()" [showNames]="showNames()"
+            <app-ride-live-map-canvas [pins]="pins()" [selectedId]="selectedId()" [showNames]="showNames()" [route]="dropoff()"
                                       [frameKey]="pointsKey()" (picked)="select($event)" (viewChanged)="onView($event)"></app-ride-live-map-canvas>
-
-            <!-- The legend filters the map too (same filter as the cards) -->
-            <div class="rl-legend" role="group" [attr.aria-label]="'d3.ride.liveMap.legend.label' | translate">
-              @for (k of legend; track k) {
-                <button type="button" [class]="'rl-chip is-' + k" [class.is-on]="filter() === k"
-                        [attr.aria-pressed]="filter() === k" (click)="setFilter(k)">
-                  <i aria-hidden="true"></i>{{ 'd3.ride.liveMap.legend.' + k | translate }}
-                  <span class="rl-chip-n">{{ summary()[k] }}</span>
-                </button>
-              }
-            </div>
 
             @if (page.totalCount === 0) {
               <div class="rl-empty" role="status">
@@ -149,10 +150,10 @@
             }
           </section>
 
-          <!-- Side panel -->
+          <!-- One side column: the chosen captain, or (nobody chosen) the captains and the zones -->
           <aside class="rl-side" aria-live="polite">
             @if (selected(); as d) {
-              <div class="rd-card rl-panel">
+              <div class="rd-card rl-panel rl-detail">
                 <div class="rl-panel-head">
                   <div class="rl-panel-titles">
                     @if (d.availability === 'busy' && d.currentTripId) {
@@ -185,36 +186,59 @@
                     </dl>
                   }
                 } @else {
-                <dl class="rl-rows">
+                  <!-- The car and its plate, printed the way a Saudi plate is -->
+                  <div class="rl-veh">
+                    <span class="rl-veh-text">
+                      <small>{{ 'd3.ride.liveMap.panel.car' | translate }}</small>
+                      <strong>{{ car(d) }}</strong>
+                      <small>{{ category(d) }}</small>
+                    </span>
+                    @if (plate(d); as p) {
+                      <span class="rl-plate" aria-hidden="true">
+                        <span class="rl-plate-ar">{{ p.arDigits }}</span><span class="rl-plate-ar is-letters">{{ p.arLetters }}</span>
+                        <span>{{ p.digits }}</span><span class="is-letters">{{ p.latinLetters }}</span>
+                        <span class="rl-plate-ksa">{{ 'd3.ride.liveMap.panel.plateCountry' | translate }}<br>KSA</span>
+                      </span>
+                      <span class="rd-sr">{{ 'd3.ride.liveMap.panel.plate' | translate }} {{ d.plateNumber }}</span>
+                    } @else {
+                      <span class="rl-plate-text">{{ d.plateNumber || '—' }}</span>
+                    }
+                  </div>
+
+                  <div class="rl-stats">
+                    <div class="rl-stat"><small>{{ 'd3.ride.liveMap.panel.zone' | translate }}</small><strong>{{ zoneOf(d) }}</strong></div>
+                    <div class="rl-stat"><small>{{ 'd3.ride.liveMap.panel.speed' | translate }}</small><strong>{{ speed(d) }}</strong></div>
+                    <div class="rl-stat is-wide"><small>{{ 'd3.ride.liveMap.panel.lastLocation' | translate }}</small><strong [class.is-warn]="d.isStale">{{ heard(d) }}</strong></div>
+                  </div>
+
                   @if (d.availability === 'busy') {
-                    <div><dt>{{ 'd3.ride.liveMap.panel.captain' | translate }}</dt><dd>{{ name(d) }}</dd></div>
-                    @if (trip(); as t) {
-                      @if (t.state === 'loading') {
-                        <div><dt>{{ 'd3.ride.liveMap.panel.rider' | translate }}</dt><dd><span class="rd-skel rl-skel-line"></span></dd></div>
-                      }
-                      @if (t.detail; as detail) {
-                        <div><dt>{{ 'd3.ride.liveMap.panel.rider' | translate }}</dt><dd>{{ detail.rider?.name || '—' }}</dd></div>
-                        <div><dt>{{ 'd3.ride.liveMap.panel.tripStatus' | translate }}</dt><dd>{{ tripStatus(detail) }}</dd></div>
-                        @if (fare(detail.trip.fareHalalas); as f) {
-                          <div><dt>{{ 'd3.ride.liveMap.panel.fare' | translate }}</dt><dd class="rl-ltr">{{ f }}<app-ride-riyal></app-ride-riyal></dd></div>
+                    <dl class="rl-rows rl-trip">
+                      @if (trip(); as t) {
+                        @if (t.state === 'loading') {
+                          <div><dt>{{ 'd3.ride.liveMap.panel.rider' | translate }}</dt><dd><span class="rd-skel rl-skel-line"></span></dd></div>
+                        }
+                        @if (t.detail; as detail) {
+                          <div><dt>{{ 'd3.ride.liveMap.panel.rider' | translate }}</dt><dd>{{ detail.rider?.name || '—' }}</dd></div>
+                          <div><dt>{{ 'd3.ride.liveMap.panel.tripStatus' | translate }}</dt><dd>{{ tripStatus(detail) }}</dd></div>
+                          @if (detail.trip.dropoffAddress) {
+                            <div><dt>{{ 'd3.ride.liveMap.panel.dropoff' | translate }}</dt><dd>{{ detail.trip.dropoffAddress }}</dd></div>
+                          }
+                          @if (etaMinutes(detail); as m) {
+                            <div><dt></dt><dd class="rl-eta">{{ 'd3.ride.liveMap.panel.eta' | translate: { n: m } }}</dd></div>
+                          }
+                          @if (fare(detail.trip.fareHalalas); as f) {
+                            <div><dt>{{ 'd3.ride.liveMap.panel.fare' | translate }}</dt><dd class="rl-ltr">{{ f }}<app-ride-riyal></app-ride-riyal></dd></div>
+                          }
                         }
                       }
-                    }
-                    <div><dt>{{ 'd3.ride.liveMap.panel.car' | translate }}</dt><dd>{{ car(d) }}</dd></div>
-                  } @else {
-                    <div><dt>{{ 'd3.ride.liveMap.panel.plate' | translate }}</dt><dd>{{ d.plateNumber || '—' }}</dd></div>
-                    <div><dt>{{ 'd3.ride.liveMap.panel.category' | translate }}</dt><dd>{{ category(d) }}</dd></div>
-                    <div><dt>{{ 'd3.ride.liveMap.panel.zone' | translate }}</dt><dd>{{ zoneOf(d) }}</dd></div>
-                    <div><dt>{{ 'd3.ride.liveMap.panel.speed' | translate }}</dt><dd>{{ speed(d) }}</dd></div>
+                    </dl>
                   }
-                  <div><dt>{{ 'd3.ride.liveMap.panel.lastLocation' | translate }}</dt><dd [class.is-warn]="d.isStale">{{ heard(d) }}</dd></div>
-                </dl>
 
-                @if (d.latitude === null) {
-                  <p class="rl-warn">{{ 'd3.ride.liveMap.panel.noLocationText' | translate }}</p>
-                } @else if (d.isStale) {
-                  <p class="rl-warn">{{ 'd3.ride.liveMap.panel.staleText' | translate: { n: staleSeconds() } }}</p>
-                }
+                  @if (d.latitude === null) {
+                    <p class="rl-warn">{{ 'd3.ride.liveMap.panel.noLocationText' | translate }}</p>
+                  } @else if (d.isStale) {
+                    <p class="rl-warn">{{ 'd3.ride.liveMap.panel.staleText' | translate: { n: staleSeconds() } }}</p>
+                  }
                 }
 
                 <div class="rl-actions">
@@ -224,13 +248,93 @@
                   <button type="button" class="rd-btn rd-btn-ghost" (click)="openCaptain(d.driverId)">{{ 'd3.ride.liveMap.panel.openCaptain' | translate }}</button>
                 </div>
               </div>
-            } @else {
-              <!-- Nobody chosen: the zones, busiest first, paged and searched by the relay (TAS-3861). -->
-              <div class="rd-card rl-panel">
-                <div class="rl-panel-titles">
-                  <h3 class="rl-panel-title">{{ 'd3.ride.liveMap.zones.title' | translate }}</h3>
-                  <span class="rl-panel-sub">{{ 'd3.ride.liveMap.zones.sub' | translate }}</span>
+            }
+
+            <!-- Kept on the page while a captain is chosen (hidden), so the list keeps its page and row -->
+            <div class="rd-card rl-panel rl-browse" [hidden]="!!selected()">
+              <div class="rl-tabs" role="tablist">
+                <button type="button" role="tab" class="rl-tab" [attr.aria-selected]="sideTab() === 'captains'" (click)="sideTab.set('captains')">
+                  {{ 'd3.ride.liveMap.list.title' | translate: { n: table() ? listTotal() : page.totalCount } }}
+                </button>
+                <button type="button" role="tab" class="rl-tab" [attr.aria-selected]="sideTab() === 'zones'" (click)="sideTab.set('zones')">
+                  {{ 'd3.ride.liveMap.zones.title' | translate }}
+                </button>
+              </div>
+
+              <!-- Captains of the current filter, 10 per page; a row shows the captain on the map. -->
+              <section class="rl-tab-body" role="tabpanel" [hidden]="sideTab() !== 'captains'" [attr.aria-label]="'d3.ride.liveMap.list.label' | translate">
+                <label class="rl-search is-compact">
+                  <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
+                  <span class="rd-sr">{{ 'd3.ride.liveMap.list.search' | translate }}</span>
+                  <input type="search" [value]="searchText()" [attr.maxlength]="searchMax"
+                         [placeholder]="'d3.ride.liveMap.list.search' | translate" (input)="onSearch($any($event.target).value)">
+                </label>
+
+                @if (rows().length) {
+                  <div class="rl-scroll" [class.is-loading]="tableLoading()" [attr.aria-busy]="tableLoading()">
+                    <table class="rl-table">
+                      <thead class="rd-sr">
+                        <tr>
+                          <th scope="col">{{ 'd3.ride.liveMap.list.cols.captain' | translate }}</th>
+                          <th scope="col">{{ 'd3.ride.liveMap.list.cols.heard' | translate }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (d of rows(); track d.driverId) {
+                          <tr [class.is-on]="selectedId() === d.driverId">
+                            <td>
+                              <button type="button" class="rl-row-btn" (click)="showOnMap(d.driverId)" [attr.aria-pressed]="selectedId() === d.driverId">
+                                <span class="rl-av" [attr.data-tone]="d.isStale ? 'stale' : d.availability" aria-hidden="true">{{ name(d).charAt(0) }}</span>
+                                <span class="rl-item-text"><strong>{{ name(d) }}</strong><span>{{ d.plateNumber || '—' }} · {{ category(d) }}</span></span>
+                              </button>
+                            </td>
+                            <td class="rl-row-meta">
+                              <span class="rl-item-heard" [class.is-warn]="d.isStale">
+                                {{ d.latitude === null ? ('d3.ride.liveMap.list.noLocation' | translate) : heard(d) }}
+                              </span>
+                              @if (d.currentTripId) {
+                                <button type="button" class="rl-trip-link" (click)="openTrip(d.currentTripId)"
+                                        [attr.aria-label]="'d3.ride.liveMap.panel.openTripRef' | translate: { ref: tripRef(d.currentTripId) }"
+                                        [attr.title]="'d3.ride.liveMap.panel.openTrip' | translate">
+                                  <span class="rl-ltr">#{{ tripRef(d.currentTripId) }}</span>
+                                  <i-tabler name="external-link" class="icon-14" aria-hidden="true"></i-tabler>
+                                </button>
+                              } @else {
+                                <span class="rl-item-zone">{{ zoneOf(d) }}</span>
+                              }
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                } @else {
+                  <p class="rd-muted rl-table-empty">{{ (searchText() ? 'd3.ride.liveMap.list.noMatch' : 'd3.ride.liveMap.list.empty') | translate }}</p>
+                }
+
+                <div class="rl-table-foot">
+                  <span>
+                    @if (rows().length) {
+                      {{ 'd3.ride.liveMap.list.range' | translate: { from: rowsFrom(), to: rowsTo(), total: listTotal() } }}
+                    }
+                  </span>
+                  @if (listPages() > 1) {
+                    <nav class="rl-pager" [attr.aria-label]="'d3.ride.liveMap.list.pager' | translate">
+                      <button type="button" class="rd-icon-btn" (click)="goListPage(listPage() - 1)" [disabled]="listPage() <= 1" [attr.aria-label]="'d3.ride.liveMap.list.prev' | translate">
+                        <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+                      </button>
+                      <span>{{ listPage() }} / {{ listPages() }}</span>
+                      <button type="button" class="rd-icon-btn" (click)="goListPage(listPage() + 1)" [disabled]="listPage() >= listPages()" [attr.aria-label]="'d3.ride.liveMap.list.next' | translate">
+                        <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+                      </button>
+                    </nav>
+                  }
                 </div>
+              </section>
+
+              <!-- The zones, busiest first, paged and searched by the relay (TAS-3861). -->
+              <section class="rl-tab-body" role="tabpanel" [hidden]="sideTab() !== 'zones'">
+                <span class="rl-panel-sub">{{ 'd3.ride.liveMap.zones.sub' | translate }}</span>
                 <label class="rl-search is-compact">
                   <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
                   <span class="rd-sr">{{ 'd3.ride.liveMap.zones.search' | translate }}</span>
@@ -272,98 +376,10 @@
                   <div><dt>{{ 'd3.ride.liveMap.zone.none' | translate }}</dt><dd>{{ summary().outsideZones }}</dd></div>
                   <div><dt>{{ 'd3.ride.liveMap.panel.noLocation' | translate }}</dt><dd>{{ summary().noLocation }}</dd></div>
                 </dl>
-              </div>
-            }
-
-            <p class="rl-hint">
-              <i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.liveMap.hint' | translate: { n: staleSeconds() } }}
-            </p>
+              </section>
+            </div>
           </aside>
         </div>
-
-        <!-- Captains of the current filter, 10 per page; a row shows the captain on the map. -->
-        <section class="rd-card rl-table-card" [attr.aria-label]="'d3.ride.liveMap.list.label' | translate">
-          <div class="rl-table-head">
-            <div class="rl-panel-titles">
-              <h3 class="rl-panel-title">{{ 'd3.ride.liveMap.list.title' | translate: { n: table() ? listTotal() : page.totalCount } }}</h3>
-              <span class="rl-panel-sub">{{ 'd3.ride.liveMap.list.sub' | translate }}</span>
-            </div>
-            <label class="rl-search">
-              <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
-              <span class="rd-sr">{{ 'd3.ride.liveMap.list.search' | translate }}</span>
-              <input type="search" [value]="searchText()" [attr.maxlength]="searchMax"
-                     [placeholder]="'d3.ride.liveMap.list.search' | translate" (input)="onSearch($any($event.target).value)">
-            </label>
-          </div>
-
-          @if (rows().length) {
-            <div class="rl-scroll" [class.is-loading]="tableLoading()" [attr.aria-busy]="tableLoading()">
-              <table class="rl-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{{ 'd3.ride.liveMap.list.cols.captain' | translate }}</th>
-                    <th scope="col">{{ 'd3.ride.liveMap.list.cols.status' | translate }}</th>
-                    <th scope="col">{{ 'd3.ride.liveMap.list.cols.heard' | translate }}</th>
-                    <th scope="col">{{ 'd3.ride.liveMap.list.cols.zone' | translate }}</th>
-                    <th scope="col">{{ 'd3.ride.liveMap.list.cols.car' | translate }}</th>
-                    <th scope="col">{{ 'd3.ride.liveMap.list.cols.trip' | translate }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (d of rows(); track d.driverId) {
-                    <tr [class.is-on]="selectedId() === d.driverId">
-                      <td>
-                        <button type="button" class="rl-row-btn" (click)="showOnMap(d.driverId)" [attr.aria-pressed]="selectedId() === d.driverId">
-                          <span class="rl-item-dot" [attr.data-tone]="d.isStale ? 'stale' : d.availability" aria-hidden="true"></span>
-                          <span class="rl-item-text"><strong>{{ name(d) }}</strong><span>{{ d.plateNumber || '—' }}</span></span>
-                        </button>
-                      </td>
-                      <td><span class="rl-status" [attr.data-tone]="d.availability"><i aria-hidden="true"></i>{{ 'd3.ride.liveMap.status.' + d.availability | translate }}</span></td>
-                      <td>
-                        <span class="rl-item-heard" [class.is-warn]="d.isStale">
-                          {{ d.latitude === null ? ('d3.ride.liveMap.list.noLocation' | translate) : heard(d) }}
-                        </span>
-                      </td>
-                      <td>{{ zoneOf(d) }}</td>
-                      <td><span class="rl-item-text"><strong class="is-light">{{ car(d) }}</strong><span>{{ category(d) }}</span></span></td>
-                      <td>
-                        @if (d.currentTripId) {
-                          <button type="button" class="rl-trip-link" (click)="openTrip(d.currentTripId)"
-                                  [attr.aria-label]="'d3.ride.liveMap.panel.openTripRef' | translate: { ref: tripRef(d.currentTripId) }"
-                                  [attr.title]="'d3.ride.liveMap.panel.openTrip' | translate">
-                            <span class="rl-ltr">#{{ tripRef(d.currentTripId) }}</span>
-                            <i-tabler name="external-link" class="icon-14" aria-hidden="true"></i-tabler>
-                          </button>
-                        } @else { — }
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          } @else {
-            <p class="rd-muted rl-table-empty">{{ (searchText() ? 'd3.ride.liveMap.list.noMatch' : 'd3.ride.liveMap.list.empty') | translate }}</p>
-          }
-
-          <div class="rl-table-foot">
-            <span>
-              @if (rows().length) {
-                {{ 'd3.ride.liveMap.list.range' | translate: { from: rowsFrom(), to: rowsTo(), total: listTotal() } }}
-              }
-            </span>
-            @if (listPages() > 1) {
-              <nav class="rl-pager" [attr.aria-label]="'d3.ride.liveMap.list.pager' | translate">
-                <button type="button" class="rd-icon-btn" (click)="goListPage(listPage() - 1)" [disabled]="listPage() <= 1" [attr.aria-label]="'d3.ride.liveMap.list.prev' | translate">
-                  <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
-                </button>
-                <span>{{ listPage() }} / {{ listPages() }}</span>
-                <button type="button" class="rd-icon-btn" (click)="goListPage(listPage() + 1)" [disabled]="listPage() >= listPages()" [attr.aria-label]="'d3.ride.liveMap.list.next' | translate">
-                  <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
-                </button>
-              </nav>
-            }
-          </div>
-        </section>
       }
     }
   </div>

@@ -225,6 +225,29 @@ describe('ComplaintService resolved outcome (BUG-4126)', () => {
     expect(service.mapTicketsOverviewItemToComplaint(host()).isFromDriver).toBeFalse();
     expect(service.mapTicketsOverviewItemToComplaint(client({ isFromDriver: true })).isFromDriver).toBeFalse();
   });
+
+  // BUG-5236: a worker's ticket comes back as ticketType "Merchant" with source ServiceApp (no isFromWorker).
+  it('a worker ticket in the resolved tab carries isFromWorker and its source label', () => {
+    const c = service.mapTicketsOverviewItemToComplaint(host({
+      ticketNumber: 'TK-20261229-96769812', closedBySelf: true,
+      source: 'ServiceApp', sourceName: ' عامل ', isFromDriver: false,
+    }));
+    expect(c.isFromWorker).toBeTrue();
+    expect(c.isFromDriver).toBeFalse();
+    expect(c.sourceName).toBe('عامل');
+    expect(c.type).toBe('host');
+    expect(c.resolvedOutcome).toBe('closedBySelf');
+    expect(service.mapTicketsOverviewItemToComplaint(host({ isFromWorker: true })).isFromWorker).toBeTrue();
+  });
+
+  it('host, captain, client and older responses are not marked as worker tickets', () => {
+    expect(service.mapTicketsOverviewItemToComplaint(host({ source: 'HostApp', sourceName: 'مضيف' })).isFromWorker).toBeFalse();
+    expect(service.mapTicketsOverviewItemToComplaint(host()).isFromWorker).toBeFalse();
+    const captain = service.mapTicketsOverviewItemToComplaint(host({ source: 'DriverApp', sourceName: 'كابتن', isFromDriver: true }));
+    expect(captain.isFromWorker).toBeFalse();
+    expect(captain.sourceName).toBe('كابتن');
+    expect(service.mapTicketsOverviewItemToComplaint(client({ source: 'ServiceApp' })).isFromWorker).toBeFalse();
+  });
 });
 
 // BUG-4107: a client ticket carries the client's user id (profile link) and phone, so

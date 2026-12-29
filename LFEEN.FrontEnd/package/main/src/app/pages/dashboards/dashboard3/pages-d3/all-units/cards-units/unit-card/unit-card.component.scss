@@ -284,7 +284,8 @@
 // ══ LIST VIEW ══
 .unit-card--list {
   display: grid;
-  grid-template-columns: 70px 1.6fr 1fr 1.2fr 130px 70px;
+  // Keep in sync with .units-list-table__header in cards-units (BUG-5237).
+  grid-template-columns: 70px 1.6fr 0.8fr 1.8fr 130px 70px;
   align-items: center;
   gap: 0 16px;
   padding: 0 22px;
@@ -362,9 +363,15 @@
     font-weight: 600;
     color: var(--d3-ink-500);
     min-width: 0;
+    // BUG-5237: two lines instead of one ~30-char line; the full text is in [title].
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.45;
   }
 
   .list-status-col {

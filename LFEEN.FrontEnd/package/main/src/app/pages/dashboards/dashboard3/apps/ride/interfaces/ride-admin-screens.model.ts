@@ -1,8 +1,7 @@
 /**
  * TAS-3674: the four admin screens added from the Figma sections (A-012, A-015, A-019, A-021).
- * The pages run on local sample data for now; the relay paths are known
- * (api/admin/ride/document-expiry, dispatch-monitor, pricing-rules/simulate, payment-settings) but
- * their answers are not read yet, so these shapes are the page's own and get mapped later.
+ * A-015 and A-021 still run on local sample data (their shapes are the page's own). A-012 and A-019
+ * read the relay since TAS-3728: their shapes follow the Ride API's answers.
  */
 
 // ── A-015 مراقبة التوزيع ─────────────────────────────────────────────────────
@@ -36,56 +35,97 @@ export interface RideDispatchMonitor {
   updatedAtUtc: string;
 }
 
-// ── A-012 انتهاء الوثائق ─────────────────────────────────────────────────────
+// ── A-012 انتهاء الوثائق (TAS-3728: GET api/admin/ride/document-expiry) ──────
 
-export type RideExpiryDocType = 'driving_license' | 'vehicle_registration' | 'vehicle_insurance' | 'national_id';
+/** The tracked document types (DriverDocumentTypes.Tracked); any other type is a 400 from the API. */
+export const RIDE_EXPIRY_DOC_TYPES = ['driving_license', 'vehicle_registration', 'vehicle_insurance', 'vehicle_inspection'] as const;
+export type RideExpiryDocType = (typeof RIDE_EXPIRY_DOC_TYPES)[number];
+
+/** A tab is a window: documents expiring on or before today + N days, the expired ones included. */
 export type RideExpiryBucket = 'expired' | 'within7' | 'within30';
+export const RIDE_EXPIRY_WINDOW_DAYS: Record<RideExpiryBucket, number> = { expired: 0, within7: 7, within30: 30 };
+
+export interface RideExpiryQuery {
+  /** 0..90. */
+  withinDays: number;
+  type?: RideExpiryDocType | null;
+  /** A service zone code. */
+  city?: string | null;
+  pageNumber?: number;
+  pageSize?: number;
+}
 
 export interface RideExpiringDocument {
-  id: string;
   driverId: string;
-  driverName: string;
-  zoneCode: string;
-  docType: RideExpiryDocType;
+  driverNameAr: string | null;
+  driverNameEn: string | null;
+  plateNumber: string | null;
+  /** The API's own key; a key the page doesn't know is shown as is. */
+  documentTypeKey: string;
   /** yyyy-mm-dd (Riyadh). */
   expiresOn: string;
-  lastReminderAtUtc: string | null;
-  /** The captain no longer gets new requests (an expired document). */
-  blockedForNewRequests: boolean;
-  /** The captain sent a renewal that waits for review. */
-  renewalPending: boolean;
+  /** Negative = expired that many days ago. */
+  daysLeft: number;
+  isExpired: boolean;
+  vehicleId: string | null;
+  /** A renewal was uploaded and waits for review. */
+  hasPendingRenewal: boolean;
+  /** Online or Busy right now. */
+  isOnline: boolean;
+  cityZoneCode: string | null;
 }
 
-export interface RideDocumentExpiry {
-  counts: Record<RideExpiryBucket, number> & { renewalsPending: number };
+export interface RideExpiryPage {
   items: RideExpiringDocument[];
+  pageNumber: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  /** Of the whole window (not the page): already expired. */
+  expiredCount: number;
+  /** Of the whole window: not yet expired. */
+  expiringSoonCount: number;
 }
 
-// ── A-019 محاكاة سعر رحلة ────────────────────────────────────────────────────
+// ── A-019 محاكاة سعر رحلة (TAS-3728: GET api/admin/ride/pricing-rules/simulate) ─
 
-export interface RidePriceSimulationInput {
-  from: string;
-  to: string;
+export interface RideLatLng { lat: number; lng: number }
+
+export interface RideFareSimulationInput {
+  pickup: RideLatLng;
+  dropoff: RideLatLng;
+  categoryKey: string;
+}
+
+/** The pricing, commission and fee rules in force now; nothing is saved (no quote, no trip). */
+export interface RideFareSimulation {
   zoneCode: string;
   categoryKey: string;
-  /** yyyy-mm-ddThh:mm (Riyadh). */
-  at: string;
-}
-
-export type RidePriceLineKey = 'baseFare' | 'distance' | 'time' | 'minimumTopUp' | 'airportFee' | 'total' | 'commission';
-
-export interface RidePriceBreakdown {
-  version: number;
-  lines: Record<RidePriceLineKey, number>;
-  commissionRate: number;
-}
-
-export interface RidePriceSimulation {
-  distanceKm: number;
-  durationMin: number;
-  published: RidePriceBreakdown;
-  /** null = no draft waits; only the published version is shown. */
-  draft: RidePriceBreakdown | null;
+  distanceMeters: number;
+  durationSeconds: number;
+  /** The map failed: a straight-line estimate, said so on the page. */
+  isRouteEstimate: boolean;
+  baseFareHalalas: number;
+  distanceHalalas: number;
+  timeHalalas: number;
+  /** The minimum fare replaced the sum of the three lines. */
+  minimumApplied: boolean;
+  /** VAT included. */
+  fareHalalas: number;
+  /** null = no commission rule runs for this zone + category. */
+  commissionRuleId: string | null;
+  commissionHalalas: number;
+  driverNetHalalas: number;
+  fareExcludingVatHalalas: number;
+  vatHalalas: number;
+  /** false = no cancellation / waiting fee rule; every fee figure is then 0. */
+  hasFeeRule: boolean;
+  cancelFeeHalalas: number;
+  cancelFreeMinutes: number;
+  waitPerMinuteHalalas: number;
+  waitFreeMinutes: number;
+  waitMaxMinutes: number;
+  feeDriverSharePercent: number;
 }
 
 // ── A-021 إعدادات الدفع ──────────────────────────────────────────────────────

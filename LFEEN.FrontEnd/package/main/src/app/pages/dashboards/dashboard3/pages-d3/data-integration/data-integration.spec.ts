@@ -9,7 +9,7 @@ import { DataMigrationRequestsService, fileNameOf } from '../../services/data-mi
 import { DataImportProfilesService } from '../../services/data-import-profiles.service';
 import {
   MigrationRequest, migrationActions, migrationStatusQuery, normalizeMigrationPage, normalizeProfileDetail,
-  normalizeReport, normalizeRequest, sameAdmin,
+  normalizeProfilePage, normalizeReport, normalizeRequest, profileAccountLabel, profileFieldName, sameAdmin,
 } from './data-integration.model';
 import { dataIntegrationErrorMessage } from './data-integration-errors';
 
@@ -136,6 +136,42 @@ describe('data integration model (TAS-3900)', () => {
     expect(d.profile.scope).toBe('platform');
     expect(d.profile.isActive).toBeFalse();
     expect(d.mapping[0].fieldName).toBe('رقم الجوال');
+  });
+
+  describe('TAS-4095: account name and field names in the request language', () => {
+    it('reads accountName on the list and the details; blank → null', () => {
+      const page = normalizeProfilePage({ data: { items: [
+        { id: 'p1', scope: 'account', accountId: 'a1', accountName: 'شقق الريم' },
+        { id: 'p2', scope: 'platform', accountId: null, accountName: null },
+        { id: 'p3', scope: 'account', accountId: 'a3', accountName: '  ' },
+      ], totalCount: 3 } }, 20);
+      expect(page.items.map(p => p.accountName)).toEqual(['شقق الريم', null, null]);
+      expect(normalizeProfileDetail({ data: { profile: { id: 'p1', accountName: 'Al Reem' }, mapping: [] } }).profile.accountName)
+        .toBe('Al Reem');
+    });
+
+    it('shows the name, «عامة» for a general mapping, the id only when an account mapping has no name yet', () => {
+      expect(profileAccountLabel({ scope: 'account', accountId: 'a1', accountName: 'شقق الريم' }))
+        .toEqual({ kind: 'name', text: 'شقق الريم' });
+      expect(profileAccountLabel({ scope: 'platform', accountId: null, accountName: null })).toEqual({ kind: 'general' });
+      expect(profileAccountLabel({ scope: 'account', accountId: 'a1', accountName: null })).toEqual({ kind: 'id', text: 'a1' });
+      expect(profileAccountLabel({ scope: 'account', accountId: null, accountName: null })).toEqual({ kind: 'none' });
+    });
+
+    it('shows fieldName as the server sent it, «تجاهل» and «ملاحظة» included', () => {
+      const d = normalizeProfileDetail({ data: { profile: { id: 'p1' }, mapping: [
+        { title: 'Mobile', fieldKey: 'customer.phone', fieldName: 'Mobile number' },
+        { title: 'X', fieldKey: 'ignore', fieldName: 'تجاهل' },
+        { title: 'Remarks', fieldKey: 'note', fieldName: 'ملاحظة' },
+      ] } });
+      expect(d.mapping.map(profileFieldName)).toEqual(['Mobile number', 'تجاهل', 'ملاحظة']);
+    });
+
+    it('an older relay (no name, or the key echoed): the screen\'s own words for ignore / note, the key otherwise', () => {
+      expect(profileFieldName({ title: 'X', fieldKey: 'ignore', fieldName: 'ignore' })).toBeNull();
+      expect(profileFieldName({ title: 'X', fieldKey: 'note', fieldName: '' })).toBeNull();
+      expect(profileFieldName({ title: 'X', fieldKey: 'unit.size', fieldName: 'unit.size' })).toBe('unit.size');
+    });
   });
 
   it('takes the download name from Content-Disposition', () => {

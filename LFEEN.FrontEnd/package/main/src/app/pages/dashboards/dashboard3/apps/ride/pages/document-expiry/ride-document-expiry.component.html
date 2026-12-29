@@ -4,164 +4,174 @@
       <div class="rs-titles">
         <div class="rs-title-row">
           <h2 class="rs-title">{{ 'd3.ride.screens.expiry.title' | translate }}</h2>
-          @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.screens.localData' | translate }}</span> }
         </div>
         <p class="rs-sub">{{ 'd3.ride.screens.expiry.subtitle' | translate }}</p>
       </div>
     </header>
 
-    @if (status() === 'loading') {
-      <div class="rs-skeleton" aria-hidden="true">
-        <div class="ra-kpis">@for (i of [1, 2, 3, 4]; track i) { <span class="rd-skel rs-skel-card"></span> }</div>
-        <span class="rd-skel rs-skel-table"></span>
-      </div>
-    } @else if (status() === 'error') {
-      <div class="rd-card rd-blocker" role="alert">
-        <span class="rd-blocker-icon" data-tone="error" aria-hidden="true"><i-tabler name="alert-triangle" class="icon-24"></i-tabler></span>
-        <h2>{{ 'd3.ride.screens.error.title' | translate }}</h2>
-        <p>{{ 'd3.ride.screens.error.text' | translate }}</p>
-        <button type="button" class="rd-btn" (click)="load()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.retry' | translate }}</button>
-      </div>
-    } @else {
-      <div class="ra-kpis">
+    @if (kpis().length) {
+      <div class="ra-kpis rde-kpis">
         @for (k of kpis(); track k.key) {
-          @if (k.bucket) {
-            <button type="button" class="rs-kpi" [class]="k.tone" [attr.aria-pressed]="bucket() === k.bucket" (click)="setBucket(k.bucket)">
-              <span class="rs-kpi-top">
-                {{ 'd3.ride.screens.expiry.kpi.' + k.key | translate }}
-                <span class="rs-kpi-icon" aria-hidden="true"><i-tabler [name]="k.icon" class="icon-16"></i-tabler></span>
-              </span>
-              <strong class="rs-kpi-value ra-num">{{ count(k.n) }}</strong>
-            </button>
-          } @else {
-            <div class="rs-kpi">
-              <span class="rs-kpi-top">
-                {{ 'd3.ride.screens.expiry.kpi.' + k.key | translate }}
-                <span class="rs-kpi-icon" aria-hidden="true"><i-tabler [name]="k.icon" class="icon-16"></i-tabler></span>
-              </span>
-              <strong class="rs-kpi-value ra-num">{{ count(k.n) }}</strong>
-            </div>
-          }
+          <button type="button" class="rs-kpi" [class]="k.tone" [attr.aria-pressed]="bucket() === k.bucket" (click)="setBucket(k.bucket)">
+            <span class="rs-kpi-top">
+              {{ 'd3.ride.screens.expiry.kpi.' + k.key | translate }}
+              <span class="rs-kpi-icon rde-icon" [attr.data-tone]="k.iconTone" aria-hidden="true"><i-tabler [name]="k.icon" class="icon-16"></i-tabler></span>
+            </span>
+            <strong class="rs-kpi-value ra-num">{{ count(k.n) }}</strong>
+          </button>
         }
       </div>
+    }
 
-      <section class="rd-card rs-card" [attr.aria-label]="'d3.ride.screens.expiry.listLabel' | translate">
-        <div class="rs-card-head">
-          <div class="rs-tabs" role="tablist" [attr.aria-label]="'d3.ride.screens.expiry.listLabel' | translate" (keydown)="onTabKey($event)">
-            @for (b of buckets; track b) {
-              <button type="button" role="tab" class="rs-tab" [attr.data-bucket]="b" [attr.aria-selected]="bucket() === b"
-                      [attr.tabindex]="bucket() === b ? 0 : -1" aria-controls="rde-panel" (click)="setBucket(b)">
-                {{ 'd3.ride.screens.expiry.tab.' + b | translate }}
-                <span class="rs-count" [class.is-red]="b === 'expired' && !!data()?.counts?.expired">{{ count(data()?.counts?.[b] ?? 0) }}</span>
+    <section class="rd-card rs-card" [attr.aria-label]="'d3.ride.screens.expiry.listLabel' | translate">
+      <div class="rs-card-head">
+        <div class="rs-tabs" role="tablist" [attr.aria-label]="'d3.ride.screens.expiry.listLabel' | translate" (keydown)="onTabKey($event)">
+          @for (b of buckets; track b) {
+            <button type="button" role="tab" class="rs-tab" [attr.data-bucket]="b" [attr.aria-selected]="bucket() === b"
+                    [attr.tabindex]="bucket() === b ? 0 : -1" aria-controls="rde-panel" (click)="setBucket(b)">
+              {{ 'd3.ride.screens.expiry.tab.' + b | translate }}
+              @if (counts(); as c) {
+                <span class="rs-count" [class.is-red]="b === 'expired' && !!c.tabs.expired">{{ count(c.tabs[b]) }}</span>
+              }
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="ra-filters">
+        <!-- Pills that open a menu, like the captains, pricing and commission pages (not the browser's own select). -->
+        @if (zones().length) {
+          <button type="button" class="rt-pill rt-pill-sm" data-filter-pill="zone" [class.is-set]="!!zone()" [matMenuTriggerFor]="zoneMenu">
+            <i-tabler name="map-pin" class="icon-16" aria-hidden="true"></i-tabler>
+            <span class="rt-pill-caption">{{ 'd3.ride.screens.expiry.zone' | translate }}:</span>
+            <span>{{ zone() ? zoneName(zone()) : ('d3.ride.screens.expiry.allZones' | translate) }}</span>
+            <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+          </button>
+          <mat-menu #zoneMenu="matMenu" class="rt-menu-panel is-scroll" xPosition="before">
+            <button mat-menu-item class="rt-menu-item" (click)="setZone('')">
+              <span class="rt-menu-text">{{ 'd3.ride.screens.expiry.allZones' | translate }}</span>
+              @if (!zone()) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+            </button>
+            @for (z of zones(); track z.code) {
+              <button mat-menu-item class="rt-menu-item" (click)="setZone(z.code)">
+                <span class="rt-menu-text">{{ zoneName(z.code) }}</span>
+                @if (zone() === z.code) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
               </button>
             }
-          </div>
-        </div>
-
-        <div class="ra-filters">
-          <div class="ra-search">
-            <label for="rde-search" class="rd-sr">{{ 'd3.ride.screens.expiry.search' | translate }}</label>
-            <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
-            <input id="rde-search" type="search" class="ra-input" [value]="query()" (input)="query.set($any($event.target).value)"
-                   maxlength="60" autocomplete="off" [placeholder]="'d3.ride.screens.expiry.search' | translate">
-          </div>
-          <label class="rd-sr" for="rde-zone">{{ 'd3.ride.screens.expiry.zone' | translate }}</label>
-          <select id="rde-zone" class="ra-select" [value]="zone()" (change)="zone.set($any($event.target).value)">
-            <option value="">{{ 'd3.ride.screens.expiry.allZones' | translate }}</option>
-            @for (z of zones(); track z.code) { <option [value]="z.code" [selected]="zone() === z.code">{{ zoneName(z.code) }}</option> }
-          </select>
-          <label class="rd-sr" for="rde-type">{{ 'd3.ride.screens.expiry.docType' | translate }}</label>
-          <select id="rde-type" class="ra-select" [value]="docType()" (change)="docType.set($any($event.target).value)">
-            <option value="">{{ 'd3.ride.screens.expiry.allDocs' | translate }}</option>
-            @for (t of docTypes; track t) { <option [value]="t" [selected]="docType() === t">{{ 'd3.ride.screens.expiry.doc.' + t | translate }}</option> }
-          </select>
-          @if (hasFilters()) {
-            <button type="button" class="rd-btn rd-btn-sm rd-btn-link" (click)="clearFilters()">{{ 'd3.ride.screens.clearFilters' | translate }}</button>
-          }
-          <button type="button" class="rd-btn rd-btn-ghost" (click)="askRemindAll()" [disabled]="!rows().length || !!sending()">
-            @if (sending() === 'all') { <span class="rd-spinner is-dark" aria-hidden="true"></span> } @else { <i-tabler name="bell" class="icon-16" aria-hidden="true"></i-tabler> }
-            {{ 'd3.ride.screens.expiry.remindAll' | translate }}
+          </mat-menu>
+        }
+        <button type="button" class="rt-pill rt-pill-sm" data-filter-pill="type" [class.is-set]="!!docType()" [matMenuTriggerFor]="typeMenu">
+          <i-tabler name="file-text" class="icon-16" aria-hidden="true"></i-tabler>
+          <span class="rt-pill-caption">{{ 'd3.ride.screens.expiry.docType' | translate }}:</span>
+          <span>{{ docType() ? docLabel(docType()) : ('d3.ride.screens.expiry.allDocs' | translate) }}</span>
+          <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+        </button>
+        <mat-menu #typeMenu="matMenu" class="rt-menu-panel" xPosition="before">
+          <button mat-menu-item class="rt-menu-item" (click)="setDocType('')">
+            <span class="rt-menu-text">{{ 'd3.ride.screens.expiry.allDocs' | translate }}</span>
+            @if (!docType()) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
           </button>
-        </div>
-
-        <div id="rde-panel" role="tabpanel">
-          @if (rows().length) {
-            <div class="rs-scroll">
-              <table class="rs-table rde-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{{ 'd3.ride.screens.expiry.col.captain' | translate }}</th>
-                    <th scope="col">{{ 'd3.ride.screens.expiry.col.document' | translate }}</th>
-                    <th scope="col">{{ 'd3.ride.screens.expiry.col.expires' | translate }}</th>
-                    <th scope="col">{{ 'd3.ride.screens.expiry.col.lastReminder' | translate }}</th>
-                    <th scope="col">{{ 'd3.ride.screens.expiry.col.requests' | translate }}</th>
-                    <th scope="col"><span class="rd-sr">{{ 'd3.ride.screens.expiry.col.actions' | translate }}</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (d of rows(); track d.id) {
-                    <tr [class.is-open]="d.blockedForNewRequests">
-                      <td>
-                        <span class="rs-stack"><strong>{{ d.driverName }}</strong><span>{{ zoneName(d.zoneCode) }}</span></span>
-                      </td>
-                      <td>
-                        <span class="rs-stack">
-                          <strong>{{ 'd3.ride.screens.expiry.doc.' + d.docType | translate }}</strong>
-                          @if (d.renewalPending) { <span>{{ 'd3.ride.screens.expiry.renewalPending' | translate }}</span> }
-                        </span>
-                      </td>
-                      <td>
-                        <span class="rs-stack"><strong class="ra-num">{{ day(d.expiresOn) }}</strong><span>{{ relative(d.expiresOn) }}</span></span>
-                      </td>
-                      <td [attr.title]="remindedTitle(d.lastReminderAtUtc)">{{ reminded(d.lastReminderAtUtc) }}</td>
-                      <td>
-                        @if (d.blockedForNewRequests) {
-                          <span class="rd-pill is-bad">{{ 'd3.ride.screens.expiry.blocked' | translate }}</span>
-                        } @else {
-                          <span class="rd-pill is-ok">{{ 'd3.ride.screens.expiry.receiving' | translate }}</span>
-                        }
-                      </td>
-                      <td>
-                        <div class="rs-row-actions">
-                          <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="remindOne(d)" [disabled]="!!sending()"
-                                  [attr.aria-label]="('d3.ride.screens.expiry.remind' | translate) + ' — ' + d.driverName">
-                            @if (sending() === d.id) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
-                            {{ 'd3.ride.screens.expiry.remind' | translate }}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-            <div class="rs-foot"><span>{{ plural('shown', rows().length) }}</span></div>
-          } @else {
-            <div class="rs-empty">
-              <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="file-check" class="icon-24"></i-tabler></span>
-              <strong>{{ (hasFilters() ? 'd3.ride.screens.expiry.empty.filtered' : 'd3.ride.screens.expiry.empty.' + bucket()) | translate }}</strong>
-              @if (hasFilters()) {
-                <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="clearFilters()">{{ 'd3.ride.screens.clearFilters' | translate }}</button>
-              }
-            </div>
+          @for (t of docTypes; track t) {
+            <button mat-menu-item class="rt-menu-item" (click)="setDocType(t)">
+              <span class="rt-menu-text">{{ docLabel(t) }}</span>
+              @if (docType() === t) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+            </button>
           }
-        </div>
-      </section>
+        </mat-menu>
+        @if (hasFilters()) {
+          <button type="button" class="rd-btn rd-btn-sm rd-btn-link" (click)="clearFilters()">{{ 'd3.ride.screens.clearFilters' | translate }}</button>
+        }
+      </div>
+      <p class="rde-hint">{{ 'd3.ride.screens.expiry.tabHint' | translate }}</p>
 
-      <p class="rd-alert is-warn"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.expiry.note' | translate }}</p>
-    }
+      <div id="rde-panel" role="tabpanel">
+        @if (status() === 'loading') {
+          <span class="rd-skel rs-skel-table" aria-hidden="true"></span>
+        } @else if (status() === 'error') {
+          <div class="rd-blocker" role="alert">
+            <span class="rd-blocker-icon" data-tone="error" aria-hidden="true"><i-tabler name="alert-triangle" class="icon-24"></i-tabler></span>
+            <h2>{{ 'd3.ride.screens.error.title' | translate }}</h2>
+            <p>{{ 'd3.ride.screens.error.text' | translate }}</p>
+            <button type="button" class="rd-btn" (click)="load()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.retry' | translate }}</button>
+          </div>
+        } @else if (rows().length) {
+          <div class="rs-scroll">
+            <table class="rs-table rde-table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'd3.ride.screens.expiry.col.captain' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.screens.expiry.col.document' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.screens.expiry.col.expires' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.screens.expiry.col.online' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (d of rows(); track d.driverId + d.documentTypeKey + (d.vehicleId ?? '') + d.expiresOn) {
+                  <tr [class.is-open]="d.isExpired">
+                    <td>
+                      <span class="rs-stack">
+                        <strong>{{ driverName(d) }}</strong>
+                        <span>
+                          {{ zoneName(d.cityZoneCode) || ('d3.ride.screens.expiry.noCity' | translate) }}
+                          @if (d.plateNumber) { · <bdi class="ra-num">{{ d.plateNumber }}</bdi> }
+                        </span>
+                      </span>
+                    </td>
+                    <td>
+                      <span class="rs-stack">
+                        <strong>{{ docLabel(d.documentTypeKey) }}</strong>
+                        @if (d.hasPendingRenewal) {
+                          <span><span class="rd-pill is-warn">{{ 'd3.ride.screens.expiry.renewalPending' | translate }}</span></span>
+                        }
+                      </span>
+                    </td>
+                    <td>
+                      <span class="rs-stack">
+                        <strong class="ra-num">{{ day(d.expiresOn) }}</strong>
+                        <span>
+                          @if (d.isExpired) { <span class="rd-pill is-bad">{{ 'd3.ride.screens.expiry.expired' | translate }}</span> }
+                          {{ relative(d) }}
+                        </span>
+                      </span>
+                    </td>
+                    <td>
+                      @if (d.isOnline) {
+                        <span class="rd-pill is-ok">{{ 'd3.ride.screens.expiry.online' | translate }}</span>
+                      } @else {
+                        <span class="rde-offline">{{ 'd3.ride.screens.expiry.offline' | translate }}</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="rs-foot rde-foot">
+            <span>{{ plural('total', page()?.totalCount ?? 0) }}</span>
+            @if (totalPages() > 1) {
+              <nav class="rde-pager" [attr.aria-label]="'d3.ride.screens.expiry.pager' | translate">
+                <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="goToPage(pageNumber() - 1)" [disabled]="pageNumber() <= 1">
+                  {{ 'd3.ride.screens.expiry.prev' | translate }}
+                </button>
+                <span class="ra-num" aria-live="polite">{{ 'd3.ride.screens.expiry.pageOf' | translate: { page: count(pageNumber()), pages: count(totalPages()) } }}</span>
+                <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="goToPage(pageNumber() + 1)" [disabled]="pageNumber() >= totalPages()">
+                  {{ 'd3.ride.screens.expiry.next' | translate }}
+                </button>
+              </nav>
+            }
+          </div>
+        } @else {
+          <div class="rs-empty">
+            <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="file-check" class="icon-24"></i-tabler></span>
+            <strong>{{ (hasFilters() ? 'd3.ride.screens.expiry.empty.filtered' : 'd3.ride.screens.expiry.empty.' + bucket()) | translate }}</strong>
+            @if (hasFilters()) {
+              <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="clearFilters()">{{ 'd3.ride.screens.clearFilters' | translate }}</button>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+    <p class="rd-alert is-warn"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.expiry.note' | translate }}</p>
   </div>
 </section>
-
-@if (confirmAll()) {
-  <div class="rd-scrim" (click)="confirmAll.set(false)"></div>
-  <div class="rd-dialog ra-confirm" role="alertdialog" aria-modal="true" aria-labelledby="rde-confirm-title" aria-describedby="rde-confirm-body" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
-    <span class="ra-confirm-icon" aria-hidden="true"><i-tabler name="bell" class="icon-20"></i-tabler></span>
-    <h2 id="rde-confirm-title">{{ plural('confirm.title', rows().length) }}</h2>
-    <p id="rde-confirm-body">{{ 'd3.ride.screens.expiry.confirm.body' | translate }}</p>
-    <div class="rd-dialog-actions">
-      <button type="button" class="rd-btn rd-btn-ghost" (click)="confirmAll.set(false)" cdkFocusInitial>{{ 'd3.ride.screens.cancel' | translate }}</button>
-      <button type="button" class="rd-btn" (click)="remindAll()">{{ 'd3.ride.screens.expiry.confirm.cta' | translate }}</button>
-    </div>
-  </div>
-}

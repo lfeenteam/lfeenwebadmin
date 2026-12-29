@@ -78,7 +78,8 @@
         <span>{{ 'd3.cancellationRefunds.layout.guestListing' | translate }}</span>
         <span>{{ 'd3.cancellationRefunds.layout.kind' | translate }}</span>
         <span>{{ 'd3.cancellationRefunds.layout.sinceCancelShort' | translate }}</span>
-        <span class="crx-end">{{ 'd3.cancellationRefunds.table.amount' | translate }}</span>
+        <span class="crx-end">{{ 'd3.cancellationRefunds.table.held' | translate }}</span>
+        <span class="crx-end">{{ 'd3.cancellationRefunds.table.refundDue' | translate }}</span>
         <span></span>
       </div>
 
@@ -116,7 +117,10 @@
 
             <span class="crx-age" [class.is-old]="ageDays(row) > 14">{{ 'd3.cancellationRefunds.layout.days' | appPlural: ageDays(row) }}</span>
 
-            <strong class="crx-amount cr-amount">{{ fmtAmountValue(row) }}
+            <strong class="crx-amount cr-amount">
+                <!-- The column heading is hidden on narrow screens, so the cell names itself there. -->
+                <small class="crx-cap">{{ 'd3.cancellationRefunds.table.held' | translate }}</small>
+                {{ fmtAmountValue(row) }}
                 @if (isSar(row)) {
                   <span class="currency-icon" [class.currency-icon-en]="currencyIconEn"
                     [style.-webkit-mask-image]="'url(' + currencyIconSrc + ')'"
@@ -124,6 +128,24 @@
                     role="img" [attr.aria-label]="'d3.cancellationRefunds.currencySar' | translate"></span>
                 } @else {
                   <span class="cr-currency">{{ row.currencyCode }}</span>
+                }</strong>
+
+            <!-- TAS-3888: what the guest is owed after the cancellation fee — the most "mark resolved" accepts. -->
+            <strong class="crx-due cr-amount">
+                <small class="crx-cap">{{ 'd3.cancellationRefunds.table.refundDue' | translate }}</small>
+                @if (hasRefundDue(row)) {
+                  {{ fmtDueValue(row) }}
+                  @if (isSar(row)) {
+                    <span class="currency-icon" [class.currency-icon-en]="currencyIconEn"
+                      [style.-webkit-mask-image]="'url(' + currencyIconSrc + ')'"
+                      [style.mask-image]="'url(' + currencyIconSrc + ')'"
+                      role="img" [attr.aria-label]="'d3.cancellationRefunds.currencySar' | translate"></span>
+                  } @else {
+                    <span class="cr-currency">{{ row.currencyCode }}</span>
+                  }
+                } @else {
+                  <!-- Not sent yet (backend not deployed): don't guess. -->
+                  <span class="crx-none">—</span>
                 }</strong>
 
             <span class="crx-acts">

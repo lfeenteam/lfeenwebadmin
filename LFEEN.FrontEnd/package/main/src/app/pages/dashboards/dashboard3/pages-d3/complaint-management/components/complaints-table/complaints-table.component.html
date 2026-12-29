@@ -107,6 +107,11 @@
               <span class="type-badge type-driver">
                 {{ c.sourceName || ('d3.complaints.hostFilters.source.driver' | translate) }}
               </span>
+            } @else if (c.isFromWorker) {
+              <!-- BUG-5236: a worker's (ServiceApp) ticket is also "Merchant" in the API. -->
+              <span class="type-badge type-worker">
+                {{ c.sourceName || ('d3.complaints.hostFilters.source.worker' | translate) }}
+              </span>
             } @else {
               <span class="type-badge" [class.type-customer]="c.type === 'customer'" [class.type-host]="c.type === 'host'">
                 {{ (c.type === 'customer' ? 'd3.complaints.table.typeClient' : 'd3.complaints.table.typeMerchant') | translate }}

@@ -1,134 +1,212 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
+import { Subscription } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { RidePriceLineKey, RidePriceSimulation, RidePriceSimulationInput } from '../../interfaces/ride-admin-screens.model';
-import {
-  RIDE_ADMIN_SCREENS_LOCAL_DATA, RideAdminScreensApi, RideScreenError, RideScreenOption,
-} from '../../services/ride-admin-screens.service';
-import { fmtNumber, fmtPercent } from '../../utils/ride-admin-screens-format';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { RideFareSimulation, RideFareSimulationInput, RideLatLng } from '../../interfaces/ride-admin-screens.model';
+import { RideSimPointKind, RideSimPointMapComponent } from './ride-sim-point-map.component';
+import { RideRiyalComponent } from '../../components/ride-riyal.component';
+import { RidePricingOption } from '../../interfaces/ride-pricing.model';
+import { RideFareSimulationApi } from '../../services/ride-fare-simulation.service';
+import { parseLatLng, rideErrorCode } from '../../utils/ride-admin-screens-normalize';
+import { fmtNumber } from '../../utils/ride-admin-screens-format';
 
-type Status = 'idle' | 'calculating' | 'ready' | 'routeFailed' | 'error';
+type Status = 'idle' | 'calculating' | 'ready' | 'error';
 
-/** The breakdown rows in the design's order; a zero minimum top-up / airport fee is left out. */
-const LINES: RidePriceLineKey[] = ['baseFare', 'distance', 'time', 'minimumTopUp', 'airportFee', 'total', 'commission'];
-const OPTIONAL: RidePriceLineKey[] = ['minimumTopUp', 'airportFee'];
+/** Why a simulation gave no price, in the words the page shows (the API's error codes). */
+export type RideSimulationFailure = 'zone' | 'fare' | 'category' | 'invalid' | 'empty' | 'failed';
 
-/** Now in Riyadh, as a datetime-local value. */
-function riyadhNow(): string {
-  return new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 16);
-}
+const FAILURES: Record<string, RideSimulationFailure> = {
+  ZONE_NOT_COVERED: 'zone',
+  FARE_NOT_AVAILABLE: 'fare',
+  CATEGORY_NOT_AVAILABLE: 'category',
+  VALIDATION_ERROR: 'invalid',
+};
+
+/** Used only when the categories list can't be read (it needs RideZones.View). */
+const FALLBACK_CATEGORY: RidePricingOption = { code: 'economy', nameAr: 'اقتصادي', nameEn: 'Economy' };
+
+/** A ready trip inside Riyadh (Olaya → Al Malqa), so the page can be tried without a map. */
+export const RIDE_SIM_SAMPLE = { pickup: '24.6907, 46.6852', dropoff: '24.8106, 46.6106' } as const;
+
+interface SimForm { pickup: string; dropoff: string; categoryKey: string }
 
 /**
- * TAS-3674 (A-019) «محاكاة سعر رحلة»: one trip priced by the published pricing version and by the
- * draft waiting for approval, side by side, with the change in riyals and percent. Nothing is
- * saved. A failed route gives no price at all (no made-up number). The negotiation limits of the
- * design (lowest rider offer, highest captain offer) belong to «اقترح سعرك» (TAS-3832).
+ * TAS-3674 / TAS-3728 (A-019) «محاكاة سعر رحلة»: one trip priced by the rules in force now, read from
+ * api/admin/ride/pricing-rules/simulate: the fare (pricing rule, TAS-3460), the commission, VAT and the
+ * captain's net (commission rule, TAS-3683), and the cancellation / waiting fee rule (TAS-3685). The zone
+ * comes from the pickup point. Nothing is saved: no fare quote, no trip. No price is ever made up: an
+ * answer with no fare, or an error, shows why instead.
  */
 @Component({
   selector: 'app-ride-price-simulation',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule],
+  imports: [TranslateModule, TablerIconsModule, MatMenuModule, RideSimPointMapComponent, RideRiyalComponent],
   templateUrl: './ride-price-simulation.component.html',
   styleUrls: ['../safety/ride-safety.component.scss', './ride-price-simulation.component.scss'],
 })
 export class RidePriceSimulationComponent implements OnInit {
-  private api = inject(RideAdminScreensApi);
+  private api = inject(RideFareSimulationApi);
   private translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
 
   private readonly lang = toSignal(this.translate.onLangChange.pipe(map((e) => e.lang)), { initialValue: this.translate.currentLang });
 
-  readonly localData = RIDE_ADMIN_SCREENS_LOCAL_DATA;
-  readonly zones = signal<RideScreenOption[]>([]);
-  readonly categories = signal<RideScreenOption[]>([]);
+  readonly pointKinds: RideSimPointKind[] = ['pickup', 'dropoff'];
+  readonly zones = signal<RidePricingOption[]>([]);
+  readonly categories = signal<RidePricingOption[]>([FALLBACK_CATEGORY]);
 
-  readonly form = signal<RidePriceSimulationInput>({ from: '', to: '', zoneCode: 'riyadh', categoryKey: 'economy', at: riyadhNow() });
+  readonly form = signal<SimForm>({ pickup: '', dropoff: '', categoryKey: FALLBACK_CATEGORY.code });
   readonly touched = signal(false);
+  /** The point a click on the map sets. */
+  readonly picking = signal<RideSimPointKind>('pickup');
   readonly status = signal<Status>('idle');
-  readonly result = signal<RidePriceSimulation | null>(null);
-  /** The input the shown result was priced for (the form may have changed since). */
-  readonly pricedFor = signal<RidePriceSimulationInput | null>(null);
+  readonly failure = signal<RideSimulationFailure | null>(null);
+  readonly result = signal<RideFareSimulation | null>(null);
+  /** The form the shown result was priced for (the form may have changed since). */
+  readonly pricedFor = signal<SimForm | null>(null);
 
-  readonly missing = computed(() => ({ from: !this.form().from.trim(), to: !this.form().to.trim() }));
+  private sub?: Subscription;
+
+  readonly points = computed(() => ({ pickup: parseLatLng(this.form().pickup), dropoff: parseLatLng(this.form().dropoff) }));
+  readonly invalid = computed(() => ({ pickup: !this.points().pickup, dropoff: !this.points().dropoff }));
   readonly stale = computed(() => {
     const p = this.pricedFor();
     return !!p && JSON.stringify(p) !== JSON.stringify(this.form());
   });
 
-  readonly rows = computed(() => {
+  /** The fare's lines; the minimum fare, when it applied, replaced their sum. */
+  readonly fareRows = computed(() => {
     const r = this.result();
     if (!r) return [];
-    return LINES.filter((k) => !OPTIONAL.includes(k) || r.published.lines[k] > 0 || (r.draft?.lines[k] ?? 0) > 0).map((k) => ({
-      key: k,
-      published: r.published.lines[k],
-      draft: r.draft ? r.draft.lines[k] : null,
-      changed: !!r.draft && r.draft.lines[k] !== r.published.lines[k],
-    }));
+    return [
+      { key: 'baseFare', value: r.baseFareHalalas },
+      { key: 'distance', value: r.distanceHalalas },
+      { key: 'time', value: r.timeHalalas },
+    ];
   });
 
-  /** The draft's change to the final price. */
-  readonly delta = computed(() => {
+  readonly splitRows = computed(() => {
     const r = this.result();
-    if (!r?.draft) return null;
-    const diff = Math.round((r.draft.lines.total - r.published.lines.total) * 100) / 100;
-    return { diff, pct: r.published.lines.total ? diff / r.published.lines.total : 0 };
+    if (!r) return [];
+    return [
+      { key: 'fareExcludingVat', value: r.fareExcludingVatHalalas },
+      { key: 'vat', value: r.vatHalalas },
+      { key: 'commission', value: r.commissionHalalas },
+      { key: 'driverNet', value: r.driverNetHalalas },
+    ];
   });
 
   ngOnInit(): void {
+    this.api.categories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((list) => {
+      const active = list.filter((c) => c.isActive !== false);
+      if (!active.length) return;
+      this.categories.set(active);
+      if (!active.some((c) => c.code === this.form().categoryKey)) this.patch({ categoryKey: active[0].code });
+    });
     this.api.zones().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((z) => this.zones.set(z));
-    this.api.categories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((c) => this.categories.set(c));
   }
 
-  patch(part: Partial<RidePriceSimulationInput>): void {
+  patch(part: Partial<SimForm>): void {
     this.form.update((f) => ({ ...f, ...part }));
+  }
+
+  useSample(): void {
+    this.patch({ ...RIDE_SIM_SAMPLE });
+  }
+
+  /** The category menu as wide as its field (a menu panel is 280px at most by default). */
+  fitMenu(trigger: HTMLElement): void {
+    requestAnimationFrame(() => {
+      const panel = document.querySelector<HTMLElement>('.mat-mdc-menu-panel.rps-cat-panel');
+      if (!panel) return;
+      panel.style.maxWidth = 'none';
+      panel.style.width = `${trigger.getBoundingClientRect().width}px`;
+    });
+  }
+
+  /** A point clicked or dragged on the map fills its field; after the pickup, the next click is the drop-off. */
+  onPicked(e: { kind: RideSimPointKind; point: RideLatLng }): void {
+    const text = `${e.point.lat}, ${e.point.lng}`;
+    this.patch(e.kind === 'pickup' ? { pickup: text } : { dropoff: text });
+    if (e.kind === 'pickup' && !this.points().dropoff) this.picking.set('dropoff');
   }
 
   calculate(): void {
     this.touched.set(true);
-    const m = this.missing();
-    if (m.from || m.to || this.status() === 'calculating') return;
-    const input = { ...this.form() };
+    const { pickup, dropoff } = this.points();
+    if (!pickup || !dropoff || this.status() === 'calculating') return;
+    const form = { ...this.form() };
+    const input: RideFareSimulationInput = { pickup, dropoff, categoryKey: form.categoryKey };
     this.status.set('calculating');
-    this.api.simulatePrice(input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (r) => { this.result.set(r); this.pricedFor.set(input); this.status.set('ready'); },
-      error: (err) => {
-        this.result.set(null);
-        this.pricedFor.set(null);
-        this.status.set(err instanceof RideScreenError && err.code === 'route_failed' ? 'routeFailed' : 'error');
+    this.failure.set(null);
+    this.sub?.unsubscribe();
+    this.sub = this.api.simulate(input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (r) => {
+        if (!r) return this.fail('empty');
+        this.result.set(r);
+        this.pricedFor.set(form);
+        this.status.set('ready');
       },
+      error: (err) => this.fail(FAILURES[rideErrorCode(err) ?? ''] ?? 'failed'),
     });
   }
 
-  money(n: number): string {
-    return fmtNumber(this.lang(), n, 2);
+  private fail(kind: RideSimulationFailure): void {
+    this.result.set(null);
+    this.pricedFor.set(null);
+    this.failure.set(kind);
+    this.status.set('error');
   }
 
-  signedMoney(n: number): string {
-    return (n > 0 ? '+' : n < 0 ? '−' : '') + fmtNumber(this.lang(), Math.abs(n), 2);
+  // ── View helpers ───────────────────────────────────────────────────────────
+
+  /** Halalas as riyals, 2 decimals. */
+  money(halalas: number): string {
+    return fmtNumber(this.lang(), halalas / 100, 2);
   }
 
-  percent(n: number): string {
-    return fmtPercent(this.lang(), Math.abs(n), 1);
+  count(n: number): string {
+    return fmtNumber(this.lang(), n);
   }
 
-  lineLabel(key: RidePriceLineKey): string {
+  /** «دقيقة واحدة» / «دقيقتان» / «3 دقائق» … (BUG-5191's plural way). */
+  minutes(n: number): string {
+    this.lang();
+    return translatePlural(this.translate, 'd3.ride.screens.sim.fees.minutes', n);
+  }
+
+  lineLabel(key: string): string {
     const r = this.result();
-    if (key === 'distance') return this.t('d3.ride.screens.sim.line.distance', { km: fmtNumber(this.lang(), r?.distanceKm ?? 0, 1) });
-    if (key === 'time') return this.t('d3.ride.screens.sim.line.time', { min: fmtNumber(this.lang(), r?.durationMin ?? 0) });
-    if (key === 'commission') return this.t('d3.ride.screens.sim.line.commission', { rate: fmtPercent(this.lang(), r?.published.commissionRate ?? 0) });
+    if (key === 'distance') return this.t('d3.ride.screens.sim.line.distance', { km: fmtNumber(this.lang(), (r?.distanceMeters ?? 0) / 1000, 1) });
+    if (key === 'time') return this.t('d3.ride.screens.sim.line.time', { min: fmtNumber(this.lang(), Math.round((r?.durationSeconds ?? 0) / 60)) });
     return this.t('d3.ride.screens.sim.line.' + key);
   }
 
   routeText(): string {
     const r = this.result();
     if (!r) return '';
-    return this.t('d3.ride.screens.sim.route', { km: fmtNumber(this.lang(), r.distanceKm, 1), min: fmtNumber(this.lang(), r.durationMin) });
+    return this.t('d3.ride.screens.sim.route', {
+      km: fmtNumber(this.lang(), r.distanceMeters / 1000, 1),
+      min: fmtNumber(this.lang(), Math.round(r.durationSeconds / 60)),
+    });
   }
 
-  name(o: RideScreenOption): string {
-    return this.lang() === 'en' ? o.nameEn : o.nameAr;
+  zoneName(code: string): string {
+    const z = this.zones().find((x) => x.code === code);
+    return (z && (this.lang() === 'en' ? z.nameEn ?? z.nameAr : z.nameAr ?? z.nameEn)) || code;
+  }
+
+  name(o: RidePricingOption): string {
+    return (this.lang() === 'en' ? o.nameEn ?? o.nameAr : o.nameAr ?? o.nameEn) ?? o.code;
+  }
+
+  categoryName(code: string): string {
+    const c = this.categories().find((x) => x.code === code);
+    return c ? this.name(c) : code;
   }
 
   private t(key: string, params?: Record<string, unknown>): string {

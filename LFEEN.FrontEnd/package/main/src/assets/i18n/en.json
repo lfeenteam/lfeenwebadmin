@@ -1436,11 +1436,11 @@
         },
         "expiry": {
           "title": "Document expiry",
-          "subtitle": "Captains' documents that expired or expire within 30 days, with renewal reminders.",
-          "kpi": { "expired": "Expired now", "within7": "Within 7 days", "within30": "Within 30 days", "renewalsPending": "Renewals under review" },
+          "subtitle": "Captains' tracked documents that expired or expire soon, with renewal and online status. View only.",
+          "kpi": { "expired": "Expired now", "within7": "Expiring within 7 days", "within30": "Expiring within 30 days" },
           "listLabel": "Documents",
-          "tab": { "expired": "Expired", "within7": "Within 7 days", "within30": "Within 30 days" },
-          "search": "Search by captain name…",
+          "tab": { "expired": "Expired", "within7": "Up to 7 days", "within30": "Up to 30 days" },
+          "tabHint": "Every tab also includes the expired documents, oldest expiry first.",
           "zone": "City",
           "allZones": "All cities",
           "docType": "Document type",
@@ -1449,72 +1449,93 @@
             "driving_license": "Driving licence",
             "vehicle_registration": "Vehicle registration",
             "vehicle_insurance": "Vehicle insurance",
-            "national_id": "National ID"
+            "vehicle_inspection": "Vehicle inspection"
           },
-          "col": { "captain": "Captain", "document": "Document", "expires": "Expiry date", "lastReminder": "Last reminder", "requests": "Requests", "actions": "Actions" },
-          "renewalPending": "Renewal sent, under review",
-          "blocked": "Paused for new requests",
-          "receiving": "Receiving requests",
-          "remind": "Remind",
-          "remindAll": "Remind all",
-          "today": "Today",
-          "yesterday": "Yesterday",
-          "never": "Not sent",
+          "col": { "captain": "Captain", "document": "Document", "expires": "Expiry date", "online": "Online" },
+          "unnamed": "Unnamed captain",
+          "noCity": "No city",
+          "renewalPending": "Renewal uploaded, under review",
+          "expired": "Expired",
+          "online": "Online now",
+          "offline": "Offline",
+          "today": "Expires today",
           "daysAgo": { "one": "1 day ago", "other": "{{count}} days ago" },
           "inDays": { "one": "In 1 day", "other": "In {{count}} days" },
-          "shown": { "one": "1 document shown", "other": "{{count}} documents shown" },
+          "total": { "one": "1 document", "other": "{{count}} documents" },
+          "pager": "Pages",
+          "pageOf": "Page {{page}} of {{pages}}",
+          "prev": "Previous",
+          "next": "Next",
           "empty": {
             "expired": "No expired documents now.",
             "within7": "No documents expire within 7 days.",
             "within30": "No documents expire within 30 days.",
             "filtered": "Nothing matches the filters."
           },
-          "confirm": {
-            "title": { "one": "Send a reminder to 1 captain?", "other": "Send a reminder to {{count}} captains?" },
-            "body": "Every captain in the list shown gets a notice to renew their document. The send is kept in the reminders log.",
-            "cta": "Send reminder"
-          },
-          "toast": {
-            "one": "Reminder sent to {{name}}.",
-            "all": { "one": "Reminder sent to 1 captain.", "other": "Reminder sent to {{count}} captains." },
-            "failed": "Couldn't send the reminder. Try again."
-          },
-          "note": "A captain whose licence expires during a trip finishes that trip and only stops receiving new requests."
+          "note": "Captains get an automatic renewal reminder 30 and 7 days before expiry. A captain whose document expires during a trip finishes that trip and only stops receiving new requests."
         },
         "sim": {
           "title": "Trip price simulation",
-          "subtitle": "Price one trip with the published version and with the draft awaiting approval, side by side. Nothing is saved.",
+          "subtitle": "Price one trip with the pricing, commission and fee rules in force now. No fare quote or trip is created, and nothing is saved.",
           "trip": "Trip details",
-          "from": "From",
-          "to": "To",
-          "fromPlaceholder": "e.g. Olaya, Olaya Street",
-          "toPlaceholder": "e.g. Talia Hotel, Al Wurud",
-          "zone": "City",
+          "sample": "Use a sample Riyadh trip",
+          "pickup": "Pickup point",
+          "dropoff": "Drop-off point",
+          "pointHint": "Pick the point on the map, or type latitude then longitude.",
+          "map": {
+            "aria": "Map to pick the pickup and drop-off points",
+            "hint": "Click the map to set the selected point, or drag a marker to move it.",
+            "pickLabel": "The point a click sets",
+            "loading": "Loading the map…",
+            "failed": "Couldn't load the map; type the coordinates in the two fields."
+          },
+          "pointInvalid": "Enter valid coordinates, e.g. 24.7136, 46.6753",
           "category": "Category",
-          "at": "Time",
-          "required": "This field is required.",
+          "nowHint": "The city comes from the pickup point; the price uses the rules in force when you press «Calculate».",
           "calculate": "Calculate",
           "route": "{{km}} km · {{min}} min",
-          "fromTo": "From {{from}} to {{to}}",
-          "idle": { "title": "Enter the trip", "text": "Type the start and end points, then press «Calculate» to see the price in both versions." },
-          "routeFailed": { "title": "Couldn't get a route", "text": "The route service returned no route for these addresses, so no price is shown. Check the addresses and try again." },
-          "compare": "Comparison",
+          "zoneCategory": "{{zone}} · {{category}}",
+          "estimate": "The map gave no route, so the distance and duration are a straight-line estimate, as in the rider's quote.",
+          "idle": { "title": "Enter the trip", "text": "Pick the pickup and drop-off points on the map, choose a category, then press «Calculate»." },
+          "fail": {
+            "zone": { "title": "Outside the service area", "text": "The pickup or drop-off point is outside every active service zone." },
+            "fare": { "title": "No pricing rule", "text": "No pricing rule is in force for this category in this zone, so no price is shown." },
+            "category": { "title": "Category not available", "text": "This category is unknown or inactive in this zone." },
+            "invalid": { "title": "Invalid details", "text": "Check the coordinates and the category, then try again." },
+            "empty": { "title": "No price returned", "text": "The answer carried no fare, so no price is shown. Try again." },
+            "failed": { "title": "Couldn't price the trip", "text": "Something went wrong during the simulation. Try again shortly." }
+          },
+          "fare": "Fare and split",
           "stale": "The details changed — press «Calculate»",
-          "col": { "item": "Item", "published": "Published v{{v}}", "draft": "Draft v{{v}}" },
+          "col": { "item": "Item", "amount": "Amount" },
           "line": {
             "baseFare": "Base fare",
             "distance": "Distance {{km}} km",
             "time": "Time {{min}} min",
-            "minimumTopUp": "Minimum fare top-up",
-            "airportFee": "Airport fee",
-            "total": "Lfeen fixed price",
-            "commission": "Lfeen commission ({{rate}})"
+            "fare": "Fare incl. VAT",
+            "fareExcludingVat": "Fare before VAT",
+            "vat": "VAT",
+            "commission": "Lfeen commission",
+            "driverNet": "Captain's net"
           },
+          "minimumApplied": "Minimum fare applied",
           "currency": "Amounts in Saudi riyals",
-          "up": "The draft raises this trip's price by SAR {{amount}} ({{pct}}).",
-          "down": "The draft lowers this trip's price by SAR {{amount}} ({{pct}}).",
-          "same": "The draft doesn't change this trip's price.",
-          "noDraft": "No draft waits for this city; only the published price is shown."
+          "noCommissionRule": "No commission rule is in force for this zone and category.",
+          "fees": {
+            "title": "Cancellation and waiting fees",
+            "cancel": "Cancellation fee",
+            "cancelFree": "Free cancellation window",
+            "wait": "Waiting fee",
+            "waitFree": "Free waiting time",
+            "waitMax": "Longest waiting time charged",
+            "driverShare": "Captain's share of fees",
+            "perMinute": "per minute",
+            "percent": "{{n}}%",
+            "minutes": { "zero": "None", "one": "1 minute", "other": "{{count}} minutes" },
+            "note": "These are the rule's own values; a real trip is charged by its actual cancellation or waiting time.",
+            "none": "No fee rule",
+            "noneText": "No cancellation or waiting fees apply in this zone and category."
+          }
         },
         "pay": {
           "title": "Payment settings",
@@ -2397,7 +2418,10 @@
           "busy": "On a trip",
           "busyHint": "{{pct}}% of online",
           "stale": "Signal lost",
-          "staleHint": "Over {{n}} s"
+          "staleHint": "Over {{n}} s",
+          "trend": "{{delta}} in the last {{m}} min",
+          "trendFlat": "No change in the last {{m}} min",
+          "trendLabel": "Captains online since this page opened"
         },
         "legend": {
           "label": "Filter the map by status",
@@ -2455,7 +2479,10 @@
           "openTrip": "Open trip",
           "openTripRef": "Open trip #{{ref}}",
           "openCaptain": "Captain profile",
-          "detailFailed": "Couldn't load this captain's details right now. Open the captain profile to see them."
+          "detailFailed": "Couldn't load this captain's details right now. Open the captain profile to see them.",
+          "dropoff": "Drop-off",
+          "eta": "Arrives in {{n}} min",
+          "plateCountry": "KSA"
         },
         "list": {
           "label": "Captains list",
@@ -6565,6 +6592,8 @@
         "emptyDesc": "A mapping is saved when a host starts an import.",
         "colName": "Mapping",
         "colScope": "Type",
+        "colAccount": "Business",
+        "general": "General",
         "colColumns": "Mapped columns",
         "colSameAccounts": "Accounts with the same headers",
         "colUsed": "Times used",
@@ -7529,6 +7558,8 @@
         "listing": "Building",
         "guest": "Guest",
         "amount": "Amount",
+        "held": "Amount held",
+        "refundDue": "Due to guest",
         "attempts": "Attempts",
         "status": "Status",
         "date": "Last attempt",
@@ -7545,8 +7576,9 @@
       },
       "resolveDialog": {
         "title": "Close as refunded manually",
-        "desc": "Use this after the guest was refunded outside the system (e.g. by bank transfer) for booking {{booking}}. Amount due: {{amount}} {{currency}}. The system won't try to refund it again.",
+        "desc": "Use this after the guest was refunded outside the system (e.g. by bank transfer) for booking {{booking}}. Due to the guest after the cancellation fee: {{amount}} {{currency}}. The system won't try to refund it again.",
         "amountLabel": "Amount refunded",
+        "heldHint": "Amount held: {{amount}} {{currency}}, less the cancellation fee.",
         "referenceLabel": "Reference number (optional)",
         "referencePlaceholder": "e.g. TRANSFER-123",
         "noteLabel": "Note (optional)",
@@ -7556,7 +7588,7 @@
         "errors": {
           "amountRequired": "Enter the amount that was refunded",
           "amountPositive": "Amount must be greater than zero",
-          "amountAbove": "Amount can't be more than what's due ({{amount}} {{currency}})",
+          "amountAbove": "Amount can't be more than what's due to the guest after the cancellation fee ({{amount}} {{currency}})",
           "amountDecimals": "Amount accepts up to 2 decimal places",
           "uncertain": "No response from the server. The case may already be closed — refresh the list before trying again."
         }
@@ -10698,6 +10730,7 @@
         "closedByClient": "Closed by the client",
         "closedByHost": "Closed by the host",
         "closedByDriver": "Closed by the captain",
+        "closedByWorker": "Closed by the worker",
         "closedByAdmin": "Closed by an admin",
         "autoClosed": "Closed automatically"
       },

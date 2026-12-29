@@ -10,7 +10,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { formatSarAmount } from 'src/app/utils/locale-format.util';
 import {
-  CancellationRefund, RESOLVE_NOTE_MAX_LENGTH, RESOLVE_REFERENCE_MAX_LENGTH,
+  CancellationRefund, RESOLVE_NOTE_MAX_LENGTH, RESOLVE_REFERENCE_MAX_LENGTH, hasRefundDue, refundDue,
 } from '../cancellation-refund.model';
 import { CancellationRefundsService } from '../cancellation-refunds.service';
 import { transportErrorMessage } from '../../../utils/transport-error.util';
@@ -60,8 +60,13 @@ export class CancellationResolveDialogComponent {
 
   readonly referenceMax = RESOLVE_REFERENCE_MAX_LENGTH;
   readonly noteMax = RESOLVE_NOTE_MAX_LENGTH;
-  /** Prefilled with what the booking still owes the guest. */
-  private readonly initialAmount: number | null = this.data.row.amount > 0 ? this.data.row.amount : null;
+  /**
+   * What the guest is owed after the cancellation fee — the backend rejects anything above it
+   * (TAS-3888). Falls back to the held amount while the backend doesn't send it.
+   */
+  readonly dueAmount: number = refundDue(this.data.row);
+  /** Prefilled with what the booking still owes the guest (nothing when the fee took it all). */
+  private readonly initialAmount: number | null = this.dueAmount > 0 ? this.dueAmount : null;
   amount: number | string | null = this.initialAmount;
   referenceNumber = '';
   note = '';
@@ -89,8 +94,25 @@ export class CancellationResolveDialogComponent {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
   }
 
+  /** The amount due, shown in the intro and in the "above what's due" error. */
   get amountText(): string {
+    return formatSarAmount(this.dueAmount, this.translate.currentLang);
+  }
+
+  /** The fee cut what's due below what's held, so the held amount is shown too. */
+  get showsHeld(): boolean {
+    return hasRefundDue(this.data.row) && (this.data.row.amount ?? 0) > this.dueAmount;
+  }
+
+  get heldText(): string {
     return formatSarAmount(this.data.row.amount ?? 0, this.translate.currentLang);
+  }
+
+  /** "Held: 1,000 — the cancellation fee was taken off", split around the amount like the intro. */
+  get heldSentence(): AmountSentence {
+    return splitAtAmount(this.translate.instant('d3.cancellationRefunds.resolveDialog.heldHint', {
+      amount: AMOUNT_SLOT, currency: '',
+    }));
   }
 
   /** Riyal amounts show the riyal symbol, like the list; other currencies keep their code as text. */
@@ -121,7 +143,10 @@ export class CancellationResolveDialogComponent {
     const n = this.parsedAmount;
     if (!Number.isFinite(n) || n <= 0) return 'd3.cancellationRefunds.resolveDialog.errors.amountPositive';
     if (!hasAtMostDecimals(n, AMOUNT_DECIMALS)) return 'd3.cancellationRefunds.resolveDialog.errors.amountDecimals';
-    if (this.data.row.amount > 0 && n > this.data.row.amount) return 'd3.cancellationRefunds.resolveDialog.errors.amountAbove';
+    // With refundDueAmount the cap always applies, 0 included (the fee took it all). Without it,
+    // keep the old rule: cap at the held amount only when there is one.
+    const capped = hasRefundDue(this.data.row) || this.dueAmount > 0;
+    if (capped && Math.round(n * 100) > Math.round(this.dueAmount * 100)) return 'd3.cancellationRefunds.resolveDialog.errors.amountAbove';
     return null;
   }
 

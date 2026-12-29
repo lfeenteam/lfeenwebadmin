@@ -9,8 +9,8 @@ import { map } from 'rxjs/operators';
 import { GoogleMapsLoaderService } from 'src/app/services/google-maps-loader.service';
 import { RideLiveDriversApi, RideLiveDriversLocalService } from '../../services/ride-live-drivers.service';
 import { RideTripsApi, RideTripsLocalService } from '../../services/ride-trips.service';
-import { groupIconSvg, groupPins, pinIcon, viewBounds } from './ride-live-map-canvas.component';
-import { RideLiveMapComponent, agoKey, isMissingEndpoint, readLiveState, sameBounds } from './ride-live-map.component';
+import { carMarkerHtml, groupMarkerHtml, groupPins, viewBounds } from './ride-live-map-canvas.component';
+import { RideLiveMapComponent, agoKey, isMissingEndpoint, plateParts, readLiveState, sameBounds } from './ride-live-map.component';
 
 const WAIT = 300;
 /** Past the map's pause after it stops moving. */
@@ -79,24 +79,40 @@ describe('groupPins (TAS-3542)', () => {
   });
 
   it('draws a group with its count, bigger for bigger groups', () => {
-    const two = groupIconSvg(pins.slice(0, 2));
-    expect(two.svg).toContain('>2<');
-    const many = groupIconSvg(Array.from({ length: 120 }, (_, i) => pin(`p${i}`, 24.7, 46.6)));
+    const two = groupMarkerHtml(pins.slice(0, 2));
+    expect(two.html).toContain('>2<');
+    expect(two.html).toContain('is-online'); // one online, one busy: online wins the tie
+    const many = groupMarkerHtml(Array.from({ length: 120 }, (_, i) => pin(`p${i}`, 24.7, 46.6)));
     expect(many.size).toBeGreaterThan(two.size);
   });
 });
 
-describe('pinIcon (TAS-3542)', () => {
+describe('carMarkerHtml (TAS-3542)', () => {
   it('draws only the car without names, a label with the name otherwise', () => {
-    const car = pinIcon({ name: 'أحمد', tone: 'online', heading: 90 }, false, false);
-    expect(car.svg).not.toContain('أحمد');
-    expect(car.anchorX).toBe(23);
-    // The car is drawn from above (windscreen) and turned to its heading.
-    expect(car.svg).toContain('rotate(90)');
-    expect(car.svg).toContain('#1F2328');
-    const tagged = pinIcon({ name: 'A <b>', tone: 'busy', heading: null }, true, false);
-    expect(tagged.svg).toContain('A &lt;b&gt;');
-    expect(tagged.height).toBeGreaterThan(car.height);
+    const car = carMarkerHtml({ name: 'أحمد', tone: 'online' }, false, false, 90);
+    expect(car).not.toContain('أحمد');
+    // The car is drawn from above (windscreen), turned to its heading, in its status colour.
+    expect(car).toContain('rotate(90deg)');
+    expect(car).toContain('#1B1D21');
+    expect(car).toContain('is-online');
+    const chosen = carMarkerHtml({ name: 'A <b>', tone: 'busy' }, true, false, 0);
+    expect(chosen).toContain('A &lt;b&gt;');
+    expect(chosen).toContain('is-selected');
+    expect(chosen).toContain('rlc-label');
+  });
+});
+
+describe('plateParts', () => {
+  it('splits a Saudi plate into its printed parts, Latin letters under the Arabic ones', () => {
+    expect(plateParts('ا ب ح 1234')).toEqual({ arLetters: 'ا ب ح', latinLetters: 'J B A', digits: '1 2 3 4', arDigits: '١ ٢ ٣ ٤' });
+    expect(plateParts('7 د ر')?.digits).toBe('7');
+  });
+
+  it('leaves anything that is not a plate of that shape to be shown as text', () => {
+    expect(plateParts(null)).toBeNull();
+    expect(plateParts('ت ر ك 6634')).toBeNull(); // ت is not a plate letter
+    expect(plateParts('ABC 1234')).toBeNull();
+    expect(plateParts('ا ب 12345')).toBeNull();
   });
 });
 
@@ -153,16 +169,40 @@ describe('RideLiveMapComponent: the live operations map (TAS-3542)', () => {
     discardPeriodicTasks();
   }));
 
-  it('the map legend chips show their counts and filter like the cards', fakeAsync(() => {
+  it('nothing floats on the map but its notes: the cards are the legend', fakeAsync(() => {
     setup();
-    const chips = el().querySelectorAll<HTMLButtonElement>('.rl-legend .rl-chip');
-    expect(Array.from(chips).map((c) => c.querySelector('.rl-chip-n')?.textContent?.trim())).toEqual(['6', '4', '2']);
-    chips[0].click();
-    expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { status: 'online' } }));
+    expect(el().querySelector('.rl-map .rl-legend')).toBeNull();
     params.next({ status: 'online' });
     tick(WAIT);
     fixture.detectChanges();
-    expect(el().querySelectorAll('.rl-legend .rl-chip')[0].getAttribute('aria-pressed')).toBe('true');
+    expect(el().querySelectorAll('.rl-card')[1].getAttribute('aria-pressed')).toBe('true');
+    discardPeriodicTasks();
+  }));
+
+  it('draws the online trend from the answers since the page opened (three at least)', fakeAsync(() => {
+    setup();
+    expect(el().querySelector('.rl-trend')).toBeNull(); // one answer so far
+    tick(15_000);
+    tick(WAIT);
+    tick(15_000);
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(cmp().history().length).toBe(3);
+    expect(el().querySelector('.rl-trend .rl-spark-line')).not.toBeNull();
+    expect(el().querySelector('.rl-trend-text')?.textContent).toContain('d3.ride.liveMap.cards.trendFlat');
+    discardPeriodicTasks();
+  }));
+
+  it('the side column has a captains tab and a zones tab; both stay on the page', fakeAsync(() => {
+    setup();
+    const tabs = el().querySelectorAll<HTMLButtonElement>('.rl-tabs .rl-tab');
+    expect(tabs.length).toBe(2);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    tabs[1].click();
+    fixture.detectChanges();
+    expect(cmp().sideTab()).toBe('zones');
+    expect(el().querySelectorAll('.rl-tab-body')[0].hasAttribute('hidden')).toBeTrue();
+    expect(el().querySelectorAll('.rl-tab-body')[1].hasAttribute('hidden')).toBeFalse();
     discardPeriodicTasks();
   }));
 
@@ -430,6 +470,9 @@ describe('RideLiveMapComponent: the live operations map (TAS-3542)', () => {
     tick(WAIT);
     fixture.detectChanges();
     expect(el().querySelector('.rl-panel-title')?.textContent).toContain('d3.ride.liveMap.panel.trip');
+    // Their trip's drop-off goes to the map for the dashed line, when the trip has one.
+    const dropoff = cmp().trip()?.detail?.trip.dropoff;
+    expect(cmp().dropoff()).toEqual(dropoff ? { lat: dropoff.latitude, lng: dropoff.longitude } : null);
     const open = el().querySelector<HTMLButtonElement>('.rl-actions .rd-btn:not(.rd-btn-ghost)')!;
     open.click();
     expect(navigate).toHaveBeenCalledWith(['../trips', 't-88231'], jasmine.anything());

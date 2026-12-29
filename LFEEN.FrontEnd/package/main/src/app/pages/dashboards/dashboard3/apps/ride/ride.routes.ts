@@ -32,16 +32,19 @@ import { RideRiderTermsApi, RideRiderTermsHttpService } from './services/ride-ri
 import { RidePaymentDeclarationsApi, RidePaymentDeclarationsHttpService } from './services/ride-payment-declarations.service';
 import { RIDE_LAUNCH_LOCAL_DATA, RideLaunchApi, RideLaunchHttpService, RideLaunchLocalService } from './services/ride-launch.service';
 import { RIDE_ADMIN_SCREENS_LOCAL_DATA, RideAdminScreensApi, RideAdminScreensLocalService } from './services/ride-admin-screens.service';
+import { RideDocumentExpiryApi, RideDocumentExpiryHttpService } from './services/ride-document-expiry.service';
+import { RideFareSimulationApi, RideFareSimulationHttpService } from './services/ride-fare-simulation.service';
 
 /** Pages that have their own component; every other slug opens "coming soon". */
 const BUILT_PAGES = new Set([
   'dashboard', 'zones', 'captains', 'approvals', 'trips', 'pricing', 'sos', 'operations-map', 'support', 'lost-items', 'tickets',
   'finance', 'financial-reports', 'payments', 'reconciliation',
-  // TAS-3674: A-015 and A-012 (local sample data for now).
+  // TAS-3674: A-015 (local sample data for now) and A-012 (the relay since TAS-3728).
   'dispatch', 'document-expiry',
 ]);
 
-// TAS-3674: the four new admin screens share one stand-in for their API (local sample data for now).
+// TAS-3674: A-015 dispatch and A-021 payment settings share one stand-in for their API (local sample data
+// for now). A-012 and A-019 have their own HTTP services (TAS-3728).
 const rideAdminScreensProvider = { provide: RideAdminScreensApi, useClass: RideAdminScreensLocalService };
 
 const rideFinanceProvider = { provide: RideFinanceApi, useClass: RIDE_FINANCE_LOCAL_DATA ? RideFinanceLocalService : RideFinanceHttpService };
@@ -266,20 +269,21 @@ export const RIDE_ROUTES: Routes = [
     data: pageHeader('d3.ride.nav.pages.dispatch'),
   },
   {
-    // TAS-3674 (A-012): captains' documents expired or expiring (relay api/admin/ride/document-expiry).
+    // TAS-3674 / TAS-3728 (A-012): captains' documents expired or expiring, read from the relay
+    // api/admin/ride/document-expiry (RideDrivers.View).
     path: 'document-expiry',
-    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.drivers, RIDE_ADMIN_SCREENS_LOCAL_DATA)],
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.drivers)],
     loadComponent: () => import('./pages/document-expiry/ride-document-expiry.component').then((m) => m.RideDocumentExpiryComponent),
-    providers: [rideAdminScreensProvider],
+    providers: [{ provide: RideDocumentExpiryApi, useClass: RideDocumentExpiryHttpService }],
     data: pageHeader('d3.ride.nav.pages.document-expiry'),
   },
   {
-    // TAS-3674 (A-019): one trip priced by the published version and the draft (relay
-    // api/admin/ride/pricing-rules/simulate). Its own path under pricing, like commission.
+    // TAS-3674 / TAS-3728 (A-019): one trip priced by the rules in force now, read from the relay
+    // api/admin/ride/pricing-rules/simulate (RidePricing.View). Its own path under pricing, like commission.
     path: 'pricing/simulation',
-    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.pricing, RIDE_ADMIN_SCREENS_LOCAL_DATA)],
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.pricing)],
     loadComponent: () => import('./pages/price-simulation/ride-price-simulation.component').then((m) => m.RidePriceSimulationComponent),
-    providers: [rideAdminScreensProvider],
+    providers: [{ provide: RideFareSimulationApi, useClass: RideFareSimulationHttpService }],
     data: pageHeader('d3.ride.nav.pages.price-simulation'),
   },
   {

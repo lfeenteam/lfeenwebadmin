@@ -55,6 +55,7 @@
             <thead>
               <tr>
                 <th scope="col">{{ 'd3.dataIntegration.profiles.colName' | translate }}</th>
+                <th scope="col">{{ 'd3.dataIntegration.profiles.colAccount' | translate }}</th>
                 <th scope="col">{{ 'd3.dataIntegration.profiles.colScope' | translate }}</th>
                 <th scope="col">{{ 'd3.dataIntegration.import.kind' | translate }}</th>
                 <th scope="col">{{ 'd3.dataIntegration.profiles.colColumns' | translate }}</th>
@@ -67,9 +68,15 @@
               @for (p of page.items; track p.id) {
                 <tr class="is-link" tabindex="0" (click)="open(p)" (keydown.enter)="open(p)"
                     [attr.aria-label]="('d3.dataIntegration.profiles.openAria' | translate) + ' ' + p.name">
+                  <td><b>{{ p.name }}</b></td>
                   <td>
-                    <b>{{ p.name }}</b>
-                    @if (p.scope === 'account' && p.accountId) { <div class="di-samples di-mono">{{ p.accountId }}</div> }
+                    @let acc = account(p);
+                    @switch (acc.kind) {
+                      @case ('name') { <span [attr.title]="p.accountId">{{ acc.text }}</span> }
+                      @case ('general') { <span class="di-muted">{{ 'd3.dataIntegration.profiles.general' | translate }}</span> }
+                      @case ('id') { <span class="di-mono">{{ acc.text }}</span> }
+                      @default { <span class="di-muted">—</span> }
+                    }
                   </td>
                   <td>
                     <span class="di-pill is-{{ p.scope }}">{{ 'd3.dataIntegration.profiles.scopes.' + p.scope | translate }}</span>

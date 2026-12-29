@@ -5,7 +5,11 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 // The header and every row are separate grids, so no track may size from its own content: an `auto`
 // actions column grew to ~255px on retryable rows (two buttons) and pushed kind/age/amount off their
 // headings. 264px fits both buttons in Arabic and English; a wider label wraps inside the cell instead.
-$cols: 28px minmax(140px, 1.05fr) minmax(170px, 1.4fr) 160px 92px 110px 264px;
+// Held and due (TAS-3888) are 110px each.
+$cols: 28px minmax(140px, 1.05fr) minmax(170px, 1.4fr) 160px 92px 110px 110px 264px;
+// The due column added 122px (track + gap), so the card layout starts that much earlier —
+// the full row never gets less room than it had before.
+$narrow: 1172px;
 
 @keyframes crx-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes crx-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
@@ -155,7 +159,10 @@ $cols: 28px minmax(140px, 1.05fr) minmax(170px, 1.4fr) 160px 92px 110px 264px;
   &.is-old { color: var(--d3-red-600); }
 }
 
-.crx-amount.cr-amount { justify-content: flex-end; font-size: 14px; }
+.crx-amount.cr-amount, .crx-due.cr-amount { justify-content: flex-end; font-size: 14px; }
+.crx-none { color: var(--d3-ink-400); font-weight: 600; }
+// Only on narrow cards, where the column headings are hidden.
+.crx-cap { display: none; font-size: 11px; font-weight: 600; color: var(--d3-ink-500); }
 
 .crx-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 
@@ -246,12 +253,13 @@ $cols: 28px minmax(140px, 1.05fr) minmax(170px, 1.4fr) 160px 92px 110px 264px;
 .cr-page-btn.active { background: var(--d3-ink-900); border-color: var(--d3-ink-900); color: var(--d3-ink-0); }
 
 // ── Narrow: each line becomes a small card ──
-@media (max-width: 1050px) {
+@media (max-width: $narrow) {
   .crx-lh { display: none; }
+  .crx-cap { display: inline; }
 
   .crx-r.cr-row {
     grid-template-columns: 28px minmax(0, 1fr) auto;
-    grid-template-areas: 'tg ref amt' 'tg who who' 'tg kind age' 'tg acts acts';
+    grid-template-areas: 'tg ref amt' 'tg who due' 'tg kind age' 'tg acts acts';
     gap: 6px 10px;
     padding: 12px 14px;
 
@@ -261,6 +269,7 @@ $cols: 28px minmax(140px, 1.05fr) minmax(170px, 1.4fr) 160px 92px 110px 264px;
     > .crx-kind { grid-area: kind; }
     > .crx-age { grid-area: age; text-align: end; }
     > .crx-amount { grid-area: amt; }
+    > .crx-due { grid-area: due; }
     > .crx-acts { grid-area: acts; justify-content: stretch; .crx-btn { flex: 1; } }
     > .crx-acts:empty { display: none; }
   }
