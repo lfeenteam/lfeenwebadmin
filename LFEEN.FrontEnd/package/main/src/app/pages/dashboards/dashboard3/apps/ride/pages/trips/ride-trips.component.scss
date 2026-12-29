@@ -368,18 +368,23 @@
 .rt-sub-inline { color: $faint; font-size: 12px; }
 .rt-plate { direction: rtl; unicode-bidi: isolate; }
 
-.rt-route { display: flex; flex-direction: column; gap: 4px; max-width: 260px; font-size: 12.5px; }
-.rt-route-line { display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; }
-
-.rt-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  box-sizing: border-box;
-
-  &.is-from { border: 2px solid $ink; border-radius: 50%; }
-  &.is-to { background: $ink; }
+// The route: a small grey "from / to" before each address, no symbols. A long address is cut with "…"
+// (its full text in the title); no address at all says so.
+.rt-route {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 8px;
+  max-width: 260px;
+  font-size: 12.5px;
 }
+
+.rt-route-label { display: inline-flex; align-items: center; gap: 4px; color: $sub; font-size: 11.5px; white-space: nowrap; }
+.rt-route-icon { display: inline-flex; width: 14px; height: 14px; color: $faint; ::ng-deep svg { width: 100%; height: 100%; stroke-width: 2; } }
+// Isolated from the text around it but keeping the page's direction, so a Latin address
+// (e.g. KAFD) lines up on the same side as the Arabic ones.
+.rt-route-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: isolate; text-align: start; &.is-from { font-weight: 700; } }
+.rt-route-none { color: $faint; }
 
 .rt-go-cell { width: 48px; text-align: end; }
 

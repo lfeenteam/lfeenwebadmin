@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -115,6 +115,32 @@ export class RideTripDetailComponent implements OnInit {
       ...e, title: this.eventTitle(e), reason: this.reason(e.reason), last: i === events.length - 1, tone: rideTripStatusTone(e.to),
     }));
   });
+
+  /** The address card the admin points at: the map goes to that end of the trip. */
+  readonly mapFocus = signal<'pickup' | 'dropoff' | null>(null);
+  /**
+   * History steps from this index on came with the last refresh of a running trip: they show once
+   * with a soft highlight. Nothing is "new" on the first load of a trip.
+   */
+  readonly newFrom = signal(Number.POSITIVE_INFINITY);
+  private seenSteps: { trip: string; steps: number } | null = null;
+  private readonly markNewSteps = effect(() => {
+    const d = this.detail();
+    const steps = this.timeline().length;
+    if (!d) return;
+    untracked(() => {
+      const trip = d.trip.tripId;
+      if (this.seenSteps?.trip === trip && steps > this.seenSteps.steps) this.newFrom.set(this.seenSteps.steps);
+      else if (this.seenSteps?.trip !== trip) this.newFrom.set(Number.POSITIVE_INFINITY);
+      this.seenSteps = { trip, steps };
+    });
+  });
+
+  /** Points the map at one end of the trip, when that end is on the map. */
+  pointMap(kind: 'pickup' | 'dropoff' | null): void {
+    const t = this.detail()?.trip;
+    this.mapFocus.set(kind && t?.[kind] ? kind : null);
+  }
 
   readonly offerWaves = computed(() => new Set((this.detail()?.offers ?? []).map((o) => o.waveNumber ?? 1)).size);
 

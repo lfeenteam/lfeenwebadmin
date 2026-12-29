@@ -36,7 +36,7 @@
               {{ 'd3.ride.screens.dispatch.kpi.' + k.key | translate }}
               <span class="rs-kpi-icon" aria-hidden="true"><i-tabler [name]="k.icon" class="icon-16"></i-tabler></span>
             </span>
-            <strong class="rs-kpi-value ra-num">{{ k.value }}</strong>
+            <strong class="rs-kpi-value" [class.ra-num]="k.key !== 'assignTime'" [class.ra-unit]="k.key === 'assignTime'">{{ k.value }}</strong>
             <span class="rs-kpi-hint">{{ 'd3.ride.screens.dispatch.kpi.' + k.key + 'Hint' | translate }}</span>
           </div>
         }
@@ -73,7 +73,7 @@
                         </span>
                       </td>
                       <td><span class="rd-pill" [class]="outcomeTone(a.outcome)">{{ 'd3.ride.screens.dispatch.outcome.' + a.outcome | translate }}</span></td>
-                      <td class="ra-num">{{ duration(a.seconds) }}</td>
+                      <td class="ra-unit">{{ duration(a.seconds) }}</td>
                     </tr>
                   }
                 </tbody>

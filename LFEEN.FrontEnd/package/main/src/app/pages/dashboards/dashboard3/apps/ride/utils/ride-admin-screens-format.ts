@@ -26,5 +26,6 @@ export function fmtDateTime(lang: string, utc: string | null): string {
 export function fmtDuration(seconds: number, labels: { sec: string; min: string }): string {
   if (seconds < 60) return `${seconds} ${labels.sec}`;
   if (seconds % 60 === 0) return `${seconds / 60} ${labels.min}`;
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  // One format for every length: "1 min 10 s", never "1:10" next to "54 s".
+  return `${Math.floor(seconds / 60)} ${labels.min} ${seconds % 60} ${labels.sec}`;
 }

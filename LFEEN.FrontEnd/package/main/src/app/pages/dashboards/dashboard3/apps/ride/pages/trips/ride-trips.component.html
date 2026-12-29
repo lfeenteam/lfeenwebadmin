@@ -235,10 +235,21 @@
                       }
                     </td>
                     <td>
-                      <span class="rt-route">
-                        <span class="rt-route-line"><span class="rt-dot is-from" aria-hidden="true"></span><span class="rd-sr">{{ 'd3.ride.trips.from' | translate }}</span><bdi>{{ r.pickupAddress || '—' }}</bdi></span>
-                        <span class="rt-route-line"><span class="rt-dot is-to" aria-hidden="true"></span><span class="rd-sr">{{ 'd3.ride.trips.to' | translate }}</span><bdi>{{ r.dropoffAddress || '—' }}</bdi></span>
-                      </span>
+                      @if (r.pickupAddress || r.dropoffAddress) {
+                        <!-- The two addresses in words, each after a small "from / to"; a long one is cut and shown in full on hover. -->
+                        <span class="rt-route">
+                          <span class="rt-route-label">
+                            <i-tabler name="circle-dot" class="rt-route-icon" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.from' | translate }}
+                          </span>
+                          <span class="rt-route-text is-from" [attr.title]="r.pickupAddress">{{ r.pickupAddress || '—' }}</span>
+                          <span class="rt-route-label">
+                            <i-tabler name="map-pin" class="rt-route-icon" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.to' | translate }}
+                          </span>
+                          <span class="rt-route-text" [attr.title]="r.dropoffAddress">{{ r.dropoffAddress || '—' }}</span>
+                        </span>
+                      } @else {
+                        <span class="rt-sub rt-route-none">{{ 'd3.ride.trips.noRoute' | translate }}</span>
+                      }
                     </td>
                     <td class="is-num">
                       <span class="rt-strong">{{ fare(r.fareHalalas) }}<app-ride-riyal></app-ride-riyal></span>

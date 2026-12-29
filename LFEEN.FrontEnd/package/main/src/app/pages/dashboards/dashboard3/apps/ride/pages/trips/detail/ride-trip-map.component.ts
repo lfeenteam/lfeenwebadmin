@@ -15,6 +15,11 @@ const INK = '#141414';
 const ROUTE_COLOR = '#1A73E8';
 
 const escapeXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** How long the route takes to draw itself, and the captain's car to reach a newer location. */
+const DRAW_MS = 900;
+const GLIDE_MS = 1200;
+const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Tabler icons (24 × 24, stroke) drawn inside the markers. */
 const ICON_PATHS = {
@@ -138,6 +143,8 @@ export class RideTripMapComponent implements AfterViewInit, OnDestroy {
   readonly driver = input<RideTripLocation | null>(null);
   /** Shown in a label above the car. */
   readonly driverName = input<string | null>(null);
+  /** The pickup or drop-off the admin is pointing at (its address card): the map goes to it and its pin bounces. */
+  readonly highlight = input<'pickup' | 'dropoff' | null>(null);
   readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
 
   private readonly points = computed(() => ({
@@ -158,6 +165,12 @@ export class RideTripMapComponent implements AfterViewInit, OnDestroy {
   private heading = 0;
   private routeKey = '';
   private framed = false;
+  /** The view that shows the whole trip, to come back to after pointing at one end. */
+  private frameView: { center: any; zoom: number } | null = null;
+  private focused = false;
+  private drawFrame: number | null = null;
+  private glideFrame: number | null = null;
+  private dropped = false;
 
   constructor() {
     // A newer location (the page refreshes running trips) moves the captain.
@@ -165,6 +178,34 @@ export class RideTripMapComponent implements AfterViewInit, OnDestroy {
       const p = this.points();
       if (this.map) this.draw(p);
     });
+    // Pointing at an address card: go to that end and bounce its pin; leaving it, show the whole trip again.
+    effect(() => {
+      const kind = this.highlight();
+      if (this.map) this.focus(kind);
+    });
+  }
+
+  private focus(kind: 'pickup' | 'dropoff' | null): void {
+    const g = (window as any).google?.maps;
+    if (!g || !this.map) return;
+    const at = kind ? this.points()[kind] : null;
+    if (at) {
+      if (!this.focused) this.frameView = { center: this.map.getCenter(), zoom: this.map.getZoom() };
+      this.focused = true;
+      this.map.panTo(at);
+      const marker = this.markers[kind!];
+      if (marker && !reducedMotion()) {
+        marker.setAnimation(g.Animation.BOUNCE);
+        // One bounce (Google's bounce lasts ~700 ms a round).
+        setTimeout(() => marker.setAnimation(null), 700);
+      }
+      return;
+    }
+    if (this.focused && this.frameView) {
+      this.map.panTo(this.frameView.center);
+      this.map.setZoom(this.frameView.zoom);
+    }
+    this.focused = false;
   }
 
   /** Google Maps directions from pickup to drop-off, else the one point there is. */
@@ -185,6 +226,8 @@ export class RideTripMapComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.drawFrame !== null) cancelAnimationFrame(this.drawFrame);
+    if (this.glideFrame !== null) cancelAnimationFrame(this.glideFrame);
     Object.values(this.markers).forEach((m) => m?.setMap(null));
     this.line?.setMap(null);
     this.casing?.setMap(null);
@@ -227,14 +270,17 @@ export class RideTripMapComponent implements AfterViewInit, OnDestroy {
       return;
     }
     const sent = this.driver()?.heading;
+    const from = this.lastDriver;
     if (sent !== null && sent !== undefined && Number.isFinite(sent)) this.heading = sent;
-    else if (this.lastDriver && moved(this.lastDriver, at)) this.heading = bearing(this.lastDriver, at);
+    else if (from && moved(from, at)) this.heading = bearing(from, at);
     this.lastDriver = at;
 
     const icon = { url: svgUrl(carSvg(this.heading)), scaledSize: new g.Size(52, 52), anchor: new g.Point(26, 26) };
     if (this.markers.driver) {
-      this.markers.driver.setPosition(at);
       this.markers.driver.setIcon(icon);
+      // A newer location: the car drives there (with its name label) instead of jumping.
+      if (from && moved(from, at)) this.glide(from, at);
+      else this.markers.driver.setPosition(at);
     } else {
       this.markers.driver = new g.Marker({
         position: at, map: this.map, icon, zIndex: 4, optimized: false,
@@ -252,11 +298,34 @@ export class RideTripMapComponent implements AfterViewInit, OnDestroy {
     // The label sits above the car, clear of it.
     const tagIcon = { url: svgUrl(tag.svg), scaledSize: new g.Size(tag.width, 34), anchor: new g.Point(tag.width / 2, 34 + 24) };
     if (this.nameTag) {
-      this.nameTag.setPosition(at);
+      if (this.glideFrame === null) this.nameTag.setPosition(at);
       this.nameTag.setIcon(tagIcon);
     } else {
       this.nameTag = new g.Marker({ position: at, map: this.map, icon: tagIcon, zIndex: 5, clickable: false, optimized: false });
     }
+  }
+
+  /** The car (and its label) driving from one location to the next; a jump with reduced motion. */
+  private glide(from: MapPoint, to: MapPoint): void {
+    if (this.glideFrame !== null) cancelAnimationFrame(this.glideFrame);
+    this.glideFrame = null;
+    if (reducedMotion()) {
+      this.markers.driver?.setPosition(to);
+      this.nameTag?.setPosition(to);
+      return;
+    }
+    const t0 = performance.now();
+    this.zone.runOutsideAngular(() => {
+      const step = (now: number) => {
+        const t = Math.min(1, (now - t0) / GLIDE_MS);
+        const e = ease(t);
+        const at = { lat: from.lat + (to.lat - from.lat) * e, lng: from.lng + (to.lng - from.lng) * e };
+        this.markers.driver?.setPosition(at);
+        this.nameTag?.setPosition(at);
+        this.glideFrame = t < 1 ? requestAnimationFrame(step) : null;
+      };
+      this.glideFrame = requestAnimationFrame(step);
+    });
   }
 
   private icon(kind: 'pickup' | 'dropoff'): any {
@@ -298,20 +367,48 @@ export class RideTripMapComponent implements AfterViewInit, OnDestroy {
 
   private setPath(path: MapPoint[], kind: 'route' | 'estimate'): void {
     const g = (window as any).google.maps;
+    if (this.drawFrame !== null) cancelAnimationFrame(this.drawFrame);
+    this.drawFrame = null;
     this.casing?.setMap(null);
     this.line?.setMap(null);
     this.casing = null;
+    // Drawn from the pickup to the drop-off once, when the page opens (the road route replacing
+    // the first estimate keeps its full length, so it doesn't draw twice).
+    const draw = !this.line && !reducedMotion();
+    const start = draw ? [path[0]] : path;
     if (kind === 'route') {
       // Google's directions look: a blue line with a white border.
-      this.casing = new g.Polyline({ map: this.map, path, strokeColor: '#ffffff', strokeOpacity: 1, strokeWeight: 10, zIndex: 1, clickable: false });
-      this.line = new g.Polyline({ map: this.map, path, strokeColor: ROUTE_COLOR, strokeOpacity: 1, strokeWeight: 6, zIndex: 2, clickable: false });
+      this.casing = new g.Polyline({ map: this.map, path: start, strokeColor: '#ffffff', strokeOpacity: 1, strokeWeight: 10, zIndex: 1, clickable: false });
+      this.line = new g.Polyline({ map: this.map, path: start, strokeColor: ROUTE_COLOR, strokeOpacity: 1, strokeWeight: 6, zIndex: 2, clickable: false });
     } else {
       // Dashes, like Google's "straight line" estimates: clearly not the road.
       this.line = new g.Polyline({
-        map: this.map, path, strokeOpacity: 0, zIndex: 2, clickable: false,
+        map: this.map, path: start, strokeOpacity: 0, zIndex: 2, clickable: false,
         icons: [{ icon: { path: 'M 0,-1 0,1', strokeColor: ROUTE_COLOR, strokeOpacity: 0.85, strokeWeight: 4, scale: 3 }, offset: '0', repeat: '14px' }],
       });
     }
+    if (draw && path.length > 1) this.drawLine(path);
+  }
+
+  /** Grows the line along its path (point by point, the last segment in part). */
+  private drawLine(path: MapPoint[]): void {
+    const lines = [this.casing, this.line].filter(Boolean);
+    const t0 = performance.now();
+    this.zone.runOutsideAngular(() => {
+      const step = (now: number) => {
+        const t = Math.min(1, (now - t0) / DRAW_MS);
+        const reach = ease(t) * (path.length - 1);
+        const whole = Math.floor(reach);
+        const part = path.slice(0, whole + 1);
+        const a = path[whole];
+        const b = path[Math.min(whole + 1, path.length - 1)];
+        const f = reach - whole;
+        if (f > 0) part.push({ lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f });
+        lines.forEach((l) => l.setPath(part));
+        this.drawFrame = t < 1 ? requestAnimationFrame(step) : null;
+      };
+      this.drawFrame = requestAnimationFrame(step);
+    });
   }
 
   /** A white label on the route with Google's time and distance ("13 min · 5.9 km"). */
@@ -355,10 +452,14 @@ export class RideTripMapComponent implements AfterViewInit, OnDestroy {
       }
       if (this.markers[k]) this.markers[k].setPosition(at);
       else {
+        // The drop-off pin drops in once, while the route draws itself towards it.
+        const drop = k === 'dropoff' && !this.dropped && !reducedMotion();
         this.markers[k] = new g.Marker({
           position: at, map: this.map, icon: this.icon(k), zIndex: 3, optimized: false,
           title: this.translate.instant(`d3.ride.trips.detail.map.${k}`),
+          ...(drop ? { animation: g.Animation.DROP } : {}),
         });
+        if (k === 'dropoff') this.dropped = true;
       }
     });
     this.drawDriver(p.driver);

@@ -3500,6 +3500,7 @@
         "noDriver": "No captain",
         "from": "From",
         "to": "To",
+        "noRoute": "No route recorded",
         "empty": {
           "filtered": "No matching trips",
           "filteredHint": "Try another period, status or search.",
@@ -3581,6 +3582,7 @@
           "changed": "status changed {{time}}",
           "copy": "Copy trip number",
           "copied": "Copied",
+          "noAddress": "No address recorded",
           "endedBanner": "Emergency ended by {{actor}} at {{time}}",
           "endedBy": "Ended by {{actor}}",
           "reason": "Reason",

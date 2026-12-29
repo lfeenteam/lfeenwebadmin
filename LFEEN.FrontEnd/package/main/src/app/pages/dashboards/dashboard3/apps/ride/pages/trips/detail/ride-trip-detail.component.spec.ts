@@ -68,6 +68,46 @@ describe('RideTripDetailComponent (TAS-3596)', () => {
     discardPeriodicTasks();
   }));
 
+  it('an address the trip has no text for says so, instead of a dash', fakeAsync(() => {
+    setup('arriving');
+    const d = component.detail()!;
+    component.detail.set({ ...d, trip: { ...d.trip, dropoffAddress: null } });
+    fixture.detectChanges();
+    const ends = el().querySelectorAll('.rtd-address strong');
+    expect(ends[1].textContent).toContain('d3.ride.trips.detail.noAddress');
+    expect(ends[1].classList).toContain('is-none');
+    expect(ends[0].classList).not.toContain('is-none');
+    discardPeriodicTasks();
+  }));
+
+  it('pointing at an address card points the map at that end, only when it is on the map', fakeAsync(() => {
+    setup('arriving');
+    el().querySelectorAll<HTMLElement>('.rtd-address')[0].dispatchEvent(new Event('mouseenter'));
+    expect(component.mapFocus()).toBe('pickup');
+    el().querySelectorAll<HTMLElement>('.rtd-address')[0].dispatchEvent(new Event('mouseleave'));
+    expect(component.mapFocus()).toBeNull();
+    const d = component.detail()!;
+    component.detail.set({ ...d, trip: { ...d.trip, dropoff: null } });
+    fixture.detectChanges();
+    component.pointMap('dropoff');
+    expect(component.mapFocus()).toBeNull();
+    discardPeriodicTasks();
+  }));
+
+  it('marks only the history steps that came with a refresh as new', fakeAsync(() => {
+    setup('arriving');
+    fixture.detectChanges();
+    expect(el().querySelector('.rtd-step.is-new')).toBeNull(); // first load: nothing is new
+    const d = component.detail()!;
+    const before = d.events.length;
+    component.detail.set({ ...d, events: [...d.events, { from: 'arriving', to: 'arrived', actor: 'driver', occurredAtUtc: new Date().toISOString(), reason: null }] });
+    fixture.detectChanges();
+    const steps = el().querySelectorAll('.rtd-step');
+    expect(steps[before].classList).toContain('is-new');
+    expect(steps[before - 1].classList).not.toContain('is-new');
+    discardPeriodicTasks();
+  }));
+
   it('emergency end: needs a reason, then closes the trip and tells the admin', fakeAsync(() => {
     setup('in_progress');
     expect(component.canEnd()).toBeTrue();

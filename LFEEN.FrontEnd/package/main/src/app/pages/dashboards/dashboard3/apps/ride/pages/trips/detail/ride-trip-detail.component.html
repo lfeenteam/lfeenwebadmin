@@ -84,7 +84,8 @@
           <section class="rd-card rtd-card rtd-map-card" [attr.aria-label]="'d3.ride.trips.detail.map.title' | translate">
             @if (d.trip.pickup || d.trip.dropoff || d.trip.driverLocation) {
               <div class="rtd-map-wrap">
-                <app-ride-trip-map [pickup]="d.trip.pickup" [dropoff]="d.trip.dropoff" [driver]="d.trip.driverLocation" [driverName]="d.driver?.name ?? null"></app-ride-trip-map>
+                <app-ride-trip-map [pickup]="d.trip.pickup" [dropoff]="d.trip.dropoff" [driver]="d.trip.driverLocation" [driverName]="d.driver?.name ?? null"
+                                   [highlight]="mapFocus()"></app-ride-trip-map>
                 <div class="rtd-map-chips">
                   @if (d.trip.driverLocation; as loc) {
                     <span class="rtd-chip">{{ (isLive() ? 'd3.ride.trips.detail.map.lastLive' : 'd3.ride.trips.detail.map.lastKnown') | translate }} · {{ ago(loc.atUtc) }}</span>
@@ -107,14 +108,19 @@
                 <span>{{ 'd3.ride.trips.detail.map.none' | translate }}</span>
               </div>
             }
+            <!-- Pointing at an address card takes the map to that end of the trip (when it's on the map). -->
             <div class="rtd-addresses">
-              <div class="rtd-address">
+              <div class="rtd-address" [class.is-pointable]="!!d.trip.pickup" [attr.tabindex]="d.trip.pickup ? 0 : null"
+                   (mouseenter)="pointMap('pickup')" (mouseleave)="pointMap(null)" (focus)="pointMap('pickup')" (blur)="pointMap(null)">
                 <span class="rtd-pin is-pickup is-lg" aria-hidden="true"><i-tabler name="user" class="icon-16"></i-tabler></span>
-                <span><span class="rd-muted">{{ 'd3.ride.trips.from' | translate }}</span><strong>{{ d.trip.pickupAddress || '—' }}</strong></span>
+                <span><span class="rd-muted">{{ 'd3.ride.trips.from' | translate }}</span>
+                  <strong [class.is-none]="!d.trip.pickupAddress">{{ d.trip.pickupAddress || ('d3.ride.trips.detail.noAddress' | translate) }}</strong></span>
               </div>
-              <div class="rtd-address">
+              <div class="rtd-address" [class.is-pointable]="!!d.trip.dropoff" [attr.tabindex]="d.trip.dropoff ? 0 : null"
+                   (mouseenter)="pointMap('dropoff')" (mouseleave)="pointMap(null)" (focus)="pointMap('dropoff')" (blur)="pointMap(null)">
                 <span class="rtd-pin is-dropoff is-lg" aria-hidden="true"><i-tabler name="map-pin" class="icon-16"></i-tabler></span>
-                <span><span class="rd-muted">{{ 'd3.ride.trips.to' | translate }}</span><strong>{{ d.trip.dropoffAddress || '—' }}</strong></span>
+                <span><span class="rd-muted">{{ 'd3.ride.trips.to' | translate }}</span>
+                  <strong [class.is-none]="!d.trip.dropoffAddress">{{ d.trip.dropoffAddress || ('d3.ride.trips.detail.noAddress' | translate) }}</strong></span>
               </div>
             </div>
           </section>
@@ -128,7 +134,7 @@
             @if (timeline().length) {
               <ol class="rtd-timeline">
                 @for (e of timeline(); track $index) {
-                  <li class="rtd-step" [class.is-last]="e.last" [attr.data-tone]="e.tone">
+                  <li class="rtd-step" [class.is-last]="e.last" [class.is-new]="$index >= newFrom()" [attr.data-tone]="e.tone" [style.--i]="$index">
                     <span class="rtd-step-dot" aria-hidden="true"></span>
                     <div class="rtd-step-body">
                       <div class="rtd-step-text">

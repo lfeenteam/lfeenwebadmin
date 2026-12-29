@@ -187,6 +187,9 @@ button.rs-kpi {
 // A number on its own line (a KPI value, a date in a stacked cell) is a full-width flex item, so its own
 // ltr direction pushed it to the left on an Arabic page: shrink it to its text, at the line's start.
 .rs-kpi-value.ra-num, .rs-stack > .ra-num { align-self: flex-start; }
+// A number with a written unit ("38 ث", "1 د 10 ث"): kept apart from the text around it, but in the
+// page's direction, so the unit comes after the number (on its left in Arabic).
+.ra-unit { font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
 
 // The page sits beside the sidebar, so the two cards stack well before the screen is narrow.
 @media (max-width: 1280px) {
