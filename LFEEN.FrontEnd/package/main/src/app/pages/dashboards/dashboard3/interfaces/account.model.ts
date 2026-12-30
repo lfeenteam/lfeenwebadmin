@@ -34,10 +34,27 @@ export interface AccountItem {
   payoutsOnHold?: boolean;
   /** BUG-3920: disabled by the admins (e.g. an expired demo). Separate from onboardingStatus. */
   isDisabled?: boolean;
+  /** TAS-4139: the account has a DemoInvitations row (demo host, or the hidden guest-demo account). Missing until the relay sends it. */
+  isDemo?: boolean;
 }
 
 /** `sanction=` filter of GET /api/accounts (TAS-2552); '' = all. */
 export type AccountSanctionFilter = '' | 'active' | 'suspension' | 'ban' | 'none';
+
+/**
+ * TAS-4139: `environment=` of GET /api/accounts. The API's own default is `all` (unchanged for
+ * every other caller); this screen asks for `production` unless the admin picks another one.
+ * It filters the list, the stat cards and the tab counts together.
+ */
+export const ACCOUNT_ENVIRONMENTS = ['production', 'demo', 'all'] as const;
+export type AccountEnvironmentFilter = typeof ACCOUNT_ENVIRONMENTS[number];
+export const DEFAULT_ACCOUNT_ENVIRONMENT: AccountEnvironmentFilter = 'production';
+
+/** A value from the URL (?env=) — anything unknown falls back to production, never a 400. */
+export function parseAccountEnvironment(value: string | null | undefined): AccountEnvironmentFilter {
+  const v = (value ?? '').trim().toLowerCase();
+  return (ACCOUNT_ENVIRONMENTS as readonly string[]).includes(v) ? v as AccountEnvironmentFilter : DEFAULT_ACCOUNT_ENVIRONMENT;
+}
 
 export interface AccountStats {
   total: number;
@@ -167,4 +184,6 @@ export interface Account {
   payoutsOnHold?: boolean;
   /** BUG-3920: an approved account the admins disabled; shown as "Disabled", not "Active". */
   isDisabled?: boolean;
+  /** TAS-4139: a demo account — a "Demo" tag on the card and the table row. */
+  isDemo?: boolean;
 }

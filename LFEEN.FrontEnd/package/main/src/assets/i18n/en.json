@@ -2172,7 +2172,7 @@
           "zoneCodeTaken": "A zone with this code already exists.",
           "zoneNameRequired": "The zone's Arabic and English names are required, up to 100 characters, without < or >.",
           "pointInvalid": "The location isn't valid.",
-          "radiusInvalid": "A zone's radius must be between 500 and 200,000 metres.",
+          "radiusInvalid": "Radius must be between 0.5 and 200 km.",
           "zoneNotFound": "This zone no longer exists. Refresh the page.",
           "categoryKeyInvalid": "A category key starts with a lowercase English letter and has 2 to 30 letters, digits or underscores.",
           "categoryKeyTaken": "A category with this key already exists.",
@@ -2328,6 +2328,36 @@
             "time": "Status changed",
             "actions": "Action"
           }
+        },
+        "queue": {
+          "cols": { "captain": "Captain", "request": "Request", "wait": "Time" },
+          "requests": { "zero": "No requests", "one": "1 request", "other": "{{count}} requests" },
+          "oldestWaiting": "Oldest waiting for {{ago}}",
+          "oldestOnCaptain": "Oldest with the captain for {{ago}}",
+          "late": "over 24 hours",
+          "hintTeam": "Oldest first",
+          "hintCaptain": "Waiting on the captain; nothing for you to do",
+          "wait": { "waiting": "Waiting for", "returned": "Sent back", "started": "Started", "updated": "Last update" },
+          "span": {
+            "minutes": { "one": "1 minute", "other": "{{count}} minutes" },
+            "hours": { "one": "1 hour", "other": "{{count}} hours" },
+            "days": { "one": "1 day", "other": "{{count}} days" }
+          },
+          "new": "New sign-up",
+          "onboarding": "Signing up",
+          "docsPct": "Documents {{n}}% complete",
+          "returned": "Sent back for fixes",
+          "renewal": "Document renewal",
+          "renewalOf": "Renew {{doc}}",
+          "expiresToday": "Expires today",
+          "expiresIn": { "one": "Expires in 1 day", "other": "Expires in {{count}} days" },
+          "expiredAgo": { "one": "Expired 1 day ago", "other": "Expired {{count}} days ago" },
+          "nearestToday": "Nearest expiry today: {{doc}}",
+          "nearestIn": { "one": "Nearest expiry in 1 day: {{doc}}", "other": "Nearest expiry in {{count}} days: {{doc}}" },
+          "nearestExpiredAgo": { "one": "{{doc}} expired 1 day ago", "other": "{{doc}} expired {{count}} days ago" },
+          "carRequest": "Car change request",
+          "carEdit": "Edit car",
+          "carReplace": "Replace car"
         },
         "time": {
           "minutes": { "one": "1 min ago", "other": "{{count}} min ago" },
@@ -4753,6 +4783,81 @@
         }
       },
       "launch": {
+        "kpi": {
+          "cities": "Cities",
+          "on": "Taking requests",
+          "off": "Stopped"
+        },
+        "base": {
+          "title": "Platform default for trip features",
+          "follow": "{{n}} of {{total}} cities follow it"
+        },
+        "rows": {
+          "all": "All",
+          "on": "Taking requests",
+          "off": "Stopped",
+          "changed": "Differs"
+        },
+        "searchTable": "Search by city name or code",
+        "cols": {
+          "city": "City",
+          "state": "Status",
+          "payments": "Payment methods",
+          "features": "Trip features",
+          "diffs": "Differs from default",
+          "when": "Last change",
+          "open": "Open"
+        },
+        "state": {
+          "on": "Taking requests",
+          "off": "Stopped"
+        },
+        "ownShort": "Own",
+        "featuresOn": "{{n}} of {{total}} on",
+        "noDiff": "Nothing",
+        "range": "{{from}}–{{to}} of {{total}}",
+        "pager": "City pages",
+        "clearFilters": "Show every city",
+        "drawer": {
+          "pos": "{{i}} of {{n}}",
+          "prev": "Previous city",
+          "next": "Next city",
+          "close": "Close"
+        },
+        "offNote": "{{name}} takes no new requests; trips under way finish as usual.",
+        "platformValue": "Default: {{v}}",
+        "sameAsPlatform": "This city has its own settings, the same as the default today. If the default changes, it will not follow.",
+        "saving": "Saving",
+        "saved": "Saved",
+        "bulk": {
+          "label": "Action on the chosen cities",
+          "pick": "Choose {{name}}",
+          "pickPage": "Choose every city on this page",
+          "selected": {
+            "one": "1 city chosen",
+            "other": "{{count}} cities chosen"
+          },
+          "on": "Turn on",
+          "off": "Stop",
+          "clear": "Clear choice",
+          "offTitle": {
+            "one": "Stop taking requests in 1 city?",
+            "other": "Stop taking requests in {{count}} cities?"
+          },
+          "progress": "Updating {{done}} of {{total}}…",
+          "doneOn": {
+            "one": "1 city turned on",
+            "other": "{{count}} cities turned on"
+          },
+          "doneOff": {
+            "one": "1 city stopped",
+            "other": "{{count}} cities stopped"
+          },
+          "failed": {
+            "one": "1 city couldn't be updated and stays chosen",
+            "other": "{{count}} cities couldn't be updated and stay chosen"
+          }
+        },
         "title": "Launch & features",
         "subtitle": "Turn Lfeen Ride on or off in each city and choose its payment methods and trip features, without a new app release. Every feature is on by default.",
         "allCities": "All cities",
@@ -4821,7 +4926,10 @@
           "cityTitle": "Stop new requests in {{name}}?",
           "cityBody": "Riders won't be able to request new trips in this city. Trips in progress finish as usual.",
           "allTitle": "Turn off \"{{name}}\" in all cities?",
-          "allBody": "This applies to {{n}} of {{total}} cities. Cities with their own settings aren't affected.",
+          "allBody": {
+            "one": "This applies to {{n}} of 1 city. Cities with their own settings aren't affected.",
+            "other": "This applies to {{n}} of {{count}} cities. Cities with their own settings aren't affected."
+          },
           "sosNote": "SOS reports themselves are always accepted.",
           "sosTitle": "Hide the SOS button in {{name}}?",
           "sosBody": "The button disappears from the app in this city; the server still always accepts SOS reports.",
@@ -4836,7 +4944,12 @@
         },
         "errors": {
           "notSaved": "The server didn't save the change. Reload the page, then try again.",
-          "lastMethod": "At least one payment method must stay available in the city."
+          "lastMethod": "At least one payment method must stay available in the city.",
+          "zoneNotFound": "This city doesn't exist in Lfeen Ride. Reload the page.",
+          "categoryNotFound": "This vehicle category doesn't exist in Lfeen Ride.",
+          "methodInvalid": "This payment method can't be set from this page.",
+          "scopeRequired": "Choose the city or the payment method before saving.",
+          "scopeConflict": "Another admin changed the same setting at the same moment. Reload the page, then try again."
         }
       },
       "tripFees": {
@@ -5063,6 +5176,8 @@
             "ip": "IP address"
           },
           "noName": "Unnamed captain",
+          "platformUnknown": "Unknown",
+          "notRecorded": "Not recorded",
           "empty": {
             "title": "No captain has accepted yet",
             "text": "Every captain who accepts this version in the app shows here.",
@@ -5417,6 +5532,8 @@
             "ip": "IP address"
           },
           "noName": "Unnamed rider",
+          "platformUnknown": "Unknown",
+          "notRecorded": "Not recorded",
           "empty": {
             "title": "No rider has accepted yet",
             "text": "Every rider who accepts this version in the rider app shows here.",
@@ -11117,6 +11234,13 @@
       "chat": {
         "supportName": "Support",
         "botName": "Smart assistant",
+        "events": {
+          "escalatedToAgent": "Chat handed to support, waiting for an agent to join",
+          "conversationResolved": "Chat resolved",
+          "conversationEndedByClient": "The client ended the chat",
+          "conversationClosedByAgent": "The agent closed the chat",
+          "ratingRequested": "The client was asked to rate the chat"
+        },
         "attachmentLabel": "Attachment",
         "online": "Online now",
         "viewClientProfile": "View client profile",
@@ -11771,6 +11895,15 @@
       "accountType": "Account type",
       "openAccount": "Open account page",
       "close": "Close",
+      "demoBadge": "Demo",
+      "environment": {
+        "label": "Accounts environment",
+        "production": "Production",
+        "demo": "Demo accounts",
+        "all": "All",
+        "emptyDemoTitle": "No demo accounts",
+        "emptyDemoDesc": "No demo account matches this tab."
+      },
       "stats": {
         "total": "Total Accounts",
         "active": "Active",
@@ -14602,6 +14735,160 @@
       "detail": { "title": "Message details", "message": "Message", "attachments": "Attachments", "submitted": "Submitted", "viewed": "Viewed", "closed": "Closed", "closingNote": "Internal closing note", "previewImage": "Preview image", "openFile": "Open attachment", "imagePreview": "Image preview", "closePreview": "Close image preview" },
       "close": { "button": "Close request", "title": "Close this request?", "text": "Mark the message as handled. This action cannot be reopened.", "note": "Internal note (optional)", "placeholder": "What was done or why is this being closed?", "cancel": "Cancel", "confirm": "Confirm close", "closing": "Closing...", "success": "Contact request closed successfully", "noteTooLong": "The note must not exceed {{max}} characters" }
     },
+    "hostFaq": {
+      "title": "Host FAQ",
+      "pageTitle": "Host FAQ",
+      "pageSubtitle": "The questions hosts see in the host app and site; only the visible ones show there.",
+      "add": "Add question",
+      "export": "Export",
+      "exportHint": "Download every question (visible and hidden) as a JSON file — keep it as a backup to go back to",
+      "upload": "Upload file",
+      "listTitle": "Questions",
+      "stats": {
+        "visible": "Visible to hosts",
+        "hidden": "Hidden"
+      },
+      "filter": {
+        "searchPlaceholder": "Search questions and answers...",
+        "showHidden": "Show hidden",
+        "clear": "Clear search"
+      },
+      "table": {
+        "order": "Order",
+        "question": "Question",
+        "status": "Status",
+        "updatedAt": "Last updated",
+        "actions": "Actions",
+        "empty": "No questions yet",
+        "emptyFiltered": "No questions match the search"
+      },
+      "status": {
+        "active": "Visible",
+        "inactive": "Hidden"
+      },
+      "menu": {
+        "show": "Show",
+        "hide": "Hide",
+        "delete": "Delete"
+      },
+      "aria": {
+        "edit": "Edit question: {{name}}",
+        "show": "Show question: {{name}}",
+        "hide": "Hide question: {{name}}",
+        "delete": "Delete question: {{name}}"
+      },
+      "delete": {
+        "title": "Delete this question?",
+        "message": "It disappears from the host app and site right away."
+      },
+      "dialog": {
+        "addTitle": "Add a host question",
+        "editTitle": "Edit question",
+        "question": "Question",
+        "answer": "Answer",
+        "order": "Display order",
+        "orderHint": "1 or more; lower shows first",
+        "create": "Add question",
+        "validation": {
+          "required": {
+            "questionAr": "Enter the question in Arabic",
+            "questionEn": "Enter the question in English",
+            "answerAr": "Enter the answer in Arabic",
+            "answerEn": "Enter the answer in English"
+          },
+          "maxLength": "Must be at most {{max}} characters",
+          "orderRequired": "Enter the display order",
+          "orderMin": "Order must be {{min}} or more",
+          "orderMax": "Order must be at most {{max}}",
+          "orderWholeNumber": "Order must be a whole number",
+          "invalidValue": "Invalid value"
+        }
+      },
+      "bulk": {
+        "title": "Upload host FAQ file",
+        "step1": "1. Questions file",
+        "step2": "2. Upload mode",
+        "step3": "3. Preview changes",
+        "fileHint": "A JSON file shaped like the export, up to {{max}} questions. Export a backup before any upload.",
+        "chooseFile": "Choose a JSON file",
+        "browse": "Choose file",
+        "changeFile": "Change file",
+        "fileItems": "Questions in file:",
+        "fileDeleteIds": "To delete:",
+        "versionFromFile": "version from the file",
+        "versionFromExport": "version from the last export",
+        "mode": {
+          "merge": "Merge",
+          "mergeDesc": "Adds new questions and updates existing ones; deletes only what the file explicitly lists for deletion.",
+          "replace": "Replace",
+          "replaceDesc": "The file becomes the final list: any question not in it is soft-deleted."
+        },
+        "preview": "Preview",
+        "previewing": "Preparing preview...",
+        "previewHint": "This is only a preview; nothing has been saved yet.",
+        "tiles": {
+          "created": "Added",
+          "updated": "Updated",
+          "deleted": "Deleted",
+          "unchanged": "Unchanged"
+        },
+        "totalAfter": "Total questions after saving:",
+        "activeAfter": "Visible:",
+        "nothingToChange": "The file matches the current questions; there is nothing to save.",
+        "lists": {
+          "created": "Questions to add",
+          "updated": "Questions to update",
+          "deleted": "Questions to delete"
+        },
+        "fields": {
+          "questionAr": "Arabic question",
+          "questionEn": "English question",
+          "answerAr": "Arabic answer",
+          "answerEn": "English answer",
+          "displayOrder": "Order",
+          "isActive": "Visibility"
+        },
+        "replaceWarn": {
+          "title": "Warning: replace deletes what is not in the file",
+          "desc": "The current questions that are not in the file will be soft-deleted (total: {{deleted}}) and will disappear from the host app and site.",
+          "ack": "I understand and want to replace",
+          "ackRequired": "Confirm that you want to replace before saving"
+        },
+        "applyMerge": "Confirm and save",
+        "applyReplace": "Confirm replace",
+        "exportFailed": "Could not export the questions, please try again",
+        "problems": {
+          "notJson": "The file is not valid JSON.",
+          "noItems": "The file has no questions list (items).",
+          "empty": "The questions list in the file is empty.",
+          "tooMany": "The file is over the limit ({{max}} questions).",
+          "itemNotObject": "Every entry in the questions list must be a question with its fields.",
+          "tooLarge": "The file is too large.",
+          "unreadable": "Could not read the file.",
+          "noVersion": "The file has no questions version. Export the questions first, then upload the file."
+        },
+        "invalid": {
+          "title": "The file has errors; nothing was saved"
+        },
+        "stale": {
+          "title": "The questions changed after the last export",
+          "desc": "Someone edited the questions after this file was taken, and nothing was saved. Export again, apply your edits to the new file, then upload it.",
+          "export": "Export again",
+          "done": "A new export was downloaded. Apply your edits to it, then choose it here."
+        }
+      },
+      "toast": {
+        "addSuccess": "Question added",
+        "updateSuccess": "Question updated",
+        "shown": "The question is now visible to hosts",
+        "hidden": "The question is hidden from hosts",
+        "deleteSuccess": "Question deleted",
+        "notFound": "This question no longer exists; the list was refreshed",
+        "exported": "Questions file downloaded",
+        "exportedNoVersion": "File downloaded, but it has no questions version",
+        "bulkApplied": "Questions saved from the file"
+      }
+    },
     "serviceFaq": {
       "title": "Service App FAQ",
       "pageTitle": "Service App FAQ",
@@ -14696,7 +14983,7 @@
       "help": "Help",
       "addArticle": "Add New Article",
       "listTitle": "Articles List",
-      "tabs": { "client": "Clients", "service": "Service app" },
+      "tabs": { "client": "Clients", "service": "Service app", "host": "Host FAQ" },
       "stats": {
         "total": "Total",
         "active": "Active",

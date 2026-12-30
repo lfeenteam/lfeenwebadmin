@@ -25,7 +25,7 @@
         <label class="cc-field">
           <span class="cc-label">{{ 'd3.controlCenter.themes.form.name' | translate }}</span>
           <input type="text" class="cc-input" formControlName="nameAr" maxlength="200" cdkFocusInitial
-            [class.is-invalid]="error('nameAr')" [placeholder]="'d3.controlCenter.themes.form.namePlaceholder' | translate" />
+            [class.is-invalid]="error('nameAr')" [attr.aria-invalid]="error('nameAr') ? 'true' : null" [placeholder]="'d3.controlCenter.themes.form.namePlaceholder' | translate" />
           @if (error('nameAr'); as err) { <small class="cc-error">{{ err }}</small> }
         </label>
 

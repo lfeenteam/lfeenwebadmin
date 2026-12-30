@@ -1,7 +1,7 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
-import { ComponentFixture, TestBed, fakeAsync, flush } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, flush, tick as advance } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -648,7 +648,7 @@ describe('RideRiderTermsAcceptancesComponent (TAS-3815)', () => {
     fixture.detectChanges();
   }
 
-  it('lists who accepted, 20 a page, with only the count on top (no approved riders, no share)', () => {
+  it('lists who accepted, 20 a page, with only the count on top (no approved riders, no share)', fakeAsync(() => {
     setup('2', {}, (a) => a.acceptances.and.returnValue(of(PAGE({
       items: [
         { riderId: 'r-1', riderName: 'سارة العتيبي', acceptedAtUtc: '2026-12-27T11:41:00Z', platform: 'ios', appVersion: '3.2.0', ipAddress: '185.12.44.7' },
@@ -657,6 +657,10 @@ describe('RideRiderTermsAcceptancesComponent (TAS-3815)', () => {
       totalCount: 1284, totalPages: 65,
     }))));
     expect(api.acceptances).toHaveBeenCalledWith(2, 1, 20);
+    // The count counts up to its value (screen readers get the real number at once).
+    expect(el().querySelector('.rrt-acc-total')!.getAttribute('aria-label')).toBe('1284');
+    advance(1000);
+    fixture.detectChanges();
     expect(el().querySelector('.rrt-acc-total')!.textContent).toContain('1284');
     expect(el().querySelector('.rdt-ring')).toBeNull();
     expect(el().querySelector('.rdt-fig-pending')).toBeNull();
@@ -667,6 +671,44 @@ describe('RideRiderTermsAcceptancesComponent (TAS-3815)', () => {
     expect(rows[1].textContent).toContain('d3.ride.riderTerms.acc.noName');
     el().querySelector<HTMLButtonElement>('.rrt-next')!.click();
     expect(ctx.router.navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { page: 2 } }));
+  }));
+
+  it('one grey letter, the platform in words (or "unknown"), "not recorded" instead of a dash', () => {
+    setup('2', {}, (a) => a.acceptances.and.returnValue(of(PAGE({
+      items: [
+        { riderId: 'r-1', riderName: 'سارة العتيبي', acceptedAtUtc: '2026-12-27T11:41:00Z', platform: 'ios', appVersion: '3.2.0', ipAddress: '185.12.44.7' },
+        { riderId: null, riderName: null, acceptedAtUtc: '2026-12-27T09:02:00Z', platform: null, appVersion: null, ipAddress: null },
+      ],
+      totalCount: 2, totalPages: 1,
+    }))));
+    const rows = el().querySelectorAll('.rrt-acc-row');
+    expect(rows[0].querySelector('.rrt-acc-avatar')!.textContent!.trim()).toBe('س');
+    expect(rows[1].querySelector('.rrt-acc-avatar')!.textContent!.trim()).toBe('?');
+    expect(rows[0].querySelector('.rrt-acc-ip')!.textContent).toContain('185.12.44.7');
+    expect(rows[0].querySelector('.rrt-acc-ago')).not.toBeNull();
+    expect(rows[1].textContent).toContain('d3.ride.riderTerms.acc.platformUnknown');
+    expect(rows[1].querySelectorAll('.rrt-acc-muted').length).toBe(3);
+    expect(el().querySelectorAll('thead th').length).toBe(5);
+  });
+
+  it('no rider on the page has an app version: that column is left out', () => {
+    setup('2', {}, (a) => a.acceptances.and.returnValue(of(PAGE({
+      items: [{ riderId: 'r-1', riderName: 'سارة', acceptedAtUtc: '2026-12-27T11:41:00Z', platform: 'android', appVersion: null, ipAddress: null }],
+      totalCount: 1, totalPages: 1,
+    }))));
+    expect(el().querySelectorAll('thead th').length).toBe(4);
+    expect(el().querySelector('.rrt-acc-row')!.textContent).toContain('Android');
+  });
+
+  it('another page on its way: grey rows stand in for the table', () => {
+    setup('2', {}, (a) => a.acceptances.and.returnValue(of(PAGE({
+      items: [{ riderId: 'r-1', riderName: 'سارة', acceptedAtUtc: '2026-12-27T11:41:00Z', platform: 'ios', appVersion: null, ipAddress: null }],
+      totalCount: 30, totalPages: 2,
+    }))));
+    fixture.componentInstance.status.set('loading');
+    fixture.detectChanges();
+    expect(el().querySelectorAll('.rrt-acc-skel').length).toBe(5);
+    expect(el().querySelector('.rrt-acc-row')).toBeNull();
   });
 
   it('nobody yet (as on test now): the empty note', () => {

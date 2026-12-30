@@ -1,10 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, concat, defer, last, of, throwError, timer } from 'rxjs';
-import { map, mergeMap } from 'rxjs/operators';
+import { Observable, defer, of, throwError, timer } from 'rxjs';
+import { catchError, map, mergeMap } from 'rxjs/operators';
 import { environment } from '../../../../../../../environments/environment';
 import { RideCityFeatures, RideLaunchFlags } from '../interfaces/ride-launch.model';
-import { normalizeCityFeatures, normalizeLaunchFlags } from '../utils/ride-launch-normalize';
+import { cardAvailableOf, normalizeCityFeatures, normalizeLaunchFlags } from '../utils/ride-launch-normalize';
 
 /**
  * TAS-3726: true = the page works on local sample data (no request for city features and payment
@@ -20,6 +20,8 @@ export const RIDE_LAUNCH_LOCAL_DATA = false;
 export const RIDE_LAUNCH_PATHS = {
   cityFeatures: '/api/admin/ride/city-features',
   launchFlags: '/api/admin/ride/launch-flags',
+  /** cardGatewayConfigured / cardEffectivelyAvailable; RideFinance.View, not the zones permission. */
+  paymentSettings: '/api/admin/ride/payment-settings',
 } as const;
 
 export abstract class RideLaunchApi {
@@ -27,8 +29,10 @@ export abstract class RideLaunchApi {
   /** Writes one row (zoneCode null = the platform row). */
   abstract setCityFeatures(body: Record<string, unknown>): Observable<unknown>;
   abstract launchFlags(): Observable<RideLaunchFlags>;
-  /** Writes one change; a flags-shaped API may take more than one body, sent one after another. */
-  abstract setLaunchFlags(bodies: Record<string, unknown>[]): Observable<unknown>;
+  /** Writes one launch-flags row: { zoneCode, categoryKey, paymentMethod, isEnabled }. */
+  abstract setLaunchFlag(body: Record<string, unknown>): Observable<unknown>;
+  /** Whether cards can really be offered (Lfeen Payments linked); null = unknown, never an error. */
+  abstract cardAvailable(): Observable<boolean | null>;
 }
 
 /** The admin API relay. Writes are sent once (no retry). */
@@ -49,9 +53,12 @@ export class RideLaunchHttpService extends RideLaunchApi {
     return this.http.get<unknown>(this.base + RIDE_LAUNCH_PATHS.launchFlags).pipe(map(normalizeLaunchFlags));
   }
 
-  setLaunchFlags(bodies: Record<string, unknown>[]): Observable<unknown> {
-    if (!bodies.length) return throwError(() => new Error('nothing to send'));
-    return concat(...bodies.map((b) => this.http.put(this.base + RIDE_LAUNCH_PATHS.launchFlags, b))).pipe(last());
+  setLaunchFlag(body: Record<string, unknown>): Observable<unknown> {
+    return this.http.put(this.base + RIDE_LAUNCH_PATHS.launchFlags, body);
+  }
+
+  cardAvailable(): Observable<boolean | null> {
+    return this.http.get<unknown>(this.base + RIDE_LAUNCH_PATHS.paymentSettings).pipe(map(cardAvailableOf), catchError(() => of(null)));
   }
 }
 
@@ -64,8 +71,11 @@ export class RideLaunchLocalService extends RideLaunchApi {
     { zoneCode: null, chatEnabled: true, shareEnabled: true, sosEnabled: true, updatedAtUtc: '2026-12-02T07:15:00Z', updatedBy: 'Super Admin' },
     { zoneCode: 'jeddah', chatEnabled: false, shareEnabled: true, sosEnabled: true, updatedAtUtc: '2026-12-14T13:20:00Z', updatedBy: 'Super Admin' },
   ];
+  // The relay's own shape: one row per (zone, category, payment method); null = any.
   private flags: Record<string, unknown>[] = [
-    { zoneCode: 'jeddah', cashEnabled: true, transferEnabled: true, cardEnabled: false, updatedAtUtc: '2026-12-12T09:00:00Z', updatedBy: 'Super Admin' },
+    { flagId: 'f1', zoneCode: 'jeddah', categoryKey: null, paymentMethod: 'card', isEnabled: false, isPilot: false, updatedAtUtc: '2026-12-12T09:00:00Z', updatedBy: 'Super Admin' },
+    // A category row: it doesn't decide the city as a whole.
+    { flagId: 'f2', zoneCode: 'riyadh', categoryKey: 'comfort', paymentMethod: null, isEnabled: true, isPilot: true, updatedAtUtc: '2026-12-10T09:00:00Z', updatedBy: 'Super Admin' },
   ];
 
   cityFeatures(): Observable<RideCityFeatures> {
@@ -77,16 +87,21 @@ export class RideLaunchLocalService extends RideLaunchApi {
   }
 
   launchFlags(): Observable<RideLaunchFlags> {
-    return this.reply(() => normalizeLaunchFlags({ items: this.flags.map((r) => ({ ...r })), cardAvailable: true }));
+    return this.reply(() => normalizeLaunchFlags(this.flags.map((r) => ({ ...r }))));
   }
 
-  setLaunchFlags(bodies: Record<string, unknown>[]): Observable<unknown> {
-    return this.reply(() => bodies.map((b) => this.upsert(this.flags, b)).pop());
+  setLaunchFlag(body: Record<string, unknown>): Observable<unknown> {
+    return this.reply(() => this.upsert(this.flags, body, ['zoneCode', 'categoryKey', 'paymentMethod']));
   }
 
-  private upsert(rows: Record<string, unknown>[], body: Record<string, unknown>): Record<string, unknown> {
+  cardAvailable(): Observable<boolean | null> {
+    return this.reply(() => true);
+  }
+
+  /** A row is one scope: city-features by zone; launch-flags by zone, category and method. */
+  private upsert(rows: Record<string, unknown>[], body: Record<string, unknown>, keys = ['zoneCode']): Record<string, unknown> {
     const stamp = { updatedAtUtc: new Date().toISOString(), updatedBy: 'Super Admin' };
-    const row = rows.find((r) => r['zoneCode'] === (body['zoneCode'] ?? null));
+    const row = rows.find((r) => keys.every((k) => (r[k] ?? null) === (body[k] ?? null)));
     if (row) return Object.assign(row, body, stamp);
     const added = { ...body, zoneCode: body['zoneCode'] ?? null, ...stamp };
     rows.push(added);

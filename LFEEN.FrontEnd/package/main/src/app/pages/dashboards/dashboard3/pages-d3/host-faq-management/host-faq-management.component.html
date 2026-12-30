@@ -1,0 +1,207 @@
+<div class="faq-page" [dir]="dirSignal()">
+
+  <!-- Hero header -->
+  <section class="faq-hero">
+    <span class="hero-orb hero-orb-1" aria-hidden="true"></span>
+    <span class="hero-orb hero-orb-2" aria-hidden="true"></span>
+
+    <div class="hero-top">
+      <div class="hero-title-block">
+        <div class="hero-title-row">
+          <span class="help-icon" aria-hidden="true">
+            <i-tabler name="home" class="icon-20"></i-tabler>
+          </span>
+          <div>
+            <h2 class="hero-title">{{ 'd3.hostFaq.pageTitle' | translate }}</h2>
+            <p class="hero-subtitle">{{ 'd3.hostFaq.pageSubtitle' | translate }}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="hfq-hero-actions">
+        <!-- TAS-4096: export = backup of every question (visible and hidden) -->
+        <button class="hfq-ghost-btn" type="button" [disabled]="exporting()" (click)="exportFaqs()"
+          [matTooltip]="'d3.hostFaq.exportHint' | translate">
+          @if (exporting()) {
+            <mat-spinner diameter="16"></mat-spinner>
+          } @else {
+            <i-tabler name="download" class="icon-16"></i-tabler>
+          }
+          {{ 'd3.hostFaq.export' | translate }}
+        </button>
+        @if (canBulk()) {
+          <button class="hfq-ghost-btn" type="button" (click)="openBulkDialog()">
+            <i-tabler name="upload" class="icon-16"></i-tabler>
+            {{ 'd3.hostFaq.upload' | translate }}
+          </button>
+        }
+        @if (can().create) {
+          <button class="add-article-btn" type="button" (click)="openAddDialog()">
+            <span class="btn-plus"><i-tabler name="plus" class="icon-16"></i-tabler></span>
+            {{ 'd3.hostFaq.add' | translate }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="stat-cards">
+      <div class="stat-card stat-total" style="--d: 0">
+        <span class="stat-icon"><i-tabler name="files" class="icon-20"></i-tabler></span>
+        <div class="stat-body">
+          <span class="stat-value" [appCountUp]="statsReady() ? totalCount() : '—'"></span>
+          <span class="stat-label">{{ 'd3.faq.stats.total' | translate }}</span>
+        </div>
+      </div>
+
+      <div class="stat-card stat-active" style="--d: 1">
+        <span class="stat-icon"><i-tabler name="circle-check" class="icon-20"></i-tabler></span>
+        <div class="stat-body">
+          <span class="stat-value" [appCountUp]="statsReady() ? activeCount() : '—'"></span>
+          <span class="stat-label">{{ 'd3.hostFaq.stats.visible' | translate }}</span>
+        </div>
+        <div class="stat-meter" [attr.title]="statsReady() ? activePercent() + '% ' + ('d3.faq.stats.activeRate' | translate) : null">
+          <span class="stat-meter-fill" [style.width.%]="statsReady() ? activePercent() : 0"></span>
+        </div>
+        <span class="stat-percent" [appCountUp]="statsReady() ? activePercent() : ''" countUpSuffix="%"></span>
+      </div>
+
+      <div class="stat-card stat-inactive" style="--d: 2">
+        <span class="stat-icon"><i-tabler name="circle-off" class="icon-20"></i-tabler></span>
+        <div class="stat-body">
+          <span class="stat-value" [appCountUp]="statsReady() ? inactiveCount() : '—'"></span>
+          <span class="stat-label">{{ 'd3.hostFaq.stats.hidden' | translate }}</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="faq-card">
+
+    <!-- Search and "show hidden" — applied on the server -->
+    <div class="faq-card-toolbar sfq-toolbar">
+      <h2 class="list-title">{{ 'd3.hostFaq.listTitle' | translate }}</h2>
+
+      <div class="sfq-filters">
+        <div class="sfq-search">
+          <i-tabler name="search" class="icon-16"></i-tabler>
+          <input type="search" [attr.dir]="searchTerm ? 'auto' : null" [(ngModel)]="searchTerm" (ngModelChange)="onSearchInput($event)"
+            [placeholder]="'d3.hostFaq.filter.searchPlaceholder' | translate"
+            [attr.aria-label]="'d3.hostFaq.filter.searchPlaceholder' | translate">
+        </div>
+
+        <mat-slide-toggle class="sfq-inactive-toggle" color="primary"
+          [checked]="includeInactive()" (change)="onIncludeInactiveChange($event.checked)">
+          {{ 'd3.hostFaq.filter.showHidden' | translate }}
+        </mat-slide-toggle>
+      </div>
+    </div>
+
+    @let asTable = !loading() && !loadError() && faqs().length > 0;
+    <div class="faq-table hfq-table" [attr.role]="asTable ? 'table' : null">
+      <div class="table-head" role="row" [attr.aria-hidden]="asTable ? null : 'true'">
+        <div class="col-order" role="columnheader">{{ 'd3.hostFaq.table.order' | translate }}</div>
+        <div class="col-title" role="columnheader">{{ 'd3.hostFaq.table.question' | translate }}</div>
+        <div class="col-status" role="columnheader">{{ 'd3.hostFaq.table.status' | translate }}</div>
+        <div class="col-updated" role="columnheader">{{ 'd3.hostFaq.table.updatedAt' | translate }}</div>
+        <div class="col-actions" role="columnheader">{{ 'd3.hostFaq.table.actions' | translate }}</div>
+      </div>
+
+      @if (loading()) {
+        <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+      } @else if (loadError()) {
+        <app-dashboard-empty variant="error"
+          titleKey="d3.state.loadError" descKey="d3.state.loadErrorDesc"
+          actionKey="d3.state.retry" actionIcon="refresh" (action)="reload()">
+        </app-dashboard-empty>
+      } @else {
+
+        @for (f of pagedFaqs(); track f.id; let i = $index) {
+          <div class="table-row" role="row" [class.row-busy]="isBusy(f.id)" [style.--i]="i">
+
+            <div class="col-order" role="cell">
+              <span class="order-badge" [class.order-badge-inactive]="!f.isActive">{{ f.displayOrder }}</span>
+            </div>
+
+            <div class="col-title" role="cell">
+              <button class="hfq-question-btn" type="button" [attr.aria-expanded]="isExpanded(f.id)"
+                [attr.aria-controls]="'hfq-answer-' + f.id" (click)="toggleAnswer(f.id)">
+                <i-tabler [name]="isExpanded(f.id) ? 'chevron-down' : (rtl() ? 'chevron-left' : 'chevron-right')" class="icon-16"></i-tabler>
+                <span class="row-title sfq-question" dir="auto">{{ question(f) }}</span>
+              </button>
+              @if (secondaryQuestion(f)) {
+                <span class="row-subtitle hfq-subtitle" dir="auto">{{ secondaryQuestion(f) }}</span>
+              }
+              @if (isExpanded(f.id)) {
+                <p class="hfq-answer" [id]="'hfq-answer-' + f.id" dir="auto">{{ answer(f) }}</p>
+              }
+            </div>
+
+            <div class="col-status" role="cell">
+              <span class="status-pill" [class.status-active]="f.isActive" [class.status-inactive]="!f.isActive">
+                {{ (f.isActive ? 'd3.hostFaq.status.active' : 'd3.hostFaq.status.inactive') | translate }}
+              </span>
+            </div>
+
+            <div class="col-updated" role="cell">{{ lastUpdated(f) }}</div>
+
+            <div class="col-actions sfq-actions" role="cell">
+              @if (can().update) {
+              <button class="row-menu-btn" type="button" [disabled]="isBusy(f.id)" (click)="openEditDialog(f)"
+                [matTooltip]="'common.edit' | translate" [attr.aria-label]="'d3.hostFaq.aria.edit' | translate: { name: question(f) }">
+                <i-tabler name="pencil" class="icon-18"></i-tabler>
+              </button>
+              }
+              @if (canToggle(f)) {
+              <button class="row-menu-btn" type="button" [disabled]="isBusy(f.id)" (click)="toggleActive(f)"
+                [class.sfq-btn-success]="!f.isActive" [class.sfq-btn-warn]="f.isActive"
+                [matTooltip]="(f.isActive ? 'd3.hostFaq.menu.hide' : 'd3.hostFaq.menu.show') | translate"
+                [attr.aria-label]="(f.isActive ? 'd3.hostFaq.aria.hide' : 'd3.hostFaq.aria.show') | translate: { name: question(f) }">
+                <i-tabler [name]="f.isActive ? 'eye-off' : 'eye'" class="icon-18"></i-tabler>
+              </button>
+              }
+              @if (can().delete) {
+              <button class="row-menu-btn sfq-btn-danger" type="button" [disabled]="isBusy(f.id)" (click)="deleteFaq(f)"
+                [matTooltip]="'d3.hostFaq.menu.delete' | translate" [attr.aria-label]="'d3.hostFaq.aria.delete' | translate: { name: question(f) }">
+                <i-tabler name="trash" class="icon-18"></i-tabler>
+              </button>
+              }
+            </div>
+
+          </div>
+        } @empty {
+          <div class="empty-state">
+            <span class="empty-icon"><i-tabler [name]="hasFilters() ? 'search-off' : 'file-off'" class="icon-28"></i-tabler></span>
+            <span>{{ (hasFilters() ? 'd3.hostFaq.table.emptyFiltered' : 'd3.hostFaq.table.empty') | translate }}</span>
+            @if (hasFilters()) {
+              <button class="clear-btn" type="button" (click)="clearFilters()">{{ 'd3.hostFaq.filter.clear' | translate }}</button>
+            }
+          </div>
+        }
+
+      }
+    </div>
+
+    @if (asTable && totalPages() > 1) {
+      <nav class="hfq-pager" [attr.aria-label]="'common.pagination.label' | translate">
+        <button type="button" [disabled]="page() <= 1" (click)="goToPage(page() - 1)"
+          [attr.aria-label]="'common.pagination.previousPage' | translate">
+          <i-tabler [name]="rtl() ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
+        </button>
+        @for (item of visiblePages(); track $index) {
+          @if (item === '...') {
+            <span class="hfq-pager-gap">…</span>
+          } @else {
+            <button type="button" [class.active]="page() === item" [attr.aria-current]="page() === item ? 'page' : null"
+              [attr.aria-label]="'common.pagination.page' | translate: { page: item }" (click)="goToPage($any(item))">{{ item }}</button>
+          }
+        }
+        <button type="button" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)"
+          [attr.aria-label]="'common.pagination.nextPage' | translate">
+          <i-tabler [name]="rtl() ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+        </button>
+      </nav>
+    }
+
+  </div>
+
+</div>

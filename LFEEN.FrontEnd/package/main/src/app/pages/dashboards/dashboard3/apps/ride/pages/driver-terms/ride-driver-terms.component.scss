@@ -6,6 +6,9 @@
 // captains who haven't accepted yet.
 
 .rdt-ltr { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+// Under a name (a column that stretches its lines), an LTR line would start at the left edge:
+// its box takes its own width and sits at the column's start (right on the Arabic page).
+.rs-who-text .rdt-ltr { align-self: flex-start; max-width: 100%; }
 .rdt-num { font-variant-numeric: tabular-nums; }
 
 // ── Counts ───────────────────────────────────────────────────────────────────
@@ -54,7 +57,9 @@
   line-height: 1.45;
 
   strong { overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-  span { overflow: hidden; color: $faint; font-size: 11.5px; direction: ltr; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+  // The English title reads LTR (its brackets stay right), but its box sits at the cell's start
+  // (right on the Arabic page, left on the English one) instead of drifting to the left edge.
+  span { align-self: flex-start; max-width: 100%; overflow: hidden; color: $faint; font-size: 11.5px; direction: ltr; unicode-bidi: isolate; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 .rdt-acc { display: flex; align-items: center; gap: 10px; min-width: 130px; }
@@ -279,4 +284,25 @@
 @media (max-width: 700px) {
   .rdt-sum { grid-template-columns: minmax(0, 1fr); }
   .rdt-figs { grid-template-columns: minmax(0, 1fr); }
+}
+
+// ── Acceptances: one grey letter, the platform's own mark, "when" in words (as on the rider terms page) ──
+.rdt-acc-row { animation: rdt-acc-enter 260ms $ease both; animation-delay: calc(min(var(--i, 0), 12) * 30ms); }
+.rdt-acc-row .rdt-acc-avatar { background: $soft; color: $ink; border: 1px solid $line; font-weight: 800; }
+.rdt-acc-plat i-tabler { color: $ink; }
+.rdt-acc-ago { color: $faint; }
+.rdt-acc-time { font-variant-numeric: tabular-nums; }
+.rdt-acc-muted { color: $faint; font-size: 12px; }
+.rdt-acc-ip { color: $sub; font-size: 12px; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+.rdt-count { font-variant-numeric: tabular-nums; }
+.rdt-acc-skel td { padding-block: 14px; }
+.rdt-skel-dot { width: 32px; height: 32px; border-radius: 50%; flex: none; }
+.rdt-skel-line { display: block; width: 90px; height: 10px; border-radius: 6px; }
+.rdt-skel-line.is-wide { width: 130px; }
+.rdt-skel-line.is-short { width: 50px; }
+
+@keyframes rdt-acc-enter { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rdt-acc-row { animation: none; }
 }

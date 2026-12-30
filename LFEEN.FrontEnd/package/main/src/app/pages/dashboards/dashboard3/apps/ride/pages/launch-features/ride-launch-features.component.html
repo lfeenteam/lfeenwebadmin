@@ -5,6 +5,14 @@
         <div class="rs-title-row"><h2 class="rs-title">{{ 'd3.ride.launch.title' | translate }}</h2></div>
         <p class="rs-sub">{{ 'd3.ride.launch.subtitle' | translate }}</p>
       </div>
+      @if (zonesStatus() === 'ready') {
+        <!-- How many cities, how many take requests, how many are stopped. -->
+        <div class="rl-kpis">
+          <div class="rl-kpi"><span>{{ 'd3.ride.launch.kpi.cities' | translate }}</span><b>{{ rowCounts().all }}</b></div>
+          <div class="rl-kpi"><span><i class="rl-dot is-on"></i>{{ 'd3.ride.launch.kpi.on' | translate }}</span><b>{{ rowCounts().on }}</b></div>
+          <div class="rl-kpi"><span><i class="rl-dot is-off"></i>{{ 'd3.ride.launch.kpi.off' | translate }}</span><b>{{ rowCounts().off }}</b></div>
+        </div>
+      }
     </header>
 
     @if (zonesStatus() === 'loading' && !zones().length) {
@@ -23,155 +31,32 @@
         }
       </div>
     } @else {
-      <!-- ═════ Picker: all cities / one city ═════ -->
-      <div class="rd-card rl-picker">
-        <div class="rl-pick-row">
-          <button type="button" class="rl-scope" [attr.aria-pressed]="sel() === ALL" (click)="select(ALL)">
-            <i-tabler name="world" class="icon-18" aria-hidden="true"></i-tabler>{{ 'd3.ride.launch.allCities' | translate }}
-          </button>
-          <div class="rl-combo">
-            <button type="button" class="rl-scope rl-combo-btn" [attr.aria-pressed]="!!zone()" aria-haspopup="listbox" [attr.aria-expanded]="pickerOpen()" (click)="togglePicker()">
-              <span class="rl-combo-label">
-                <i-tabler name="map-pin" class="icon-18" aria-hidden="true"></i-tabler>
-                @if (zone(); as z) { <span>{{ zoneName(z) }}</span> } @else { <span class="rl-ph">{{ 'd3.ride.launch.pickCity' | translate }}</span> }
-              </span>
-              <i-tabler name="chevron-down" class="icon-16" aria-hidden="true"></i-tabler>
-            </button>
-            @if (pickerOpen()) {
-              <div class="rl-pop">
-                <div class="rl-pop-head">
-                  <label class="rl-search">
-                    <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
-                    <input type="search" [value]="query()" (input)="query.set($any($event.target).value)" [attr.aria-label]="'d3.ride.launch.search' | translate" [placeholder]="'d3.ride.launch.search' | translate">
-                  </label>
-                  <div class="rl-chips" role="group" [attr.aria-label]="'d3.ride.launch.filterLabel' | translate">
-                    @for (f of ['all', 'changed', 'off']; track f) {
-                      <button type="button" class="rl-chip" [attr.aria-pressed]="filter() === f" (click)="filter.set($any(f))">{{ 'd3.ride.launch.filter.' + f | translate }} <b>{{ $any(counts())[f] }}</b></button>
-                    }
-                  </div>
-                </div>
-                <div class="rl-pop-list" role="listbox" [attr.aria-label]="'d3.ride.launch.cities' | translate">
-                  @for (z of pickerList(); track z.code) {
-                    <button type="button" role="option" class="rl-option" [class.is-off]="!z.isActive" [attr.aria-selected]="sel() === z.code" (click)="select(z.code)">
-                      <span class="rl-opt-name">{{ zoneName(z) }}<small class="rs-ltr">{{ z.code }}</small></span>
-                      <span class="rl-opt-meta">
-                        @if (!z.isActive) { <span class="rd-pill">{{ 'd3.ride.launch.cityOff' | translate }}</span> }
-                        @else if (differs(z)) { <i class="rl-dot" [attr.title]="'d3.ride.launch.changedHint' | translate"></i> }
-                      </span>
-                    </button>
-                  } @empty {
-                    <p class="rl-none">{{ 'd3.ride.launch.noMatch' | translate }}</p>
-                  }
-                </div>
-              </div>
-            }
-          </div>
-        </div>
-        <div class="rl-quick">
-          @if (changedZones().length) {
-            <span>{{ 'd3.ride.launch.changedCities' | translate }}</span>
-            @for (z of changedZones(); track z.code) {
-              <button type="button" class="rl-qchip" [attr.aria-current]="sel() === z.code" [attr.title]="diffLabels(z).join(' · ')" (click)="select(z.code)">
-                {{ zoneName(z) }}@if (!z.isActive) { <small>{{ 'd3.ride.launch.cityOff' | translate }}</small> }
-              </button>
-            }
-          } @else {
-            <span>{{ 'd3.ride.launch.noneChanged' | translate }}</span>
-          }
-        </div>
-      </div>
-
-      <!-- ═════ Hero ═════ -->
-      <div class="rd-card rl-hero">
-        <div class="rl-hero-t">
-          <span class="rl-hero-ic" aria-hidden="true"><i-tabler [name]="zone() ? 'map-pin' : 'world'" class="icon-24"></i-tabler></span>
+      <!-- ═════ The platform default (trip features of every city without its own row) ═════ -->
+      <section class="rd-card rl-base" aria-labelledby="rl-base-title">
+        <div class="rl-base-t">
+          <span class="rl-base-ic" aria-hidden="true"><i-tabler name="world" class="icon-20"></i-tabler></span>
           <div>
-            @if (zone(); as z) {
-              <h3>{{ zoneName(z) }}</h3>
-              <p><span class="rs-ltr">{{ z.code }}</span></p>
-            } @else {
-              <h3>{{ 'd3.ride.launch.allCities' | translate }}</h3>
-              <p>{{ 'd3.ride.launch.allHint' | translate }}</p>
+            <h3 id="rl-base-title">{{ 'd3.ride.launch.base.title' | translate }}</h3>
+            @if (featuresStatus() === 'ready') {
+              <p>
+                {{ 'd3.ride.launch.base.follow' | translate: { n: followCount(), total: zones().length } }}
+                @if (features()?.platform?.updatedAtUtc; as at) { · {{ 'd3.ride.launch.lastChange' | translate }} {{ date(at) }} }
+              </p>
             }
           </div>
         </div>
-        @if (zone(); as z) {
-          <div class="rl-power" [class.is-off]="!z.isActive">
-            <div>
-              <b>{{ (z.isActive ? 'd3.ride.launch.cityOnTitle' : 'd3.ride.launch.cityOffTitle') | translate }}</b>
-              <small>{{ (z.isActive ? 'd3.ride.launch.cityOnText' : 'd3.ride.launch.cityOffText') | translate }}</small>
-            </div>
-            <button type="button" role="switch" class="rl-switch" [class.is-on]="z.isActive" [attr.aria-checked]="z.isActive"
-                    [attr.aria-label]="('d3.ride.launch.cityOnTitle' | translate) + ' — ' + zoneName(z)"
-                    [disabled]="!canManage() || !!saving()" (click)="toggleCity()">
-              @if (saving() === 'city') { <span class="rd-spinner is-dark rl-sw-spin" aria-hidden="true"></span> } @else { <span class="rl-knob"></span> }
-            </button>
-          </div>
-        }
-      </div>
-
-      <!-- ═════ Payment methods (one city) ═════ -->
-      @if (zone(); as z) {
-        <section class="rd-card rl-sec" aria-labelledby="rl-pay-title">
-          <div class="rl-sec-h">
-            <h3 id="rl-pay-title">{{ 'd3.ride.launch.paymentsTitle' | translate }}</h3>
-            <p>{{ 'd3.ride.launch.paymentsHint' | translate: { name: zoneName(z) } }}</p>
-          </div>
-          @if (flagsStatus() === 'ready' && paymentValues(); as v) {
-            <div class="rl-tiles">
-              @for (m of paymentMethods(); track m) {
-                @let na = m === 'card' && cardUnavailable();
-                <div class="rl-tile" [class.is-off]="!v[m] || na">
-                  <div class="rl-tile-top">
-                    <span class="rl-tile-ic" aria-hidden="true"><i-tabler [name]="paymentIcons[m]" class="icon-20"></i-tabler></span>
-                    <button type="button" role="switch" class="rl-switch" [class.is-on]="v[m] && !na" [attr.aria-checked]="v[m] && !na"
-                            [attr.aria-label]="'d3.ride.launch.payment.' + m + '.name' | translate"
-                            [disabled]="!canManage() || na || !!saving()" (click)="togglePayment(m)">
-                      @if (saving() === 'p:' + m) { <span class="rd-spinner is-dark rl-sw-spin" aria-hidden="true"></span> } @else { <span class="rl-knob"></span> }
-                    </button>
-                  </div>
-                  <div><b>{{ 'd3.ride.launch.payment.' + m + '.name' | translate }}</b><small>{{ (na ? 'd3.ride.launch.cardUnavailable' : 'd3.ride.launch.payment.' + m + '.text') | translate }}</small></div>
-                  <div class="rl-tile-foot">
-                    @if (na) { <span class="rd-pill is-warn">{{ 'd3.ride.launch.notLinked' | translate }}</span> }
-                    @else { <span class="rd-pill" [class.is-ok]="v[m]">{{ (v[m] ? 'd3.ride.launch.on' : 'd3.ride.launch.off') | translate }}</span> }
-                  </div>
-                </div>
-              }
-            </div>
-          } @else {
-            <ng-container *ngTemplateOutlet="partState; context: { s: flagsStatus(), reload: 'flags' }"></ng-container>
-          }
-        </section>
-      }
-
-      <!-- ═════ Trip features ═════ -->
-      <section class="rd-card rl-sec" aria-labelledby="rl-feat-title">
-        <div class="rl-sec-h">
-          <h3 id="rl-feat-title">{{ 'd3.ride.launch.featuresTitle' | translate }}</h3>
-          @if (featuresStatus() === 'ready') {
-            <p>
-              @if (zone()) { {{ (ownFeatures() ? 'd3.ride.launch.ownHint' : 'd3.ride.launch.inheritHint') | translate }} }
-              @else { {{ 'd3.ride.launch.ownCount' | translate: { n: ownFeatureCount() } }} }
-            </p>
-          }
-        </div>
-        @if (featuresStatus() === 'ready' && featureValues(); as v) {
-          <div class="rl-tiles">
+        @if (featuresStatus() === 'ready' && platformValues(); as v) {
+          <div class="rl-base-feats">
             @for (k of featureKeys; track k) {
-              <div class="rl-tile" [class.is-off]="!v[k]">
-                <div class="rl-tile-top">
-                  <span class="rl-tile-ic" aria-hidden="true"><i-tabler [name]="featureIcons[k]" class="icon-20"></i-tabler></span>
-                  <button type="button" role="switch" class="rl-switch" [class.is-on]="v[k]" [attr.aria-checked]="v[k]"
-                          [attr.aria-label]="'d3.ride.launch.feature.' + k + '.name' | translate"
-                          [disabled]="!canManage() || !!saving()" (click)="toggleFeature(k)">
-                    @if (saving() === 'f:' + k) { <span class="rd-spinner is-dark rl-sw-spin" aria-hidden="true"></span> } @else { <span class="rl-knob"></span> }
-                  </button>
-                </div>
-                <div><b>{{ 'd3.ride.launch.feature.' + k + '.name' | translate }}</b><small>{{ 'd3.ride.launch.feature.' + k + '.text' | translate }}</small></div>
-                <div class="rl-tile-foot">
-                  <span class="rd-pill" [class.is-ok]="v[k]">{{ (v[k] ? 'd3.ride.launch.on' : 'd3.ride.launch.off') | translate }}</span>
-                  @if (zone()) { <span class="rd-pill is-plain" [class.is-info]="ownFeatures()">{{ (ownFeatures() ? 'd3.ride.launch.ownBadge' : 'd3.ride.launch.inheritBadge') | translate }}</span> }
-                </div>
+              <div class="rl-fchip" [class.is-off]="!v[k]">
+                <i-tabler [name]="featureIcons[k]" class="icon-16" aria-hidden="true"></i-tabler>
+                <span>{{ 'd3.ride.launch.feature.' + k + '.name' | translate }}</span>
+                @if (!zone() && (saving() === 'f:' + k || savedKey() === 'f:' + k)) {
+                  <small class="rl-word"><ng-container *ngTemplateOutlet="word; context: { key: 'f:' + k, on: v[k] }"></ng-container></small>
+                }
+                <button type="button" role="switch" class="rl-switch" [class.is-on]="v[k]" [class.is-shake]="!zone() && shakeKey() === 'f:' + k" [attr.aria-checked]="v[k]"
+                        [attr.aria-label]="('d3.ride.launch.feature.' + k + '.name' | translate) + ' — ' + ('d3.ride.launch.allCities' | translate)"
+                        [disabled]="!canManage() || !!saving() || !!zone()" (click)="toggleFeature(k)"><span class="rl-knob"></span></button>
               </div>
             }
           </div>
@@ -180,31 +65,270 @@
         }
       </section>
 
-      <!-- ═════ Upcoming (all cities only) ═════ -->
-      @if (!zone()) {
-        <section class="rd-card rl-sec" aria-labelledby="rl-future-title">
-          <div class="rl-sec-h"><h3 id="rl-future-title">{{ 'd3.ride.launch.futureTitle' | translate }}</h3><p>{{ 'd3.ride.launch.futureHint' | translate }}</p></div>
-          <div class="rl-tiles">
-            @for (f of futureItems; track f.key) {
-              <div class="rl-tile is-future">
-                <div class="rl-tile-top"><span class="rl-tile-ic" aria-hidden="true"><i-tabler [name]="f.icon" class="icon-20"></i-tabler></span></div>
-                <div><b>{{ 'd3.ride.launch.future.' + f.key + '.name' | translate }}</b><small>{{ 'd3.ride.launch.future.' + f.key + '.text' | translate }}</small></div>
-                <div class="rl-tile-foot"><span class="rd-pill is-plain">{{ 'd3.ride.launch.futureBadge' | translate }}</span></div>
-              </div>
+      <!-- ═════ Filters and search ═════ -->
+      <div class="rl-toolbar">
+        <div class="rl-filters" role="group" [attr.aria-label]="'d3.ride.launch.filterLabel' | translate">
+          @for (f of rowFilters; track f) {
+            <button type="button" class="rl-filter" [attr.data-filter]="f" [attr.aria-pressed]="rowFilter() === f" (click)="setRowFilter(f)">
+              @if (f === 'on') { <i class="rl-dot is-on" aria-hidden="true"></i> } @else if (f === 'off') { <i class="rl-dot is-off" aria-hidden="true"></i> }
+              {{ 'd3.ride.launch.rows.' + f | translate }}
+              <b class="rl-count">{{ $any(rowCounts())[f] }}</b>
+            </button>
+          }
+        </div>
+        <label class="rl-search rl-tsearch">
+          <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
+          <input type="search" [value]="query()" (input)="onSearch($any($event.target).value)" [attr.aria-label]="'d3.ride.launch.search' | translate" [placeholder]="'d3.ride.launch.searchTable' | translate" autocomplete="off">
+        </label>
+      </div>
+
+      <!-- ═════ Every city in one table ═════ -->
+      <section class="rd-card rl-tcard">
+        @if (tableRows().length) {
+          <div class="rl-tscroll">
+            <table class="rl-table">
+              <caption class="rd-sr">{{ 'd3.ride.launch.cities' | translate }}</caption>
+              <thead>
+                <tr>
+                  @if (canManage()) {
+                    <th class="rl-th-chk"><input type="checkbox" class="rl-chk" [checked]="pagePicked()" (change)="togglePickPage()" [attr.aria-label]="'d3.ride.launch.bulk.pickPage' | translate"></th>
+                  }
+                  <th [attr.aria-sort]="sortKey() === 'name' ? (sortDir() === 1 ? 'ascending' : 'descending') : null">
+                    <button type="button" class="rl-sort" (click)="setSort('name')">{{ 'd3.ride.launch.cols.city' | translate }}<i-tabler name="arrow-up" class="icon-12 rl-arrow" [class.is-on]="sortKey() === 'name'" [class.is-down]="sortKey() === 'name' && sortDir() === -1" aria-hidden="true"></i-tabler></button>
+                  </th>
+                  <th [attr.aria-sort]="sortKey() === 'state' ? (sortDir() === 1 ? 'ascending' : 'descending') : null">
+                    <button type="button" class="rl-sort" (click)="setSort('state')">{{ 'd3.ride.launch.cols.state' | translate }}<i-tabler name="arrow-up" class="icon-12 rl-arrow" [class.is-on]="sortKey() === 'state'" [class.is-down]="sortKey() === 'state' && sortDir() === -1" aria-hidden="true"></i-tabler></button>
+                  </th>
+                  <th>{{ 'd3.ride.launch.cols.payments' | translate }}</th>
+                  <th>{{ 'd3.ride.launch.cols.features' | translate }}</th>
+                  <th [attr.aria-sort]="sortKey() === 'diffs' ? (sortDir() === 1 ? 'ascending' : 'descending') : null">
+                    <button type="button" class="rl-sort" (click)="setSort('diffs')">{{ 'd3.ride.launch.cols.diffs' | translate }}<i-tabler name="arrow-up" class="icon-12 rl-arrow" [class.is-on]="sortKey() === 'diffs'" [class.is-down]="sortKey() === 'diffs' && sortDir() === -1" aria-hidden="true"></i-tabler></button>
+                  </th>
+                  <th [attr.aria-sort]="sortKey() === 'when' ? (sortDir() === 1 ? 'ascending' : 'descending') : null">
+                    <button type="button" class="rl-sort" (click)="setSort('when')">{{ 'd3.ride.launch.cols.when' | translate }}<i-tabler name="arrow-up" class="icon-12 rl-arrow" [class.is-on]="sortKey() === 'when'" [class.is-down]="sortKey() === 'when' && sortDir() === -1" aria-hidden="true"></i-tabler></button>
+                  </th>
+                  <th class="rl-th-go"><span class="rd-sr">{{ 'd3.ride.launch.cols.open' | translate }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (z of pageRows(); track z.code; let i = $index) {
+                  <tr class="rl-row" [attr.data-code]="z.code" [class.is-off]="!z.isActive" [class.is-picked]="picked().has(z.code)" [class.is-open]="zone()?.code === z.code"
+                      [class.is-flash]="flash().has(z.code)" [style.--i]="i" tabindex="0" (click)="openCity(z.code)" (keydown)="onRowKey($event, z)">
+                    @if (canManage()) {
+                      <td class="rl-td-chk" (click)="$event.stopPropagation()">
+                        <input type="checkbox" class="rl-chk" [checked]="picked().has(z.code)" (change)="togglePick(z.code)" [attr.aria-label]="'d3.ride.launch.bulk.pick' | translate: { name: zoneName(z) }">
+                      </td>
+                    }
+                    <td class="rl-td-name"><b>{{ zoneName(z) }}</b><span class="rs-ltr">{{ z.code }}</span></td>
+                    <td><span class="rl-state" [class.is-off]="!z.isActive"><i class="rl-dot" [class.is-on]="z.isActive" [class.is-off]="!z.isActive" aria-hidden="true"></i>{{ (z.isActive ? 'd3.ride.launch.state.on' : 'd3.ride.launch.state.off') | translate }}</span></td>
+                    <td>
+                      @if (paymentsOf(z); as pv) {
+                        <span class="rl-pays">
+                          @for (m of paymentMethods; track m) {
+                            @let na = m === 'card' && cardUnavailable();
+                            <span class="rl-pay" [class.is-on]="pv[m] && !na" [attr.title]="('d3.ride.launch.payment.' + m + '.name' | translate) + ': ' + ((na ? 'd3.ride.launch.notLinked' : pv[m] ? 'd3.ride.launch.on' : 'd3.ride.launch.off') | translate)">
+                              <i-tabler [name]="paymentIcons[m]" class="icon-14" aria-hidden="true"></i-tabler>
+                              <span class="rd-sr">{{ 'd3.ride.launch.payment.' + m + '.name' | translate }}: {{ (pv[m] && !na ? 'd3.ride.launch.on' : 'd3.ride.launch.off') | translate }}</span>
+                            </span>
+                          }
+                        </span>
+                      } @else { <span class="rl-none-cell">—</span> }
+                    </td>
+                    <td class="rl-td-feat" [class.is-flash]="platformFlash() && !isOwn(z)">
+                      @if (featuresOf(z)) {
+                        @if (isOwn(z)) { <span class="rl-own">{{ 'd3.ride.launch.ownShort' | translate }}</span> }
+                        {{ 'd3.ride.launch.featuresOn' | translate: { n: featuresOnCount(z), total: featureKeys.length } }}
+                      } @else { <span class="rl-none-cell">—</span> }
+                    </td>
+                    <td class="rl-td-diff">
+                      @if (diffLabels(z); as d) {
+                        @if (d.length) { {{ d.join('، ') }} } @else { <span class="rl-none-cell">{{ 'd3.ride.launch.noDiff' | translate }}</span> }
+                      }
+                    </td>
+                    <td class="rl-td-when">@if (stampOf(z); as st) { {{ date(st.updatedAtUtc) }} } @else { <span class="rl-none-cell">—</span> }</td>
+                    <td class="rl-td-go"><i-tabler name="chevron-left" class="icon-14 rd-flip" aria-hidden="true"></i-tabler></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="rl-tfoot">
+            <span class="rl-range">{{ 'd3.ride.launch.range' | translate: { from: pageFrom(), to: pageTo(), total: tableRows().length } }}</span>
+            @if (pages() > 1) {
+              <nav class="rs-pager" [attr.aria-label]="'d3.ride.launch.pager' | translate">
+                <button type="button" class="rd-icon-btn rl-prev-page" (click)="goPage(page() - 1)" [disabled]="page() <= 1" [attr.aria-label]="'d3.ride.support.pager.prev' | translate">
+                  <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+                </button>
+                <span>{{ 'd3.ride.support.pager.of' | translate: { page: page(), pages: pages() } }}</span>
+                <button type="button" class="rd-icon-btn rl-next-page" (click)="goPage(page() + 1)" [disabled]="page() >= pages()" [attr.aria-label]="'d3.ride.support.pager.next' | translate">
+                  <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+                </button>
+              </nav>
             }
           </div>
-        </section>
-      }
+        } @else {
+          <div class="rl-empty">
+            <strong>{{ 'd3.ride.launch.noMatch' | translate }}</strong>
+            @if (query() || rowFilter() !== 'all') {
+              <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="onSearch(''); setRowFilter('all')">{{ 'd3.ride.launch.clearFilters' | translate }}</button>
+            }
+          </div>
+        }
+      </section>
 
-      @if (lastChange(); as lc) {
-        <p class="rl-last">{{ 'd3.ride.launch.lastChange' | translate }} <b>{{ date(lc.updatedAtUtc) }}</b>@if (lc.updatedBy) { · {{ lc.updatedBy }} }</p>
-      }
+      <!-- ═════ Upcoming ═════ -->
+      <section class="rd-card rl-sec" aria-labelledby="rl-future-title">
+        <div class="rl-sec-h"><h3 id="rl-future-title">{{ 'd3.ride.launch.futureTitle' | translate }}</h3><p>{{ 'd3.ride.launch.futureHint' | translate }}</p></div>
+        <div class="rl-tiles">
+          @for (f of futureItems; track f.key) {
+            <div class="rl-tile is-future">
+              <div class="rl-tile-top"><span class="rl-tile-ic" aria-hidden="true"><i-tabler [name]="f.icon" class="icon-20"></i-tabler></span></div>
+              <div><b>{{ 'd3.ride.launch.future.' + f.key + '.name' | translate }}</b><small>{{ 'd3.ride.launch.future.' + f.key + '.text' | translate }}</small></div>
+              <div class="rl-tile-foot"><span class="rd-pill is-plain">{{ 'd3.ride.launch.futureBadge' | translate }}</span></div>
+            </div>
+          }
+        </div>
+      </section>
+
       @if (!canManage()) {
         <p class="rd-alert is-info"><i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.launch.viewOnly' | translate }}</p>
       }
     }
   </div>
 </section>
+
+<!-- ═════ One city: a side panel (the link keeps ?city=) ═════ -->
+@if (zone(); as z) {
+  <div class="rl-scrim" [class.is-leaving]="closing()" (click)="closeCity()" aria-hidden="true"></div>
+  <aside class="rl-drawer" [class.is-leaving]="closing()" role="dialog" aria-modal="true" aria-labelledby="rl-d-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <div class="rl-d-top">
+      <div class="rl-d-name"><h2 id="rl-d-title">{{ zoneName(z) }}</h2><span class="rs-ltr">{{ z.code }}</span></div>
+      @if (drawerIndex() >= 0) { <span class="rl-d-pos">{{ 'd3.ride.launch.drawer.pos' | translate: { i: drawerIndex() + 1, n: tableRows().length } }}</span> }
+      <button type="button" class="rd-icon-btn rl-d-prev" (click)="move(-1)" [disabled]="drawerIndex() <= 0" [attr.aria-label]="'d3.ride.launch.drawer.prev' | translate">
+        <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+      </button>
+      <button type="button" class="rd-icon-btn rl-d-next" (click)="move(1)" [disabled]="drawerIndex() < 0 || drawerIndex() >= tableRows().length - 1" [attr.aria-label]="'d3.ride.launch.drawer.next' | translate">
+        <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+      </button>
+      <button type="button" class="rd-icon-btn rl-d-close" (click)="closeCity()" [attr.aria-label]="'d3.ride.launch.drawer.close' | translate" cdkFocusInitial>
+        <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+      </button>
+    </div>
+
+    <div class="rl-d-body">
+        <!-- The city on / off: two clear choices; the colour slides between them. -->
+        <div>
+          <div class="rl-seg" [class.is-off]="!z.isActive" [class.is-shake]="shakeKey() === 'city'" role="group" [attr.aria-label]="'d3.ride.launch.cols.state' | translate">
+            <span class="rl-seg-ind" aria-hidden="true"></span>
+            <button type="button" class="rl-seg-on" [attr.aria-pressed]="z.isActive" [disabled]="!canManage() || !!saving()" (click)="!z.isActive && toggleCity()">
+              <i class="rl-dot is-on" aria-hidden="true"></i>{{ 'd3.ride.launch.state.on' | translate }}
+            </button>
+            <button type="button" class="rl-seg-off" [attr.aria-pressed]="!z.isActive" [disabled]="!canManage() || !!saving()" (click)="z.isActive && toggleCity()">
+              <i class="rl-dot is-off" aria-hidden="true"></i>{{ 'd3.ride.launch.state.off' | translate }}
+            </button>
+          </div>
+          <p class="rl-seg-msg">
+            @if (saving() === 'city' || savedKey() === 'city') { <ng-container *ngTemplateOutlet="word; context: { key: 'city', on: z.isActive }"></ng-container> }
+            @else { {{ (z.isActive ? 'd3.ride.launch.cityOnText' : 'd3.ride.launch.cityOffText') | translate }} }
+          </p>
+        </div>
+        @if (!z.isActive) {
+          <div class="rl-off-note" role="status"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.launch.offNote' | translate: { name: zoneName(z) } }}</div>
+        }
+
+        <!-- Payment methods -->
+        <section class="rl-group rl-group-pay" aria-labelledby="rl-pay-title">
+          <div class="rl-g-head"><h3 id="rl-pay-title">{{ 'd3.ride.launch.paymentsTitle' | translate }}</h3><p>{{ 'd3.ride.launch.paymentsHint' | translate: { name: zoneName(z) } }}</p></div>
+          @if (flagsStatus() === 'ready' && paymentValues(); as v) {
+            @for (m of paymentMethods; track m) {
+              @let na = m === 'card' && cardUnavailable();
+              <div class="rl-set" [class.is-on]="v[m] && !na" [class.is-na]="na">
+                <span class="rl-set-ic" aria-hidden="true"><i-tabler [name]="paymentIcons[m]" class="icon-18"></i-tabler></span>
+                <span class="rl-set-text"><b>{{ 'd3.ride.launch.payment.' + m + '.name' | translate }}</b><small>{{ (na ? 'd3.ride.launch.cardUnavailable' : 'd3.ride.launch.payment.' + m + '.text') | translate }}</small></span>
+                <span class="rl-set-ctl">
+                  @if (na) { <span class="rd-pill is-warn">{{ 'd3.ride.launch.notLinked' | translate }}</span> }
+                  @else { <small class="rl-word"><ng-container *ngTemplateOutlet="word; context: { key: 'p:' + m, on: v[m] }"></ng-container></small> }
+                  <button type="button" role="switch" class="rl-switch" [class.is-on]="v[m] && !na" [class.is-shake]="shakeKey() === 'p:' + m" [attr.aria-checked]="v[m] && !na"
+                          [attr.aria-label]="'d3.ride.launch.payment.' + m + '.name' | translate"
+                          [disabled]="!canManage() || na || !!saving()" (click)="togglePayment(m)"><span class="rl-knob"></span></button>
+                </span>
+              </div>
+            }
+          } @else {
+            <div class="rl-g-pad"><ng-container *ngTemplateOutlet="partState; context: { s: flagsStatus(), reload: 'flags' }"></ng-container></div>
+          }
+        </section>
+
+        <!-- Trip features: the platform default or the city's own; what differs is marked. -->
+        <section class="rl-group rl-group-feat" aria-labelledby="rl-feat-title">
+          <div class="rl-g-head">
+            <h3 id="rl-feat-title">{{ 'd3.ride.launch.featuresTitle' | translate }}
+              @if (featuresStatus() === 'ready') {
+                <span class="rl-badge" [class.is-own]="ownFeatures()">{{ (ownFeatures() ? 'd3.ride.launch.ownBadge' : 'd3.ride.launch.inheritBadge') | translate }}</span>
+              }
+            </h3>
+            @if (featuresStatus() === 'ready') { <p>{{ (ownFeatures() ? 'd3.ride.launch.ownHint' : 'd3.ride.launch.inheritHint') | translate }}</p> }
+          </div>
+          @if (featuresStatus() === 'ready' && featureValues(); as v) {
+            @for (k of featureKeys; track k) {
+              @let pv = platformValues();
+              @let diff = ownFeatures() && !!pv && v[k] !== pv[k];
+              <div class="rl-set" [class.is-on]="v[k]" [class.is-diff]="diff">
+                <span class="rl-set-ic" aria-hidden="true"><i-tabler [name]="featureIcons[k]" class="icon-18"></i-tabler></span>
+                <span class="rl-set-text">
+                  <b>{{ 'd3.ride.launch.feature.' + k + '.name' | translate }}</b>
+                  <small>{{ 'd3.ride.launch.feature.' + k + '.text' | translate }}</small>
+                  @if (diff) { <em class="rl-platform-val">{{ 'd3.ride.launch.platformValue' | translate: { v: ((pv![k] ? 'd3.ride.launch.on' : 'd3.ride.launch.off') | translate) } }}</em> }
+                </span>
+                <span class="rl-set-ctl">
+                  <small class="rl-word"><ng-container *ngTemplateOutlet="word; context: { key: 'f:' + k, on: v[k] }"></ng-container></small>
+                  <button type="button" role="switch" class="rl-switch" [class.is-on]="v[k]" [class.is-shake]="shakeKey() === 'f:' + k" [attr.aria-checked]="v[k]"
+                          [attr.aria-label]="'d3.ride.launch.feature.' + k + '.name' | translate"
+                          [disabled]="!canManage() || !!saving()" (click)="toggleFeature(k)"><span class="rl-knob"></span></button>
+                </span>
+              </div>
+            }
+            @if (sameAsPlatform()) { <p class="rl-g-note">{{ 'd3.ride.launch.sameAsPlatform' | translate }}</p> }
+          } @else {
+            <div class="rl-g-pad"><ng-container *ngTemplateOutlet="partState; context: { s: featuresStatus(), reload: 'features' }"></ng-container></div>
+          }
+        </section>
+
+        @if (lastChange(); as lc) {
+          <p class="rl-last">{{ 'd3.ride.launch.lastChange' | translate }} <b>{{ date(lc.updatedAtUtc) }}</b>@if (lc.updatedBy) { · {{ lc.updatedBy }} }</p>
+        }
+    </div>
+  </aside>
+}
+
+<!-- ═════ Bulk on / off for the chosen cities ═════ -->
+@if ((picked().size || bulk()) && !zone()) {
+  <div class="rl-bulk" role="region" aria-live="polite" [attr.aria-label]="'d3.ride.launch.bulk.label' | translate">
+    @if (bulk(); as b) {
+      @if (!b.finished) {
+        <span>{{ 'd3.ride.launch.bulk.progress' | translate: { done: b.done, total: b.total } }}</span>
+        <span class="rl-prog" aria-hidden="true"><i [style.width.%]="(b.done / b.total) * 100"></i></span>
+      } @else if (b.failed.length) {
+        <span class="rl-bulk-bad">{{ 'd3.ride.launch.bulk.failed' | appPlural: b.failed.length }}</span>
+      } @else {
+        <span class="rl-bulk-ok"><i-tabler name="check" class="icon-16 rl-tick" aria-hidden="true"></i-tabler>{{ (b.active ? 'd3.ride.launch.bulk.doneOn' : 'd3.ride.launch.bulk.doneOff') | appPlural: b.total }}</span>
+      }
+    } @else {
+      <b class="rl-bulk-n">{{ 'd3.ride.launch.bulk.selected' | appPlural: picked().size }}</b>
+      <span class="rl-bulk-sep" aria-hidden="true"></span>
+      <button type="button" class="rl-bulk-btn" (click)="askBulk(true)">{{ 'd3.ride.launch.bulk.on' | translate }}</button>
+      <button type="button" class="rl-bulk-btn" (click)="askBulk(false)">{{ 'd3.ride.launch.bulk.off' | translate }}</button>
+      <button type="button" class="rl-bulk-btn is-quiet" (click)="clearPicked()">{{ 'd3.ride.launch.bulk.clear' | translate }}</button>
+    }
+  </div>
+}
+
+<!-- A switch's word: «يُحفظ» with a spinner, «حُفظ» with a tick for a moment, else on / off. -->
+<ng-template #word let-key="key" let-on="on">
+  @if (saving() === key) { <span class="rd-spinner is-dark rl-sw-spin" aria-hidden="true"></span>{{ 'd3.ride.launch.saving' | translate }} }
+  @else if (savedKey() === key) { <i-tabler name="check" class="icon-14 rl-tick" aria-hidden="true"></i-tabler>{{ 'd3.ride.launch.saved' | translate }} }
+  @else { {{ (on ? 'd3.ride.launch.on' : 'd3.ride.launch.off') | translate }} }
+</ng-template>
 
 <ng-template #partState let-s="s" let-reload="reload">
   @if (s === 'loading') {

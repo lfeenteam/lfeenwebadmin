@@ -406,6 +406,102 @@ describe('RideZonesComponent (TAS-3541)', () => {
     flush();
   }));
 
+  describe('Arabic digits in the number fields (BUG-5279)', () => {
+    it('adds a zone typed in Arabic digits («٢٤٫٧»، «٤٦٫٦»، «٥»), and draws it on the map while typing', fakeAsync(() => {
+      setup();
+      const spy = spyOn(api, 'createZone').and.callThrough();
+      component.openAdd();
+      component.zoneForm.patchValue({ code: 'test_z1', nameAr: 'تجربة', nameEn: 'Test', lat: '٢٤٫٧', lng: '٤٦٫٦', radiusKm: '٥' });
+      expect(component.draftCircle()).toEqual({ lat: 24.7, lng: 46.6, radiusMeters: 5000 });
+      expect(component.rangeValue()).toBe(5);
+      component.save();
+      expect(component.fieldErrors()).toEqual({});
+      tick(WAIT);
+      fixture.detectChanges();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+        code: 'test_z1', centerLatitude: 24.7, centerLongitude: 46.6, radiusMeters: 5000,
+      }));
+      expect(component.drawer()).toBeNull();
+      flush();
+    }));
+
+    it('reads Persian digits, a pasted direction mark and spaces the same way', fakeAsync(() => {
+      setup();
+      const spy = spyOn(api, 'createZone').and.callThrough();
+      component.openAdd();
+      component.zoneForm.patchValue({ code: 'test_z2', nameAr: 'تجربة', nameEn: 'Test', lat: ' ۲۴.۷ ', lng: '\u200f46.6', radiusKm: '١٢٫٥' });
+      component.save();
+      tick(WAIT);
+      expect(spy.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ centerLatitude: 24.7, centerLongitude: 46.6, radiusMeters: 12500 }));
+      flush();
+    }));
+
+    it('adds a category typed in Arabic digits («٤»، «٣»), and the preview and stepper follow them', fakeAsync(() => {
+      setup({ tab: 'categories' });
+      const spy = spyOn(api, 'createCategory').and.callThrough();
+      component.openAdd();
+      component.categoryForm.patchValue({ key: 'lux', nameAr: 'فاخر', nameEn: 'Lux', seats: '٤', sortOrder: '٣' });
+      expect(component.categoryPreview().seats).toBe(4);
+      component.stepSeats(1);
+      expect(component.categoryForm.controls.seats.value).toBe('5');
+      component.categoryForm.patchValue({ seats: '٤' });
+      component.save();
+      expect(component.fieldErrors()).toEqual({});
+      tick(WAIT);
+      fixture.detectChanges();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ key: 'lux', seats: 4, sortOrder: 3 }));
+      flush();
+    }));
+
+    it('sends Arabic digits as numbers on edit too', fakeAsync(() => {
+      setup({ tab: 'categories' });
+      const spy = spyOn(api, 'updateCategory').and.callThrough();
+      const economy = component.categories().find((c) => c.key === 'economy')!;
+      component.openEdit('category', economy);
+      component.categoryForm.patchValue({ seats: '٥' });
+      component.save();
+      tick(WAIT);
+      expect(spy).toHaveBeenCalledWith('economy', { seats: 5 });
+      flush();
+    }));
+
+    it('still turns down a category number that is not plain: "1e2" (was read as 100) and "0x4"', fakeAsync(() => {
+      setup({ tab: 'categories' });
+      const spy = spyOn(api, 'createCategory');
+      component.openAdd();
+      component.categoryForm.patchValue({ key: 'lux', nameAr: 'فاخر', nameEn: 'Lux', seats: '0x4', sortOrder: '1e2' });
+      component.save();
+      expect(spy).not.toHaveBeenCalled();
+      expect(Object.keys(component.fieldErrors()).sort()).toEqual(['seats', 'sortOrder']);
+      flush();
+    }));
+
+    it('still turns down a zone number that is not plain: "24.7abc" and "Infinity", and draws nothing', fakeAsync(() => {
+      setup();
+      const spy = spyOn(api, 'createZone');
+      component.openAdd();
+      component.zoneForm.patchValue({ code: 'test_z3', nameAr: 'تجربة', nameEn: 'Test', lat: '24.7abc', lng: '46.6', radiusKm: 'Infinity' });
+      expect(component.draftCircle()).toBeNull();
+      component.save();
+      expect(spy).not.toHaveBeenCalled();
+      expect(Object.keys(component.fieldErrors()).sort()).toEqual(['point', 'radius']);
+      flush();
+    }));
+
+    it('keeps what worked before: negative coordinates, ".5" km and a leading "+"', fakeAsync(() => {
+      setup();
+      const spy = spyOn(api, 'createZone').and.callThrough();
+      component.openAdd();
+      component.zoneForm.patchValue({ code: 'cape_town', nameAr: 'كيب تاون', nameEn: 'Cape Town', lat: '-33.9249', lng: '+18.4241', radiusKm: '.5' });
+      component.save();
+      tick(WAIT);
+      expect(spy.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ centerLatitude: -33.9249, centerLongitude: 18.4241, radiusMeters: 500 }));
+      flush();
+    }));
+  });
+
   it('fills the names and code from the place picked on the map, but never over what the admin typed', fakeAsync(() => {
     setup();
     component.openAdd();

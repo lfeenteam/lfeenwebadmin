@@ -74,6 +74,32 @@ const SEARCH_DEBOUNCE_MS = 350;
 /** A row's connection right now: from drivers/live; approved captains missing from it are offline. */
 export type RideRowLive = 'online' | 'trip' | 'busy' | 'offline';
 
+/** TAS-4157: approval tabs waiting on the team (the others wait on the captain: never "late"). */
+const TEAM_QUEUES: ReadonlySet<RideDriverFilter> = new Set(['pending_review', 'renewal_pending', 'vehicle_change_pending']);
+/** A request waiting on the team longer than this is late (as the dashboard's backlog alert). */
+const LATE_MS = 24 * 3600 * 1000;
+/** A renewal row names the nearest expiry (when the sent document is unknown) only within this many days. */
+const NEAR_EXPIRY_DAYS = 60;
+
+/** TAS-4157: a request row's wait — since sent / sent back / started, or (unknown) the last update. */
+export interface RideRequestWait {
+  kind: 'waiting' | 'returned' | 'started' | 'updated';
+  utc: string | null;
+  late: boolean;
+}
+
+/** TAS-4157: a request row's middle column. */
+export interface RideRequestView {
+  icon: string;
+  title: string;
+  detail: string | null;
+  tone?: 'is-warn' | 'is-bad' | null;
+  pct?: number | null;
+  clip?: boolean;
+  fromCar?: string | null;
+  toCar?: string | null;
+}
+
 /** Tabs whose captains can be in different statuses: those rows show their status. */
 const MIXED_STATUS: ReadonlySet<RideDriverFilter> = new Set(['all', 'renewal_pending']);
 
@@ -314,16 +340,20 @@ export class RideDriversComponent implements OnInit {
    * them failing (no permission, older relay) only hides what it feeds: the cards, or a filter.
    */
   private startExtras(): void {
-    if (!this.isCaptains || this.extrasStarted) return;
+    if (this.extrasStarted) return;
     this.extrasStarted = true;
-    this.api
-      .summary()
-      .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
-      .subscribe((s) => this.summary.set(s));
+    // TAS-4157: approval requests need only the zone names (the city under the captain's name).
+    if (this.isCaptains) {
+      this.api
+        .summary()
+        .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
+        .subscribe((s) => this.summary.set(s));
+    }
     this.zonesApi
       ?.listZones()
       .pipe(catchError(() => of([] as RideZone[])), takeUntilDestroyed(this.destroyRef))
       .subscribe((z) => this.zones.set(Array.isArray(z) ? z : []));
+    if (!this.isCaptains) return;
     this.api
       .vehicleCategories()
       .pipe(catchError(() => of([] as RideVehicleCategory[])), takeUntilDestroyed(this.destroyRef))
@@ -374,6 +404,107 @@ export class RideDriversComponent implements OnInit {
         ? this.translate.instant(`d3.ride.drivers.board.docs.today.${prefix}`, { doc })
         : translatePlural(this.translate, `d3.ride.drivers.board.docs.in.${prefix}`, days, { doc });
     return { tone: 'is-warn', text };
+  }
+
+  // ── Approval requests: one row = captain · request · wait · action (TAS-4157) ──────────────
+
+  /** Whose move it is: the team's (review / renewal / car), or the captain's (fix, finish sign-up). */
+  onTeam(filter: RideDriverFilter = this.state().filter): boolean {
+    return TEAM_QUEUES.has(filter);
+  }
+
+  /**
+   * When the wait starts. Renewals and car requests count from the request itself
+   * (requestSubmittedAtUtc); until the backend sends it, the row shows the last update instead,
+   * labelled as such, so an approved captain doesn't look late since his approval.
+   */
+  waitOf(r: RideDriverListItem): RideRequestWait {
+    const f = this.state().filter;
+    const exactOnly = f === 'renewal_pending' || f === 'vehicle_change_pending';
+    const sent = r.requestSubmittedAtUtc ?? (exactOnly ? null : r.atUtc);
+    if (sent) {
+      const kind = f === 'rejected' ? 'returned' : f === 'onboarding' ? 'started' : 'waiting';
+      return { kind, utc: sent, late: this.onTeam(f) && Date.now() - new Date(sent).getTime() > LATE_MS };
+    }
+    return { kind: 'updated', utc: r.atUtc, late: false };
+  }
+
+  /** The request column: a title and one detail line, by tab; each part only when it is known. */
+  requestOf(r: RideDriverListItem): RideRequestView {
+    const t = (key: string, params?: object) => this.translate.instant(`d3.ride.drivers.queue.${key}`, params);
+    switch (this.state().filter) {
+      case 'pending_review':
+        return { icon: 'user-plus', title: t('new'), pct: r.documentsPercent, detail: r.documentsPercent === null ? null : t('docsPct', { n: r.documentsPercent }) };
+      case 'rejected':
+        return { icon: 'file-alert', title: t('returned'), detail: r.returnReason ?? null, clip: true };
+      case 'renewal_pending': {
+        const doc = r.renewalDocType ?? null;
+        const title = doc ? t('renewalOf', { doc: this.docName(doc) }) : t('renewal');
+        // The nearest expiry describes the sent document only when it is that one (or unknown).
+        const sameDoc = !doc || doc === r.nearestExpiryDocType;
+        const days = sameDoc ? r.nearestExpiresInDays : null;
+        // Without the sent document, a far expiry ("in 4,369 days") says nothing: only the near ones.
+        if (days === null || !r.nearestExpiryDocType || (!doc && days > NEAR_EXPIRY_DAYS)) return { icon: 'file-certificate', title, detail: null };
+        const docName = this.docName(r.nearestExpiryDocType);
+        const detail = days < 0
+          ? translatePlural(this.translate, doc ? 'd3.ride.drivers.queue.expiredAgo' : 'd3.ride.drivers.queue.nearestExpiredAgo', -days, { doc: docName })
+          : days === 0
+            ? t(doc ? 'expiresToday' : 'nearestToday', { doc: docName })
+            : translatePlural(this.translate, doc ? 'd3.ride.drivers.queue.expiresIn' : 'd3.ride.drivers.queue.nearestIn', days, { doc: docName });
+        return { icon: 'file-certificate', title, detail, tone: days < 0 ? 'is-bad' : days <= 7 ? 'is-warn' : null };
+      }
+      case 'vehicle_change_pending': {
+        const nv = r.newVehicle ?? null;
+        const title = nv?.kind === 'replace' ? t('carReplace') : nv?.kind === 'edit' ? t('carEdit') : t('carRequest');
+        return { icon: 'car', title, detail: null, fromCar: r.vehicleLabel, toCar: nv?.label ?? null };
+      }
+      case 'onboarding':
+        return { icon: 'user-plus', title: t('onboarding'), pct: r.documentsPercent, detail: r.documentsPercent === null ? null : t('docsPct', { n: r.documentsPercent }) };
+      default:
+        return { icon: 'file-text', title: '', detail: null };
+    }
+  }
+
+  /** The line above the list: how many, the oldest wait, and how many passed 24 h (when all loaded). */
+  readonly queueSummary = computed(() => {
+    const rows = this.rows();
+    if (this.isCaptains || !rows.length) return null;
+    const waits = rows.map((r) => this.waitOf(r)).filter((w) => w.kind !== 'updated' && w.utc);
+    const oldest = waits.reduce<string | null>((o, w) => (!o || w.utc! < o ? w.utc : o), null);
+    return {
+      total: this.total() ?? rows.length,
+      oldest,
+      late: this.hasMore() ? null : waits.filter((w) => w.late).length,
+    };
+  });
+
+  /** How long since (a duration: "يومين" / "2 days"), for "ينتظر منذ يومين". */
+  span(utc: string | null): string {
+    const t = utc ? new Date(utc).getTime() : NaN;
+    if (Number.isNaN(t)) return '';
+    const minutes = Math.max(1, Math.round((Date.now() - t) / 60000));
+    if (minutes < 60) return translatePlural(this.translate, 'd3.ride.drivers.queue.span.minutes', minutes);
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return translatePlural(this.translate, 'd3.ride.drivers.queue.span.hours', hours);
+    return translatePlural(this.translate, 'd3.ride.drivers.queue.span.days', Math.round(hours / 24));
+  }
+
+  /** The time column's value: a duration in Arabic (under "ينتظر منذ / أُعيد قبل…"); English says "ago" except while waiting. */
+  waitText(w: RideRequestWait): string {
+    return w.kind === 'waiting' || this.translate.currentLang !== 'en' ? this.span(w.utc) : this.ago(w.utc);
+  }
+
+  /** A Saudi plate as two boxes (letters | numbers), like the plate itself; null = show it as sent. */
+  plateParts(plate: string | null): { letters: string; digits: string } | null {
+    if (!plate) return null;
+    const digits = (plate.match(/[0-9٠-٩]+/g) ?? []).join('');
+    const letters = plate.replace(/[0-9٠-٩]/g, '').trim().replace(/\s+/g, ' ');
+    return digits && letters ? { letters, digits } : null;
+  }
+
+  /** The city under a request's captain: the zone's name only (never its raw code). */
+  cityName(code: string | null): string | null {
+    return code ? this.zoneNames().get(code) ?? null : null;
   }
 
   /** A document type's name (d3.ride.drivers.docs.*), or the type itself when unknown. */

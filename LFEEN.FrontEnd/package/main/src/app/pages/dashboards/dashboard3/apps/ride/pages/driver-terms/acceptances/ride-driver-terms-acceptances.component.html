@@ -46,21 +46,21 @@
       @if (data(); as p) {
         @if (d.isPublished) {
           <div class="rd-card rdt-sum">
-            <span class="rdt-ring is-big" [style.--p]="acceptedPercent()" [attr.aria-label]="'d3.ride.driverTerms.acc.percentLabel' | translate: { p: acceptedPercent() }"><b>{{ acceptedPercent() }}%</b></span>
+            <span class="rdt-ring is-big" [style.--p]="shown(acceptedPercent())" [attr.aria-label]="'d3.ride.driverTerms.acc.percentLabel' | translate: { p: acceptedPercent() }"><b>{{ shown(acceptedPercent()) }}%</b></span>
             <div class="rdt-figs">
               <div class="rdt-fig is-warn rdt-fig-pending">
                 <span>{{ 'd3.ride.driverTerms.acc.pending' | translate }}</span>
-                <b>{{ p.notAcceptedCount }}</b>
+                <b class="rdt-count" [attr.aria-label]="p.notAcceptedCount">{{ shown(p.notAcceptedCount) }}</b>
                 <small>{{ (state() === 'current' ? 'd3.ride.driverTerms.acc.pendingHint' : 'd3.ride.driverTerms.acc.pendingHintOld') | appPlural: p.approvedDriversCount }}</small>
               </div>
               <div class="rdt-fig is-ok">
                 <span>{{ 'd3.ride.driverTerms.acc.accepted' | translate }}</span>
-                <b>{{ p.totalCount }}</b>
+                <b class="rdt-count" [attr.aria-label]="p.totalCount">{{ shown(p.totalCount) }}</b>
                 <small>{{ 'd3.ride.driverTerms.acc.acceptedHint' | translate }}</small>
               </div>
               <div class="rdt-fig">
                 <span>{{ 'd3.ride.driverTerms.acc.approved' | translate }}</span>
-                <b>{{ p.approvedDriversCount }}</b>
+                <b class="rdt-count" [attr.aria-label]="p.approvedDriversCount">{{ shown(p.approvedDriversCount) }}</b>
                 <small>{{ 'd3.ride.driverTerms.acc.approvedHint' | translate }}</small>
               </div>
             </div>
@@ -81,27 +81,58 @@
                     <th scope="col">{{ 'd3.ride.driverTerms.acc.cols.captain' | translate }}</th>
                     <th scope="col">{{ 'd3.ride.driverTerms.acc.cols.at' | translate }}</th>
                     <th scope="col">{{ 'd3.ride.driverTerms.acc.cols.platform' | translate }}</th>
-                    <th scope="col">{{ 'd3.ride.driverTerms.acc.cols.appVersion' | translate }}</th>
+                    @if (hasAppVersion()) { <th scope="col">{{ 'd3.ride.driverTerms.acc.cols.appVersion' | translate }}</th> }
                     <th scope="col">{{ 'd3.ride.driverTerms.acc.cols.ip' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  @for (a of items(); track a.driverId) {
-                    <tr tabindex="0" class="rdt-acc-row" (click)="openCaptain(a)" (keydown)="onRowKey($event, a)">
-                      <td>
-                        <span class="rs-who">
-                          <span class="rs-avatar is-driver" aria-hidden="true">{{ initials(a.driverName) }}</span>
-                          <span class="rs-who-text">
-                            <strong>{{ a.driverName || ('d3.ride.driverTerms.acc.noName' | translate) }}</strong>
-                            <span class="rdt-ltr">#{{ ref(a.driverId) }}</span>
+                  @if (pageLoading()) {
+                    @for (sk of skeletonRows; track sk) {
+                      <tr class="rdt-acc-skel" aria-hidden="true">
+                        <td><span class="rs-who"><span class="rd-skel rdt-skel-dot"></span><span class="rd-skel rdt-skel-line is-wide"></span></span></td>
+                        <td><span class="rd-skel rdt-skel-line"></span></td>
+                        <td><span class="rd-skel rdt-skel-line"></span></td>
+                        @if (hasAppVersion()) { <td><span class="rd-skel rdt-skel-line is-short"></span></td> }
+                        <td><span class="rd-skel rdt-skel-line"></span></td>
+                      </tr>
+                    }
+                  } @else {
+                    @for (a of items(); track a.driverId; let i = $index) {
+                      <tr tabindex="0" class="rdt-acc-row" [style.--i]="i" (click)="openCaptain(a)" (keydown)="onRowKey($event, a)">
+                        <td>
+                          <span class="rs-who">
+                            <span class="rs-avatar rdt-acc-avatar" aria-hidden="true">{{ initial(a.driverName) }}</span>
+                            <span class="rs-who-text">
+                              <strong>{{ a.driverName || ('d3.ride.driverTerms.acc.noName' | translate) }}</strong>
+                              <span class="rdt-ltr">#{{ ref(a.driverId) }}</span>
+                            </span>
                           </span>
-                        </span>
-                      </td>
-                      <td><span class="rs-stack"><strong>{{ date(a.acceptedAtUtc) }}</strong><span>{{ time(a.acceptedAtUtc) }}</span></span></td>
-                      <td><span class="rdt-plat"><i-tabler name="device-mobile" class="icon-14" aria-hidden="true"></i-tabler>{{ platform(a.platform) }}</span></td>
-                      <td><span class="rdt-ltr">{{ a.appVersion || '—' }}</span></td>
-                      <td><span class="rdt-ltr">{{ a.ipAddress || '—' }}</span></td>
-                    </tr>
+                        </td>
+                        <td>
+                          <span class="rs-stack">
+                            <strong>{{ date(a.acceptedAtUtc) }}</strong>
+                            <span><span class="rdt-acc-time">{{ time(a.acceptedAtUtc) }}</span>@if (ago(a.acceptedAtUtc); as rel) { <span class="rdt-acc-ago"> · {{ rel }}</span> }</span>
+                          </span>
+                        </td>
+                        <td>
+                          @if (platform(a.platform); as name) {
+                            <span class="rdt-plat rdt-acc-plat"><i-tabler [name]="platformIcon(a.platform)" class="icon-14" aria-hidden="true"></i-tabler>{{ name }}</span>
+                          } @else {
+                            <span class="rdt-acc-muted">{{ 'd3.ride.driverTerms.acc.platformUnknown' | translate }}</span>
+                          }
+                        </td>
+                        @if (hasAppVersion()) {
+                          <td>
+                            @if (a.appVersion) { <span class="rdt-ltr">{{ a.appVersion }}</span> }
+                            @else { <span class="rdt-acc-muted">{{ 'd3.ride.driverTerms.acc.notRecorded' | translate }}</span> }
+                          </td>
+                        }
+                        <td>
+                          @if (a.ipAddress) { <span class="rdt-acc-ip">{{ a.ipAddress }}</span> }
+                          @else { <span class="rdt-acc-muted">{{ 'd3.ride.driverTerms.acc.notRecorded' | translate }}</span> }
+                        </td>
+                      </tr>
+                    }
                   }
                 </tbody>
               </table>

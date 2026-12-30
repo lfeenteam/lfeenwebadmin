@@ -141,11 +141,11 @@ describe('RideDriversComponent (TAS-3518)', () => {
       spyOn(a, 'list').and.callFake((q) => real(q).pipe(map((p) => ({ ...p, counts: { pending_review: 3, approved: 120 } }))));
     });
     const tabCount = (f: string) => el().querySelector(`[data-filter="${f}"] .rdl-tab-count`)?.textContent?.trim() ?? null;
-    expect(tabCount('pending_review')).toBe('· 3');
-    expect(tabCount('rejected')).toBe('· 0');
-    expect(tabCount('renewal_pending')).toBe('· 0');
-    expect(tabCount('onboarding')).toBe('· 0');
-    expect(tabCount('vehicle_change_pending')).toBe('· 0'); // TAS-3829: the relay counts it now
+    expect(tabCount('pending_review')).toBe('3');
+    expect(tabCount('rejected')).toBe('0');
+    expect(tabCount('renewal_pending')).toBe('0');
+    expect(tabCount('onboarding')).toBe('0');
+    expect(tabCount('vehicle_change_pending')).toBe('0'); // TAS-3829: the relay counts it now
     expect(countOf({}, 'renewal_pending')).toBeNull(); // nothing arrived yet: no numbers at all
     flush();
   }));
@@ -163,6 +163,66 @@ describe('RideDriversComponent (TAS-3518)', () => {
     fixture.detectChanges();
     expect(component.count('pending_review')).toBe('2');
     expect(component.count('rejected')).toBe('8');
+    flush();
+  }));
+
+  // ── TAS-4157: captain · request · time · action ──────────────────────────────
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const H = 3600 * 1000;
+  function queueSetup(status: string, items: RideDriverListItem[]) {
+    setup({ status }, (a) => {
+      spyOn(a, 'list').and.callFake(() => of({ items, totalCount: items.length, pageNumber: 1, pageSize: 20, counts: null }));
+    });
+  }
+
+  it('TAS-4157: a renewal without the request time shows the last update, never "late"', fakeAsync(() => {
+    queueSetup('renewal_pending', [{
+      ...emptyRow(), driverId: 'r1', name: 'حسن', nameAr: 'حسن', plateNumber: 'HHH 55555', atUtc: ago(240 * H), renewalPending: true,
+      nearestExpiryDocType: 'driving_license', nearestExpiresInDays: 6,
+    }]);
+    const row = rows()[0];
+    expect(el().querySelector('.rdl-queue-head')).not.toBeNull();
+    expect(row.querySelector('.rdl-req-title')!.textContent).toContain('d3.ride.drivers.queue.renewal');
+    // Unknown sent document: the nearest expiry is offered as such.
+    expect(row.querySelector('.rdl-req-sub')!.textContent).toContain('d3.ride.drivers.queue.nearestIn');
+    expect(row.querySelector('.rdl-wait small')!.textContent).toContain('d3.ride.drivers.queue.wait.updated');
+    expect(row.querySelector('.rdl-wait.is-late')).toBeNull();
+    // The plate in two boxes (letters | numbers); the wait as a duration under its label.
+    expect(Array.from(row.querySelectorAll('.rdl-plate-box span')).map((s) => s.textContent)).toEqual(['HHH', '55555']);
+    expect(component.plateParts('ا ب ج 1234')).toEqual({ letters: 'ا ب ج', digits: '1234' });
+    expect(component.plateParts('1234')).toBeNull();
+    expect(row.querySelector('.rdl-wait b')!.textContent).toContain('d3.ride.drivers.queue.span.days');
+    flush();
+  }));
+
+  it('TAS-4157: once the backend sends them, the document, the request time and "late" show', fakeAsync(() => {
+    queueSetup('renewal_pending', [{
+      ...emptyRow(), driverId: 'r1', name: 'حسن', nameAr: 'حسن', atUtc: ago(240 * H), renewalPending: true,
+      requestSubmittedAtUtc: ago(50 * H), renewalDocType: 'driving_license', nearestExpiryDocType: 'driving_license', nearestExpiresInDays: -2,
+    }]);
+    const row = rows()[0];
+    expect(row.querySelector('.rdl-req-title')!.textContent).toContain('d3.ride.drivers.queue.renewalOf');
+    expect(row.querySelector('.rdl-req-sub .is-bad')).not.toBeNull();
+    expect(row.querySelector('.rdl-wait small')!.textContent).toContain('d3.ride.drivers.queue.wait.waiting');
+    expect(row.querySelector('.rdl-wait.is-late .rdl-pulse')).not.toBeNull();
+    expect(component.queueSummary()).toEqual(jasmine.objectContaining({ total: 1, late: 1 }));
+    flush();
+  }));
+
+  it('TAS-4157: sent back / car request: the reason and both cars; the captain\'s tabs are never late', fakeAsync(() => {
+    queueSetup('rejected', [{ ...emptyRow(), driverId: 'c1', name: 'سلطان', atUtc: ago(72 * H), returnReason: 'صورة الاستمارة غير واضحة' }]);
+    expect(rows()[0].querySelector('.rdl-req-sub')!.textContent).toContain('صورة الاستمارة غير واضحة');
+    expect(rows()[0].querySelector('.rdl-wait.is-late')).toBeNull();
+    expect(rows()[0].querySelector('.rdl-open.rd-btn-ghost')).not.toBeNull();
+    flush();
+    TestBed.resetTestingModule();
+    queueSetup('vehicle_change_pending', [{
+      ...emptyRow(), driverId: 'v1', name: 'بندر', vehicleLabel: 'Toyota Camry 2017', newVehicle: { kind: 'replace', label: 'Hyundai Elantra 2024' },
+    }]);
+    const sub = rows()[0].querySelector('.rdl-req-sub')!;
+    expect(sub.querySelector('.rdl-car-old')!.textContent).toContain('Toyota Camry 2017');
+    expect(sub.textContent).toContain('Hyundai Elantra 2024');
+    expect(rows()[0].querySelector('.rdl-req-title')!.textContent).toContain('d3.ride.drivers.queue.carReplace');
     flush();
   }));
 

@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { EMPTY, Observable, delay, expand, map, of, reduce } from 'rxjs';
-import { isClosedTicketStatus, AssignableEmployee, AssignableEmployeePage, AssignClientTicketRequest, AssignTicketRequest, ChatMessage, ClientChatMessageOption, ClientChatMessageOptions, ClientChat,ClientChatMessage, ClientTicket, ClientTicketDetail, ClientTicketListResponse, ClientTicketMessage, ClientTicketMessagesPage, ClientTicketMessageAttachment, ClientTicketQueryParams, ClientTicketQueueQueryParams, Complaint, ComplaintStatus, AR_DATE_LOCALE, EmployeeComplaintDetail, EmployeeComplaintListItem, EmployeeComplaintListResponse, EmployeeComplaintQueryParams, UpdateEmployeeComplaintStatusRequest, Ticket, TicketActionResult, TicketDetail, TicketListResponse, ResolvedOutcome, TicketPropertyFilterItem, TicketQueryParams, TicketsOverviewItem, TicketsOverviewQueryParams, TicketsOverviewResponse, UpdateClientTicketStatusRequest, UpdateStatusRequest, ticketAccount, ticketClient, ticketCloserOf } from '../interfaces/complaint.model';
+import { isClosedTicketStatus, AssignableEmployee, AssignableEmployeePage, AssignClientTicketRequest, AssignTicketRequest, ChatMessage, ClientChatMessageOption, ClientChatMessageOptions, ClientChat,ClientChatMessage, ClientTicket, ClientTicketDetail, ClientTicketListResponse, ClientTicketMessage, ClientTicketMessagesPage, ClientTicketMessageAttachment, ClientTicketQueryParams, ClientTicketQueueQueryParams, Complaint, ComplaintStatus, AR_DATE_LOCALE, EmployeeComplaintDetail, EmployeeComplaintListItem, EmployeeComplaintListResponse, EmployeeComplaintQueryParams, UpdateEmployeeComplaintStatusRequest, Ticket, TicketActionResult, TicketDetail, TicketListResponse, ResolvedOutcome, TicketPropertyFilterItem, TicketQueryParams, TicketsOverviewItem, TicketsOverviewQueryParams, TicketsOverviewResponse, UpdateClientTicketStatusRequest, UpdateStatusRequest, ticketAccount, ticketClient, ticketCloserOf, isChatEvent } from '../interfaces/complaint.model';
 import { ClientRatingByAgentItem, ClientRatingByAgentQueryParams, ClientRatingListResponse, ClientRatingQueryParams } from '../interfaces/ratings.model';
 import { PaginatedEmployeeResponse } from '../../../interfaces/department.model';
 import { PaginatedPropertyResponse } from '../../../interfaces/building-card.model';
@@ -472,6 +472,7 @@ export class ComplaintService {
 
   private mapClientTicketMessage(m: ClientTicketMessage): ChatMessage {
     return {
+      ...this.chatEventFields(m),
       id: m.externalId,
       senderRole: m.senderType === 'Client' ? 'client' : 'support',
       senderName: m.senderName,
@@ -609,6 +610,7 @@ export class ComplaintService {
     const options = m.options?.options?.filter(o => !!o?.key);
     return {
       ...(options?.length ? { options } : {}),
+      ...this.chatEventFields(m),
       id: m.externalId,
       senderRole: m.senderType === 'Client' ? 'client' : 'support',
       senderName: m.senderName,
@@ -619,6 +621,13 @@ export class ComplaintService {
         ? { fileName: m.attachment.fileName, url: m.attachment.url, contentType: m.attachment.contentType }
         : null,
     };
+  }
+
+  /** BUG-4464: marks a conversation event so the chat shows it as a timeline line. A plain
+   * message gets no extra fields, so it stays exactly as it was before. */
+  private chatEventFields(m: { kind?: string | null; eventType?: string | null }): Pick<ChatMessage, 'isEvent' | 'eventType'> {
+    if (!isChatEvent(m)) return {};
+    return { isEvent: true, eventType: m.eventType?.trim() || null };
   }
 
   // A missing/unparseable date shows "-" rather than the literal "Invalid Date".

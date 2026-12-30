@@ -36,6 +36,9 @@ export interface NewMessageEvent {
   attachment: HubMessageAttachment | null;
   // Same field name as the REST message DTO (there's no `sentAt` on this event).
   createdAt: string;
+  /** BUG-4464: "Message" | "Event" — optional, the hub may not send it. */
+  kind?: string | null;
+  eventType?: string | null;
 }
 
 // Personal notification to the assigned agent when a client messages a ticket that

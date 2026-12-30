@@ -1,7 +1,7 @@
 import { RIDE_PAYMENTS_ALL_ON } from '../interfaces/ride-launch.model';
 import {
-  RideLaunchShapeError, cityFeaturesBody, effectiveFeatures, effectivePayments, hasOwnFeatures, launchFlagsBodies,
-  normalizeCityFeatures, normalizeLaunchFlags,
+  RideLaunchShapeError, cardAvailableOf, cityFeaturesBody, effectiveFeatures, effectivePayments, hasOwnFeatures,
+  isPaymentOpen, launchFlagBody, normalizeCityFeatures, normalizeLaunchFlags, zoneFlagRows,
 } from './ride-launch-normalize';
 
 describe('Ride launch & features readers (TAS-3726)', () => {
@@ -57,51 +57,93 @@ describe('Ride launch & features readers (TAS-3726)', () => {
     });
   });
 
-  describe('launch flags (payment methods)', () => {
-    it('one boolean field per method', () => {
-      const f = normalizeLaunchFlags({ items: [{ zoneCode: 'jeddah', cashEnabled: true, bankTransferEnabled: false, cardEnabled: true }], cardAvailable: false });
-      expect(f.methods).toEqual(['cash', 'transfer', 'card']);
-      expect(effectivePayments(f, 'jeddah')).toEqual({ cash: true, transfer: false, card: true });
-      expect(effectivePayments(f, 'riyadh')).toEqual(RIDE_PAYMENTS_ALL_ON);
-      expect(f.cardAvailable).toBeFalse();
-      expect(launchFlagsBodies(f.shape, 'jeddah', { cash: true, transfer: true, card: false }, 'card'))
-        .toEqual([{ zoneCode: 'jeddah', cashEnabled: true, bankTransferEnabled: true, cardEnabled: false }]);
+  describe('launch flags (payment methods, BUG-5216)', () => {
+    /** A row exactly as the relay answers it (RideLaunchFlagDto). */
+    const row = (o: Record<string, unknown>) => ({
+      flagId: 'id', zoneCode: null, categoryKey: null, paymentMethod: null, isEnabled: true, isPilot: false,
+      updatedAtUtc: '2026-12-29T05:28:00Z', updatedBy: 'admin-key', ...o,
     });
 
-    it('does not read cardAvailable as a method switch', () => {
-      const f = normalizeLaunchFlags([{ zoneCode: 'riyadh', cardAvailable: true, allowCash: true, allowCard: false }]);
-      expect(f.methods).toEqual(['cash', 'card']);
-      expect(effectivePayments(f, 'riyadh').card).toBeFalse();
-      expect(f.cardAvailable).toBeTrue();
-    });
-
-    it('an array of allowed method names', () => {
-      const f = normalizeLaunchFlags([{ zoneCode: 'dammam', allowedPaymentMethods: ['Cash', 'Card'] }]);
-      expect(effectivePayments(f, 'dammam')).toEqual({ cash: true, transfer: false, card: true });
-      expect(launchFlagsBodies(f.shape, 'dammam', { cash: true, transfer: true, card: true }, 'transfer'))
-        .toEqual([{ zoneCode: 'dammam', allowedPaymentMethods: ['Cash', 'BankTransfer', 'Card'] }]);
-    });
-
-    it('one row per (zone, flag) with an enabled value; a save sends only the changed flag', () => {
+    it('reads the relay\'s bare array (the row the test server sent, 29/12)', () => {
       const f = normalizeLaunchFlags([
-        { zoneCode: 'abha', key: 'payment.cash', enabled: true },
-        { zoneCode: 'abha', key: 'payment.card', enabled: false },
+        row({ zoneCode: 'riyadh', paymentMethod: 'cash', isEnabled: true }),
+        row({ zoneCode: 'riyadh', categoryKey: 'comfort', isEnabled: true, isPilot: true }),
       ]);
-      expect(f.methods).toEqual(['cash', 'card']);
-      expect(effectivePayments(f, 'abha')).toEqual({ cash: true, transfer: true, card: false });
-      expect(launchFlagsBodies(f.shape, 'abha', { cash: true, transfer: true, card: true }, 'card'))
-        .toEqual([{ zoneCode: 'abha', key: 'payment.card', enabled: true }]);
+      expect(f.rows.length).toBe(2);
+      expect(f.rows[0]).toEqual(jasmine.objectContaining({ zoneCode: 'riyadh', categoryKey: null, paymentMethod: 'cash', isEnabled: true, updatedBy: 'admin-key' }));
+      expect(f.rows[1].categoryKey).toBe('comfort');
     });
 
-    it('no rows yet: all three methods, all on', () => {
-      const f = normalizeLaunchFlags([]);
-      expect(f.methods).toEqual(['cash', 'transfer', 'card']);
-      expect(effectivePayments(f, 'any')).toEqual(RIDE_PAYMENTS_ALL_ON);
+    it('no matching row = open (a Pilot never closes the platform by itself)', () => {
+      expect(effectivePayments(normalizeLaunchFlags([]), 'riyadh')).toEqual(RIDE_PAYMENTS_ALL_ON);
+    });
+
+    it('a city row for one method closes only that method in that city', () => {
+      const f = normalizeLaunchFlags([row({ zoneCode: 'jeddah', paymentMethod: 'card', isEnabled: false })]);
+      expect(effectivePayments(f, 'jeddah')).toEqual({ cash: true, transfer: true, card: false });
+      expect(effectivePayments(f, 'riyadh')).toEqual(RIDE_PAYMENTS_ALL_ON);
+    });
+
+    it('a platform row (no zone) applies to every city until the city has its own', () => {
+      const f = normalizeLaunchFlags([
+        row({ paymentMethod: 'transfer', isEnabled: false }),
+        row({ zoneCode: 'dammam', paymentMethod: 'transfer', isEnabled: true }),
+      ]);
+      expect(isPaymentOpen(f.rows, 'riyadh', 'transfer')).toBeFalse();
+      expect(isPaymentOpen(f.rows, 'dammam', 'transfer')).toBeTrue();
+    });
+
+    it('rows for one category do not decide the city as a whole', () => {
+      const f = normalizeLaunchFlags([row({ zoneCode: 'riyadh', categoryKey: 'comfort', paymentMethod: 'card', isEnabled: false })]);
+      expect(isPaymentOpen(f.rows, 'riyadh', 'card')).toBeTrue();
+    });
+
+    it('a tie of equally specific rows goes to closed (Ride\'s IsAllowed)', () => {
+      // Zone-only and platform+method: both one scope set.
+      const f = normalizeLaunchFlags([
+        row({ zoneCode: 'abha', isEnabled: true }),
+        row({ paymentMethod: 'cash', isEnabled: false }),
+      ]);
+      expect(isPaymentOpen(f.rows, 'abha', 'cash')).toBeFalse();
+      expect(isPaymentOpen(f.rows, 'abha', 'card')).toBeTrue();
+    });
+
+    it('the city\'s own method row is the most specific: it opens a method a zone-only row closed', () => {
+      const f = normalizeLaunchFlags([
+        row({ zoneCode: 'abha', isEnabled: false }),
+        row({ zoneCode: 'abha', paymentMethod: 'cash', isEnabled: true }),
+      ]);
+      expect(effectivePayments(f, 'abha')).toEqual({ cash: true, transfer: false, card: false });
+    });
+
+    it('skips a method this screen does not set (hostAccount) instead of failing', () => {
+      const f = normalizeLaunchFlags([row({ zoneCode: 'riyadh', paymentMethod: 'hostAccount', isEnabled: false })]);
+      expect(f.rows).toEqual([]);
+    });
+
+    it('the save body is the city-wide row for one method; isPilot is left out (kept as it is)', () => {
+      expect(launchFlagBody('riyadh', 'card', false)).toEqual({ zoneCode: 'riyadh', categoryKey: null, paymentMethod: 'card', isEnabled: false });
+    });
+
+    it('the city\'s own rows give its last change; category rows are not the city\'s', () => {
+      const f = normalizeLaunchFlags([
+        row({ zoneCode: 'riyadh', paymentMethod: 'cash' }),
+        row({ zoneCode: 'riyadh', categoryKey: 'comfort' }),
+        row({ paymentMethod: 'card' }),
+      ]);
+      expect(zoneFlagRows(f, 'riyadh').length).toBe(1);
     });
 
     it('refuses an answer it can not read', () => {
       expect(() => normalizeLaunchFlags({ hello: 'world' })).toThrowError(RideLaunchShapeError);
       expect(() => normalizeLaunchFlags([{ zoneCode: 'x', colour: 'red' }])).toThrowError(RideLaunchShapeError);
+    });
+
+    it('reads whether cards can really be offered from payment-settings', () => {
+      expect(cardAvailableOf({ cardGatewayConfigured: true, cardEffectivelyAvailable: false })).toBeFalse();
+      expect(cardAvailableOf({ cardGatewayConfigured: true })).toBeTrue();
+      expect(cardAvailableOf({})).toBeNull();
+      expect(cardAvailableOf(null)).toBeNull();
     });
   });
 });

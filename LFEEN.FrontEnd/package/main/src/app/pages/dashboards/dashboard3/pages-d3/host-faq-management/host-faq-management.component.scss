@@ -1,0 +1,139 @@
+// Base page/table styles come from the client FAQ page, the toolbar / search / actions from the
+// service app tab; this file only adds what the host tab has on top (no category column,
+// export / upload buttons, the answer under the question, the pager).
+
+.hfq-hero-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hfq-ghost-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-900);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+
+  &:hover:not(:disabled) { border-color: var(--d3-ink-400); background: var(--d3-ink-25); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
+  &:disabled { cursor: default; opacity: 0.6; }
+
+  mat-spinner { --mdc-circular-progress-active-indicator-color: var(--d3-ink-900); }
+}
+
+// order | question | status | updated | actions
+.hfq-table .table-head,
+.hfq-table .table-row {
+  grid-template-columns: 70px minmax(260px, 2.4fr) minmax(90px, 0.7fr) minmax(130px, 0.9fr) 130px;
+}
+
+.hfq-table .table-row {
+  // The answer opens under the question and makes the row taller.
+  align-items: start;
+  padding-block: 12px;
+  height: auto;
+  min-height: 64px;
+}
+
+.hfq-table .table-row.row-busy {
+  animation: none;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.hfq-question-btn {
+  all: unset;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  cursor: pointer;
+
+  i-tabler { flex-shrink: 0; margin-top: 2px; color: var(--d3-ink-500); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; border-radius: 4px; }
+}
+
+.hfq-subtitle {
+  display: block;
+  padding-inline-start: 22px;
+}
+
+// The answer is plain text with line breaks — shown as typed.
+.hfq-answer {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  margin-inline-start: 22px;
+  border-radius: 10px;
+  background: var(--d3-ink-25);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--d3-ink-700);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.hfq-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 16px 20px 20px;
+
+  button {
+    all: unset;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 8px;
+    border: 1px solid var(--d3-ink-200);
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--d3-ink-700);
+    cursor: pointer;
+
+    &:hover:not(:disabled) { border-color: var(--d3-ink-400); }
+    &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
+    &:disabled { cursor: default; opacity: 0.4; }
+    &.active { border-color: var(--d3-ink-900); background: var(--d3-ink-900); color: var(--d3-ink-0); }
+  }
+}
+
+.hfq-pager-gap {
+  color: var(--d3-ink-500);
+}
+
+@media (max-width: 900px) {
+  .hfq-table .table-head,
+  .hfq-table .table-row {
+    grid-template-columns: 50px minmax(200px, 2.4fr) minmax(80px, 0.7fr) minmax(110px, 0.9fr) 120px;
+  }
+}
+
+@media (max-width: 640px) {
+  .hfq-hero-actions { width: 100%; }
+
+  .hfq-table .table-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "title   actions"
+      "order   status"
+      "updated updated";
+  }
+}

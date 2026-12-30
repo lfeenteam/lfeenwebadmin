@@ -321,6 +321,19 @@ export interface ChatMessage {
   /** Buttons a bot message offered — used to show the client's reply (sent as the option
    * key, e.g. "payment") by its label instead. */
   options?: ClientChatMessageOption[];
+  /** BUG-4464: a conversation event (escalated, agent joined, ended by the client…) that the
+   * core keeps in the same history as messages. Shown as a timeline line, not a bubble. */
+  isEvent?: boolean;
+  /** The core's EventType for an event (e.g. "EscalatedToAgent"); null for plain messages. */
+  eventType?: string | null;
+}
+
+/** BUG-4464: the core marks a conversation event with Kind "Event" (and an EventType). A
+ * missing kind (older API builds) is a plain message. */
+export function isChatEvent(m: { kind?: string | null; eventType?: string | null } | null | undefined): boolean {
+  if (!m) return false;
+  if (typeof m.kind === 'string' && m.kind.trim().toLowerCase() === 'event') return true;
+  return typeof m.eventType === 'string' && m.eventType.trim() !== '';
 }
 
 export interface ClientTicket {
@@ -372,6 +385,9 @@ export interface ClientTicketMessage {
   body: string;
   attachment: ClientTicketMessageAttachment | null;
   createdAt: string;
+  /** BUG-4464: "Message" | "Event" — optional until every API build sends it. */
+  kind?: string | null;
+  eventType?: string | null;
 }
 
 export interface ClientTicketStatusHistoryEntry {
@@ -431,6 +447,9 @@ export interface ClientChatMessage {
   options: ClientChatMessageOptions | null;
   attachment: ClientTicketMessageAttachment | null;
   createdAt: string;
+  /** BUG-4464: "Message" | "Event" — optional until every API build sends it. */
+  kind?: string | null;
+  eventType?: string | null;
 }
 
 export interface ClientChatSession {

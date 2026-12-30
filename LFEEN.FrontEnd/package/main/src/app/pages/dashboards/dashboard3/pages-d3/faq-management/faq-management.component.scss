@@ -95,6 +95,20 @@
   transform: translateX(-100%);
 }
 
+// Three tabs (client / service / host — TAS-4121): only when the host tab's flag is on.
+.faq-tabs.tabs-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  .faq-tab-indicator { width: calc((100% - 10px) / 3); }
+  &.at-1 .faq-tab-indicator { transform: translateX(100%); }
+  &.at-2 .faq-tab-indicator { transform: translateX(200%); }
+}
+
+.faq-shell[dir='rtl'] .faq-tabs.tabs-3 {
+  &.at-1 .faq-tab-indicator { transform: translateX(-100%); }
+  &.at-2 .faq-tab-indicator { transform: translateX(-200%); }
+}
+
 .faq-tab {
   all: unset;
   position: relative;

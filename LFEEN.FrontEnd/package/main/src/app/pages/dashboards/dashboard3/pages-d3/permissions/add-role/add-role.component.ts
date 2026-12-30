@@ -1,9 +1,9 @@
-import { Component, HostListener, OnInit, OnDestroy, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, HostListener, OnInit, OnDestroy, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
 import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -20,6 +20,8 @@ import { resolveTransitiveImpliedIds } from '../../../utils/permission-graph.uti
 import { buildPermissionTree, PermissionTreeGroup } from '../../../utils/permission-tree.util';
 import { PageBreadcrumbTrailService } from '../../../services/page-breadcrumb-trail.service';
 import { applyRoleNameServerError, RoleNameField } from '../../../utils/role-error.util';
+import { roleNameValidators, trimRoleText } from '../../../utils/role-name.validators';
+import { focusFirstInvalid } from 'src/app/utils/focus-first-invalid.util';
 import {
   PermissionTreeComponent,
   PermissionGroupAction,
@@ -51,6 +53,8 @@ type PermissionGroupSection = PermissionTreeGroup<PermissionRow>;
 export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly subs = new Subscription();
   private readonly dialog = inject(MatDialog);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Set once the role is created, so leaving afterwards doesn't ask about unsaved changes. */
   private saved = false;
   /** Reload for the same department (retry, language change) — keeps the picked permissions. */
@@ -109,11 +113,12 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   private updateValidators(): void {
     const nameAr = this.roleForm.get('nameAr')!;
     const nameEn = this.roleForm.get('nameEn')!;
+    // BUG-5270: a name of spaces only is "required", and the length is counted without the spaces.
     if (this.currentLang === 'ar') {
-      nameAr.setValidators([Validators.required, Validators.minLength(2)]);
+      nameAr.setValidators(roleNameValidators());
       nameEn.clearValidators();
     } else {
-      nameEn.setValidators([Validators.required, Validators.minLength(2)]);
+      nameEn.setValidators(roleNameValidators());
       nameAr.clearValidators();
     }
     nameAr.updateValueAndValidity();
@@ -461,6 +466,8 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
 
     if (this.roleForm.invalid) {
       this.roleForm.markAllAsTouched();
+      // BUG-5270: focus the wrong field, so its label and the reason are read out.
+      focusFirstInvalid(this.cdr, this.host.nativeElement);
       this.toastr.warning(
         this.translate.instant('d3.toast.fillRequired')
       );
@@ -487,11 +494,16 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
     const deptId = this.deptId;
     const backRoute = this.backRoute;
 
+    // BUG-5270: sent without the spaces around them, so a blank other-language field is never
+    // copied over as "   ".
+    const nameAr = trimRoleText(v.nameAr), nameEn = trimRoleText(v.nameEn);
+    const descriptionAr = trimRoleText(v.descriptionAr), descriptionEn = trimRoleText(v.descriptionEn);
+
     const payload: RolePayload = {
-      nameAr: v.nameAr || v.nameEn,
-      nameEn: v.nameEn || v.nameAr,
-      descriptionAr: v.descriptionAr || v.descriptionEn,
-      descriptionEn: v.descriptionEn || v.descriptionAr,
+      nameAr: nameAr || nameEn,
+      nameEn: nameEn || nameAr,
+      descriptionAr: descriptionAr || descriptionEn,
+      descriptionEn: descriptionEn || descriptionAr,
       isManagerRole: v.isManagerRole,
       ...((deptId || v.departmentId) ? { departmentId: deptId || v.departmentId } : {}),
       // BUG-4286: the role and its permissions are created in one request, under Roles.Create alone.

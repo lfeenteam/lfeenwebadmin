@@ -4,7 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { AccountItem, AccountStats, PaginatedAccountResponse, Account, AccountDetail, AcceptAccountRequest, RejectAccountRequest, AccountSanctionFilter, isSubmittedForReview } from '../interfaces/account.model';
+import { AccountItem, AccountStats, PaginatedAccountResponse, Account, AccountDetail, AcceptAccountRequest, RejectAccountRequest, AccountSanctionFilter, isSubmittedForReview, AccountEnvironmentFilter, DEFAULT_ACCOUNT_ENVIRONMENT } from '../interfaces/account.model';
 import { AccountTab } from '../pages-d3/account-management/components/account-tabs-bar/account-tabs-bar.component';
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
@@ -27,6 +27,8 @@ export class AccountService {
   readonly newestFirst  = signal(true);
   /** TAS-2552: platform action filter ('' = all), on top of the status tab. */
   readonly sanctionFilter = signal<AccountSanctionFilter>('');
+  /** TAS-4139: production (default) / demo / all — the list, the cards and the tab counts follow it. */
+  readonly environmentFilter = signal<AccountEnvironmentFilter>(DEFAULT_ACCOUNT_ENVIRONMENT);
 
   private readonly _accountsResource = rxResource({
     request: () => ({
@@ -36,6 +38,7 @@ export class AccountService {
       tab:         this.activeTab(),
       newestFirst: this.newestFirst(),
       sanction:    this.sanctionFilter(),
+      environment: this.environmentFilter(),
       lang:        this.coreService.getOptionsSignal()().language,
     }),
     loader: ({ request }) => {
@@ -43,6 +46,8 @@ export class AccountService {
         pageNumber:  String(request.page),
         pageSize:    String(request.pageSize),
         newestFirst: String(request.newestFirst),
+        // Always sent (also "all"), so the request says what the screen shows.
+        environment: request.environment,
       });
       if (request.search) params.set('search', request.search);
       // Filtered on the server so totalCount/totalPages match the tab (empty = all).
@@ -120,6 +125,7 @@ export class AccountService {
       sanctionEndsAtUtc: item.sanctionEndsAtUtc ?? null,
       payoutsOnHold:    !!item.payoutsOnHold,
       isDisabled:       item.isDisabled === true,
+      isDemo:           item.isDemo === true,
     };
   }
 
@@ -166,6 +172,12 @@ export class AccountService {
 
   setSanctionFilter(value: AccountSanctionFilter): void {
     this.sanctionFilter.set(value);
+    this.currentPage.set(1);
+  }
+
+  setEnvironmentFilter(value: AccountEnvironmentFilter): void {
+    if (value === this.environmentFilter()) return;
+    this.environmentFilter.set(value);
     this.currentPage.set(1);
   }
 

@@ -1,7 +1,7 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Type, signal } from '@angular/core';
-import { ComponentFixture, TestBed, fakeAsync, flush } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -569,9 +569,13 @@ describe('RideDriverTermsAcceptancesComponent (TAS-3736)', () => {
     fixture.detectChanges();
   }
 
-  it('shows who has not accepted on top, then who did, with the page from the URL', () => {
+  it('shows who has not accepted on top, then who did, with the page from the URL', fakeAsync(() => {
     setup('2', { page: '2' });
     expect(api.acceptances).toHaveBeenCalledWith(2, 2, 20);
+    // The numbers count up together (screen readers get the real ones at once).
+    expect(el().querySelector('.rdt-fig-pending b')!.getAttribute('aria-label')).toBe('8');
+    tick(1000);
+    fixture.detectChanges();
     expect(el().querySelector('.rdt-fig-pending b')!.textContent).toContain('8');
     expect(el().querySelector('.rdt-ring')!.textContent).toContain('84%');
     const rows = el().querySelectorAll('tbody tr');
@@ -581,6 +585,30 @@ describe('RideDriverTermsAcceptancesComponent (TAS-3736)', () => {
     expect(rows[0].textContent).toContain('203.0.113.5');
     expect(rows[1].textContent).toContain('d3.ride.driverTerms.acc.noName');
     expect(rows[1].textContent).toContain('#C0FFEE00');
+  }));
+
+  it('one grey letter, the platform in words, "not recorded" instead of a dash; no version column when none has one', () => {
+    setup('2');
+    const rows = el().querySelectorAll('tbody tr.rdt-acc-row');
+    expect(rows[0].querySelector('.rdt-acc-avatar')!.textContent!.trim()).toBe('م');
+    expect(rows[1].querySelector('.rdt-acc-avatar')!.textContent!.trim()).toBe('?');
+    expect(rows[0].querySelector('.rdt-acc-ip')!.textContent).toContain('203.0.113.5');
+    expect(rows[0].querySelector('.rdt-acc-ago')).not.toBeNull();
+    expect(rows[1].textContent).toContain('Android');
+    expect(rows[1].querySelectorAll('.rdt-acc-muted').length).toBe(2);
+    expect(el().querySelectorAll('thead th').length).toBe(5);
+    TestBed.resetTestingModule();
+    setup('2', {}, PAGE({ items: [{ driverId: DRIVER, driverName: 'محمد', acceptedAtUtc: '2026-12-20T11:30:00Z', platform: null, appVersion: null, ipAddress: null }], totalCount: 1, pageSize: 20, totalPages: 1 }));
+    expect(el().querySelectorAll('thead th').length).toBe(4);
+    expect(el().querySelector('tbody tr')!.textContent).toContain('d3.ride.driverTerms.acc.platformUnknown');
+  });
+
+  it('another page on its way: grey rows stand in for the table', () => {
+    setup('2');
+    fixture.componentInstance.status.set('loading');
+    fixture.detectChanges();
+    expect(el().querySelectorAll('.rdt-acc-skel').length).toBe(5);
+    expect(el().querySelector('.rdt-acc-row')).toBeNull();
   });
 
   it('a captain opens their page; the pager moves through the URL', () => {

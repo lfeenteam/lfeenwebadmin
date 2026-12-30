@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { DomSanitizer, SafeResourceUrl, SafeUrl } from '@angular/platform-browser';
@@ -120,6 +120,7 @@ export class RideDriverReviewComponent implements OnInit {
   private sanitizer = inject(DomSanitizer);
   private destroyRef = inject(DestroyRef);
   private host: ElementRef<HTMLElement> = inject(ElementRef);
+  private injector = inject(Injector);
 
   readonly reasonMax = RIDE_REASON_MAX;
   readonly localData = RIDE_DRIVERS_LOCAL_DATA;
@@ -600,6 +601,21 @@ export class RideDriverReviewComponent implements OnInit {
     const forward = event.key === 'ArrowLeft' ? rtl : !rtl;
     event.preventDefault();
     this.openRelative(forward ? 1 : -1);
+  }
+
+  /**
+   * BUG-5263: Esc closes the reason / confirm dialog even when focus has fallen out of it (the
+   * disabled button during a request drops it on <body>). Inside the dialog its own
+   * (keydown.escape) does the job, so this only acts when the key comes from outside it.
+   * closeReason() / closeConfirm() still ignore Esc while the request is running.
+   */
+  @HostListener('document:keydown.escape', ['$event'])
+  onDialogEscape(event: KeyboardEvent): void {
+    if (event.defaultPrevented) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('.rd-dialog')) return;
+    if (this.reasonDialog()) this.closeReason();
+    else if (this.confirmDialog()) this.closeConfirm();
   }
 
   /** The arrow key for the previous / next document, in the page's direction (RTL: ← is next). */
@@ -1376,6 +1392,8 @@ export class RideDriverReviewComponent implements OnInit {
           return;
         }
         this.dialogError.set(text);
+        // BUG-5263: the disabled button dropped focus on <body>: bring it back into the dialog.
+        this.focusOpenDialog();
         // The captain may have changed under us (409): show the current state behind the dialog.
         if (e.status === 409) this.load(true);
       },
@@ -1473,6 +1491,22 @@ export class RideDriverReviewComponent implements OnInit {
 
   private focusReason(): void {
     queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>('#rdr-reason')?.focus());
+  }
+
+  /**
+   * BUG-5263: after a failed request, focus goes back into the open dialog: the reason field
+   * (to edit and retry) or the confirm button. It waits for the next render, when the buttons
+   * are enabled again; focus the user has meanwhile put somewhere in the dialog is kept.
+   */
+  private focusOpenDialog(): void {
+    afterNextRender(() => {
+      const dialog = this.host.nativeElement.querySelector<HTMLElement>('.rd-dialog');
+      if (!dialog || dialog.contains(document.activeElement)) return;
+      const target = this.reasonDialog()
+        ? dialog.querySelector<HTMLElement>('#rdr-reason')
+        : dialog.querySelector<HTMLElement>('.rdr-confirm-go');
+      (target ?? dialog.querySelector<HTMLElement>('button:not([disabled])'))?.focus();
+    }, { injector: this.injector });
   }
 
   private restoreFocus(): void {

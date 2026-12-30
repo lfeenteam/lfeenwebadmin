@@ -54,7 +54,7 @@
     } @else {
       <!-- Numbers only (from the list): the versions themselves are in the history below, once. -->
       <div class="rs-kpis rrt-kpis">
-        <div class="rs-kpi rrt-kpi-current">
+        <div class="rs-kpi rrt-kpi-current" [class.is-ok]="!!current()">
           <div class="rs-kpi-top">{{ 'd3.ride.riderTerms.kpi.current' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="shield-check" class="icon-16"></i-tabler></span></div>
           @if (current(); as c) {
             <strong class="rs-kpi-value">{{ 'd3.ride.riderTerms.versionN' | translate: { v: c.version } }}</strong>
@@ -69,7 +69,7 @@
           <strong class="rs-kpi-value">{{ current() ? current()!.acceptedCount : '—' }}</strong>
           <span class="rs-kpi-hint">{{ (current() ? 'd3.ride.riderTerms.kpi.acceptedHint' : 'd3.ride.riderTerms.current.noneText') | translate }}</span>
         </div>
-        <div class="rs-kpi rrt-kpi-draft" [class.is-warn]="!!draft()">
+        <div class="rs-kpi rrt-kpi-draft" [class.is-warn]="!!draft()" [class.is-empty]="!draft()">
           <div class="rs-kpi-top">{{ 'd3.ride.riderTerms.kpi.draft' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="pencil" class="icon-16"></i-tabler></span></div>
           @if (draft(); as d) {
             <strong class="rs-kpi-value">{{ 'd3.ride.riderTerms.versionN' | translate: { v: d.version } }}</strong>
@@ -95,7 +95,7 @@
               <div class="rrt-row-main">
                 <span class="rrt-row-v">{{ 'd3.ride.riderTerms.versionN' | translate: { v: v.version } }}</span>
                 <strong><bdi>{{ title(v) }}</bdi></strong>
-                @if (otherTitle(v)) { <bdi class="rrt-other">{{ otherTitle(v) }}</bdi> }
+                @if (otherTitle(v)) { <span class="rrt-other">{{ otherTitle(v) }}</span> }
               </div>
               <span class="rd-pill rrt-state" [class.is-ok]="state(v) === 'current'" [class.is-warn]="state(v) === 'draft'">
                 {{ 'd3.ride.riderTerms.state.' + state(v) | translate }}

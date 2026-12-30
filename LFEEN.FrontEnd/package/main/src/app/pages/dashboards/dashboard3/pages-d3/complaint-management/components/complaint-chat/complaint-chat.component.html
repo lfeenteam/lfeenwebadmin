@@ -100,6 +100,13 @@
           {{ dateSeparatorLabel(msg) }}
         </div>
       }
+      @if (msg.isEvent) {
+        <!-- BUG-4464: a conversation event (escalated, agent joined, ended…) is a timeline line, not a support bubble. -->
+        <div class="chat-event" role="note">
+          <span class="chat-event-text" [attr.dir]="displayEventText(msg) | textDir">{{ displayEventText(msg) }}</span>
+          <span class="chat-event-time">{{ displayMessageTime(msg) }}</span>
+        </div>
+      } @else {
       <div
         class="msg-row"
         [class.msg-client]="msg.senderRole === 'client'"
@@ -137,6 +144,7 @@
         </div>
 
       </div>
+      }
     }
 
     @if (clientTyping()) {

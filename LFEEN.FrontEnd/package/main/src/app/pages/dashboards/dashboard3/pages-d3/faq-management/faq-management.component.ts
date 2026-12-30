@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { isForbiddenError } from '../../utils/transport-error.util';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
 import { ServiceFaqManagementComponent } from '../service-faq-management/service-faq-management.component';
+import { HostFaqManagementComponent } from '../host-faq-management/host-faq-management.component';
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -25,12 +26,12 @@ import { canToggleActive } from 'src/app/guards/page-access';
 import { CountUpDirective } from '../../directives/count-up.directive';
 import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
-type FaqTab = 'client' | 'service';
+type FaqTab = 'client' | 'service' | 'host';
 
 @Component({
   selector: 'app-faq-management',
   standalone: true,
-  imports: [CommonModule, TranslateModule, TablerIconsModule, MaterialModule, DashboardLoadingComponent, DashboardEmptyComponent, ServiceFaqManagementComponent, CountUpDirective, RovingFocusDirective],
+  imports: [CommonModule, TranslateModule, TablerIconsModule, MaterialModule, DashboardLoadingComponent, DashboardEmptyComponent, ServiceFaqManagementComponent, HostFaqManagementComponent, CountUpDirective, RovingFocusDirective],
   templateUrl: './faq-management.component.html',
   styleUrl: './faq-management.component.scss'
 })
@@ -55,7 +56,17 @@ export class FaqManagementComponent implements OnInit {
 
   /** Client app FAQ / service (worker) app FAQ — kept in the URL as ?tab=service (TAS-2317). */
   readonly showServiceTab = PAGE_FLAGS['service-faq'] !== false;
+  /** Host app FAQ — ?tab=host (TAS-4121 / TAS-4096); shown only where its page flag is on. */
+  readonly showHostTab = PAGE_FLAGS['host-faq'] === true;
+  /** The tabs shown, in order; with "client" alone the switch is not shown. */
+  readonly tabs: readonly FaqTab[] = [
+    'client',
+    ...(this.showServiceTab ? ['service' as const] : []),
+    ...(this.showHostTab ? ['host' as const] : []),
+  ];
   readonly activeTab = signal<FaqTab>('client');
+  /** Position of the active tab — moves the sliding indicator. */
+  readonly activeTabIndex = computed(() => Math.max(0, this.tabs.indexOf(this.activeTab())));
   /** The client list loads the first time its tab is shown, not on every page open. */
   private clientLoaded = false;
 
@@ -142,9 +153,11 @@ export class FaqManagementComponent implements OnInit {
   readonly isEn = computed(() => this.coreService.getOptionsSignal()().language === 'en');
 
   ngOnInit(): void {
-    // Follows the URL, so refresh, back/forward and a direct ?tab=service link all open the right tab.
+    // Follows the URL, so refresh, back/forward and a direct ?tab=service / ?tab=host link all open
+    // the right tab. A tab that is off (or unknown) opens the client tab, as before.
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
-      const tab: FaqTab = this.showServiceTab && params.get('tab') === 'service' ? 'service' : 'client';
+      const requested = params.get('tab') as FaqTab | null;
+      const tab: FaqTab = requested && requested !== 'client' && this.tabs.includes(requested) ? requested : 'client';
       this.activeTab.set(tab);
       if (tab === 'client' && !this.clientLoaded) {
         this.clientLoaded = true;
@@ -157,7 +170,7 @@ export class FaqManagementComponent implements OnInit {
     if (tab === this.activeTab()) return;
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { tab: tab === 'service' ? 'service' : null },
+      queryParams: { tab: tab === 'client' ? null : tab },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

@@ -1,7 +1,7 @@
 import {
   RIDE_DOCUMENTS_STATUSES, RideCarInsurance, RideDriverAvailability, RideDriverCar, RideDriverDecision, RideDriverDetail,
   RideDriverDocument, RideDriverListItem, RideDriverPage, RideDriverRenewal, RideDriverStep, RideDriverVehicle,
-  RideDriversServiceStatus, RideDriversSummary, RideStepProblem, RideVehicleChange, RideVehicleChangeFile,
+  RideDriversServiceStatus, RideDriversSummary, RideRequestedVehicle, RideStepProblem, RideVehicleChange, RideVehicleChangeFile,
 } from '../interfaces/ride-drivers.model';
 import { RideVehicleCategory } from '../interfaces/ride-zones.model';
 import { toDriverMismatchSummary } from './ride-trip-mismatch-normalize';
@@ -132,6 +132,11 @@ export function toDriverListItem(raw: unknown): RideDriverListItem | null {
     availability: oneOf(str(o['availabilityKey'], o['availability']), AVAILABILITY),
     rating: num(o['rating'], o['averageRating']),
     tripCount: num(o['tripCount'], o['tripsCount'], o['completedTrips']),
+    // TAS-4157: read once the backend sends them; null until then (the page hides those parts).
+    requestSubmittedAtUtc: str(o['requestSubmittedAtUtc']),
+    renewalDocType: str(o['renewalDocType']),
+    returnReason: str(o['returnReason']),
+    newVehicle: requestedVehicle(obj(o['newVehicle'])),
   };
 }
 
@@ -158,6 +163,15 @@ export function toDriversSummary(raw: unknown): RideDriversSummary {
 }
 
 const percent = (n: number | null): number | null => (n === null ? null : Math.min(100, Math.max(0, Math.round(n))));
+
+/** TAS-4157: newVehicle { kind: edit | replace, make, model, year }; null when it says nothing. */
+function requestedVehicle(v: Raw | null): RideRequestedVehicle | null {
+  if (!v) return null;
+  const k = str(v['kind'])?.toLowerCase();
+  const kind = k === 'edit' || k === 'replace' ? k : null;
+  const label = vehicleLabel({ make: str(v['make']), model: str(v['model']), year: num(v['year']) });
+  return kind || label ? { kind, label } : null;
+}
 
 export function vehicleLabel(v: { make: string | null; model: string | null; year: number | null } | null): string | null {
   if (!v) return null;

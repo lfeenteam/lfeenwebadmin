@@ -1,0 +1,121 @@
+<div class="faq-dialog" [dir]="dir()">
+
+  <div class="faq-dialog-header">
+    <span class="title-accent"></span>
+    <h2 class="dialog-title">{{ (isEditMode ? 'd3.hostFaq.dialog.editTitle' : 'd3.hostFaq.dialog.addTitle') | translate }}</h2>
+    <button class="cancel-link" type="button" [disabled]="saving" (click)="close()">
+      {{ 'd3.faq.dialog.cancel' | translate }}
+      <i-tabler name="x" class="icon-16"></i-tabler>
+    </button>
+  </div>
+
+  <mat-dialog-content class="faq-dialog-body">
+    <form [formGroup]="form">
+
+      <!-- Question -->
+      <div class="field-section">
+        <p class="section-label">{{ 'd3.hostFaq.dialog.question' | translate }}</p>
+        <div class="bilingual-row">
+          <div class="bilingual-col">
+            <label class="lang-label" for="hfq-questionAr">{{ 'd3.faq.dialog.arabicLabel' | translate }}</label>
+            <input id="hfq-questionAr" class="faq-input" type="text" dir="auto" formControlName="questionAr" [maxlength]="questionMax"
+              [class.is-invalid]="showError('questionAr')"
+              [attr.aria-invalid]="showError('questionAr') ? 'true' : null"
+              [attr.aria-describedby]="showError('questionAr') ? 'hfq-questionAr-error' : null">
+            <div class="field-meta">
+              <span id="hfq-questionAr-error" class="field-error-msg">{{ showError('questionAr') ? fieldError('questionAr') : '' }}</span>
+              <span class="char-count" [class.is-full]="length('questionAr') >= questionMax">{{ length('questionAr') }} / {{ questionMax }}</span>
+            </div>
+          </div>
+          <div class="bilingual-col">
+            <label class="lang-label" for="hfq-questionEn">{{ 'd3.faq.dialog.englishLabel' | translate }}</label>
+            <input id="hfq-questionEn" class="faq-input" type="text" dir="auto" formControlName="questionEn" [maxlength]="questionMax"
+              [class.is-invalid]="showError('questionEn')"
+              [attr.aria-invalid]="showError('questionEn') ? 'true' : null"
+              [attr.aria-describedby]="showError('questionEn') ? 'hfq-questionEn-error' : null">
+            <div class="field-meta">
+              <span id="hfq-questionEn-error" class="field-error-msg">{{ showError('questionEn') ? fieldError('questionEn') : '' }}</span>
+              <span class="char-count" [class.is-full]="length('questionEn') >= questionMax">{{ length('questionEn') }} / {{ questionMax }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Answer (multi-line; the host app keeps the line breaks) -->
+      <div class="field-section">
+        <p class="section-label">{{ 'd3.hostFaq.dialog.answer' | translate }}</p>
+        <div class="bilingual-row">
+          <div class="bilingual-col">
+            <label class="lang-label" for="hfq-answerAr">{{ 'd3.faq.dialog.arabicLabel' | translate }}</label>
+            <textarea id="hfq-answerAr" class="faq-textarea" rows="6" dir="auto" formControlName="answerAr" [maxlength]="answerMax"
+              [class.is-invalid]="showError('answerAr')"
+              [attr.aria-invalid]="showError('answerAr') ? 'true' : null"
+              [attr.aria-describedby]="showError('answerAr') ? 'hfq-answerAr-error' : null"></textarea>
+            <div class="field-meta">
+              <span id="hfq-answerAr-error" class="field-error-msg">{{ showError('answerAr') ? fieldError('answerAr') : '' }}</span>
+              <span class="char-count" [class.is-full]="length('answerAr') >= answerMax">{{ length('answerAr') }} / {{ answerMax }}</span>
+            </div>
+          </div>
+          <div class="bilingual-col">
+            <label class="lang-label" for="hfq-answerEn">{{ 'd3.faq.dialog.englishLabel' | translate }}</label>
+            <textarea id="hfq-answerEn" class="faq-textarea" rows="6" dir="auto" formControlName="answerEn" [maxlength]="answerMax"
+              [class.is-invalid]="showError('answerEn')"
+              [attr.aria-invalid]="showError('answerEn') ? 'true' : null"
+              [attr.aria-describedby]="showError('answerEn') ? 'hfq-answerEn-error' : null"></textarea>
+            <div class="field-meta">
+              <span id="hfq-answerEn-error" class="field-error-msg">{{ showError('answerEn') ? fieldError('answerEn') : '' }}</span>
+              <span class="char-count" [class.is-full]="length('answerEn') >= answerMax">{{ length('answerEn') }} / {{ answerMax }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Order / visible -->
+      <div class="meta-row">
+        <div class="meta-col order-col">
+          <label class="meta-label" for="hfq-order">{{ 'd3.hostFaq.dialog.order' | translate }}</label>
+          <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٤» (BUG-3887) -->
+          <input id="hfq-order" class="faq-input order-input" type="text" inputmode="numeric" appNumericInput="decimal" formControlName="displayOrder"
+            [class.is-invalid]="showError('displayOrder')"
+            [attr.aria-invalid]="showError('displayOrder') ? 'true' : null"
+            [attr.aria-describedby]="showError('displayOrder') ? 'hfq-order-error' : null">
+          @if (showError('displayOrder')) {
+            <span id="hfq-order-error" class="field-error-msg">{{ fieldError('displayOrder') }}</span>
+          } @else {
+            <span class="order-hint">{{ 'd3.hostFaq.dialog.orderHint' | translate }}</span>
+          }
+        </div>
+
+        <div class="meta-col active-col">
+          <label class="meta-label">{{ 'd3.hostFaq.table.status' | translate }}</label>
+          <mat-slide-toggle formControlName="isActive" color="primary">
+            {{ (form.get('isActive')?.value ? 'd3.hostFaq.status.active' : 'd3.hostFaq.status.inactive') | translate }}
+          </mat-slide-toggle>
+        </div>
+      </div>
+
+    </form>
+  </mat-dialog-content>
+
+  @if (formError) {
+    <div class="form-error-banner" role="alert">
+      <i-tabler name="alert-circle" class="icon-18"></i-tabler>
+      <span>{{ formError }}</span>
+    </div>
+  }
+
+  <div class="faq-dialog-footer">
+    <button class="submit-btn" type="button" [disabled]="saving" (click)="save()">
+      @if (saving) {
+        <mat-spinner diameter="18" class="submit-spinner"></mat-spinner>
+        {{ 'd3.faq.dialog.saving' | translate }}
+      } @else {
+        {{ (isEditMode ? 'common.save' : 'd3.hostFaq.dialog.create') | translate }}
+      }
+    </button>
+    <button class="clear-btn" type="button" [disabled]="saving" (click)="close()">
+      {{ 'd3.faq.dialog.cancel' | translate }}
+    </button>
+  </div>
+
+</div>

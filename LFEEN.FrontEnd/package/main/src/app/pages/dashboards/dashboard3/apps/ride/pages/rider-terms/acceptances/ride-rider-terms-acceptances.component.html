@@ -45,7 +45,7 @@
           <div class="rd-card rrt-acc-strip">
             <div>
               <span>{{ 'd3.ride.riderTerms.acc.accepted' | translate: { v: d.version } }}</span>
-              <strong class="rrt-acc-total">{{ p.totalCount }}</strong>
+              <strong class="rrt-acc-total" [attr.aria-label]="p.totalCount">{{ shownTotal() }}</strong>
             </div>
             <div>
               <span>{{ 'd3.ride.riderTerms.acc.publishedLabel' | translate }}</span>
@@ -72,26 +72,57 @@
                     <th scope="col">{{ 'd3.ride.riderTerms.acc.cols.rider' | translate }}</th>
                     <th scope="col">{{ 'd3.ride.riderTerms.acc.cols.at' | translate }}</th>
                     <th scope="col">{{ 'd3.ride.riderTerms.acc.cols.platform' | translate }}</th>
-                    <th scope="col">{{ 'd3.ride.riderTerms.acc.cols.appVersion' | translate }}</th>
+                    @if (hasAppVersion()) { <th scope="col">{{ 'd3.ride.riderTerms.acc.cols.appVersion' | translate }}</th> }
                     <th scope="col">{{ 'd3.ride.riderTerms.acc.cols.ip' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  @for (a of items(); track $index) {
-                    <tr class="rrt-acc-row">
-                      <td>
-                        <span class="rs-who">
-                          <span class="rs-avatar" aria-hidden="true">{{ initials(a.riderName) }}</span>
-                          <span class="rs-who-text">
-                            <strong>{{ a.riderName || ('d3.ride.riderTerms.acc.noName' | translate) }}</strong>
+                  @if (pageLoading()) {
+                    @for (s of skeletonRows; track s) {
+                      <tr class="rrt-acc-skel" aria-hidden="true">
+                        <td><span class="rs-who"><span class="rd-skel rrt-skel-dot"></span><span class="rd-skel rrt-skel-line is-wide"></span></span></td>
+                        <td><span class="rd-skel rrt-skel-line"></span></td>
+                        <td><span class="rd-skel rrt-skel-line"></span></td>
+                        @if (hasAppVersion()) { <td><span class="rd-skel rrt-skel-line is-short"></span></td> }
+                        <td><span class="rd-skel rrt-skel-line"></span></td>
+                      </tr>
+                    }
+                  } @else {
+                    @for (a of items(); track $index) {
+                      <tr class="rrt-acc-row" [style.--i]="$index">
+                        <td>
+                          <span class="rs-who">
+                            <span class="rs-avatar rrt-acc-avatar" aria-hidden="true">{{ initial(a.riderName) }}</span>
+                            <span class="rs-who-text">
+                              <strong>{{ a.riderName || ('d3.ride.riderTerms.acc.noName' | translate) }}</strong>
+                            </span>
                           </span>
-                        </span>
-                      </td>
-                      <td><span class="rs-stack"><strong>{{ date(a.acceptedAtUtc) }}</strong><span>{{ time(a.acceptedAtUtc) }}</span></span></td>
-                      <td><span class="rdt-plat"><i-tabler name="device-mobile" class="icon-14" aria-hidden="true"></i-tabler>{{ platform(a.platform) }}</span></td>
-                      <td><span class="rdt-ltr">{{ a.appVersion || '—' }}</span></td>
-                      <td><span class="rdt-ltr">{{ a.ipAddress || '—' }}</span></td>
-                    </tr>
+                        </td>
+                        <td>
+                          <span class="rs-stack">
+                            <strong>{{ date(a.acceptedAtUtc) }}</strong>
+                            <span><span class="rrt-acc-time">{{ time(a.acceptedAtUtc) }}</span>@if (ago(a.acceptedAtUtc); as rel) { <span class="rrt-acc-ago"> · {{ rel }}</span> }</span>
+                          </span>
+                        </td>
+                        <td>
+                          @if (platform(a.platform); as name) {
+                            <span class="rdt-plat rrt-acc-plat"><i-tabler [name]="platformIcon(a.platform)" class="icon-14" aria-hidden="true"></i-tabler>{{ name }}</span>
+                          } @else {
+                            <span class="rrt-acc-muted">{{ 'd3.ride.riderTerms.acc.platformUnknown' | translate }}</span>
+                          }
+                        </td>
+                        @if (hasAppVersion()) {
+                          <td>
+                            @if (a.appVersion) { <span class="rdt-ltr">{{ a.appVersion }}</span> }
+                            @else { <span class="rrt-acc-muted">{{ 'd3.ride.riderTerms.acc.notRecorded' | translate }}</span> }
+                          </td>
+                        }
+                        <td>
+                          @if (a.ipAddress) { <span class="rrt-acc-ip">{{ a.ipAddress }}</span> }
+                          @else { <span class="rrt-acc-muted">{{ 'd3.ride.riderTerms.acc.notRecorded' | translate }}</span> }
+                        </td>
+                      </tr>
+                    }
                   }
                 </tbody>
               </table>

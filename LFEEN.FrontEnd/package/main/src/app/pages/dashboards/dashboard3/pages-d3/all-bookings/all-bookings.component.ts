@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, DestroyRef, computed, inject, OnInit } from '@angular/core';
 import { isForbiddenError, isServerResponseError } from '../../utils/transport-error.util';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
+import { readDayRangeParams } from '../../utils/date-param.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -381,8 +382,11 @@ export class AllBookingsComponent implements OnInit {
 
     // A shared / hand-edited link can carry a longer ?q= than the box allows (BUG-3634).
     this.searchQuery = clampSearch(qp.get('q'));
-    this.checkInDate = qp.get('checkIn') ?? '';
-    this.checkOutDate = qp.get('checkOut') ?? '';
+    // An invalid day is dropped (and leaves the URL on the first reload) and a reversed
+    // range is swapped, else the API answers 400 and Retry can't get past it (BUG-5272).
+    const dates = readDayRangeParams(qp.get('checkIn'), qp.get('checkOut'));
+    this.checkInDate = dates.from;
+    this.checkOutDate = dates.to;
 
     const status = qp.get('status');
     if (status && this.statusOptions.some(o => o.value === status)) {

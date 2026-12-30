@@ -15,7 +15,9 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AccountService } from '../../services/account.service';
-import { Account, AccountSanctionFilter } from '../../interfaces/account.model';
+import {
+  Account, AccountEnvironmentFilter, AccountSanctionFilter, DEFAULT_ACCOUNT_ENVIRONMENT, parseAccountEnvironment,
+} from '../../interfaces/account.model';
 import { SanctionBadgesComponent } from 'src/app/components/dashboard3/sanctions/sanction-badges/sanction-badges.component';
 import { SanctionSelectComponent } from 'src/app/components/dashboard3/sanctions/sanction-select/sanction-select.component';
 import { StatItem } from '../../interfaces/stats.model';
@@ -112,6 +114,7 @@ export class AccountManagementComponent implements OnInit {
       this.newestFirst = this.accountService.newestFirst();
       // The service may reset an invalid filter on its own (ACCOUNT_FILTER_SANCTION_INVALID).
       this.sanctionFilter = this.accountService.sanctionFilter();
+      this.environmentFilter = this.accountService.environmentFilter();
       this.pageNumbers = Array.from({ length: this.totalPages }, (_, i) => i + 1);
 
       const s = this.accountService.accountStats();
@@ -135,10 +138,11 @@ export class AccountManagementComponent implements OnInit {
       this.cdr.markForCheck();
     });
 
-    // BUG-3952: the status tab and page are written to the URL whenever they change.
+    // BUG-3952: the status tab and page are written to the URL whenever they change (TAS-4139: and the environment).
     effect(() => {
       this.accountService.activeTab();
       this.accountService.currentPage();
+      this.accountService.environmentFilter();
       untracked(() => this.syncUrl());
     });
 
@@ -161,6 +165,8 @@ export class AccountManagementComponent implements OnInit {
    * BUG-3952: ?tab= (all | active | under_review | rejected | disabled | profile-changes) and
    * ?page= open on that tab and page. Without either, the tab and page the service kept
    * (coming back from an account's review) stay — and are written to the URL.
+   * TAS-4139: ?env= (demo | all) opens on that environment; without it the kept one stays
+   * (production at first). An unknown value falls back to production.
    * Returns whether the service state changed.
    */
   private applyUrl(q: ParamMap): boolean {
@@ -169,12 +175,20 @@ export class AccountManagementComponent implements OnInit {
       this.activeTab = 'profile_changes';
       return false;
     }
-    if (!q.has('tab') && !q.has('page')) return false;
+    let changed = false;
+    // Before the tab and page: changing the environment goes back to page 1.
+    if (q.has('env')) {
+      const env = parseAccountEnvironment(q.get('env'));
+      if (env !== this.accountService.environmentFilter()) {
+        this.accountService.setEnvironmentFilter(env);
+        changed = true;
+      }
+    }
+    if (!q.has('tab') && !q.has('page')) return changed;
     const tab = ACCOUNT_URL_TABS.find(x => x === t) ?? 'all';
     const n = Number(q.get('page'));
     const page = Number.isInteger(n) && n >= 1 ? n : 1;
     this.activeTab = tab;
-    let changed = false;
     if (tab !== this.accountService.activeTab()) {
       this.accountService.setTab(tab);
       changed = true;
@@ -192,11 +206,13 @@ export class AccountManagementComponent implements OnInit {
     const page = this.accountService.currentPage();
     const wantTab = this.isProfileChangesTab ? 'profile-changes' : serviceTab === 'all' ? null : serviceTab;
     const wantPage = !this.isProfileChangesTab && page > 1 ? String(page) : null;
+    const env = this.accountService.environmentFilter();
+    const wantEnv = !this.isProfileChangesTab && env !== DEFAULT_ACCOUNT_ENVIRONMENT ? env : null;
     const q = this.route.snapshot.queryParamMap;
-    if (q.get('tab') === wantTab && q.get('page') === wantPage) return;
+    if (q.get('tab') === wantTab && q.get('page') === wantPage && q.get('env') === wantEnv) return;
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { tab: wantTab, page: wantPage },
+      queryParams: { tab: wantTab, page: wantPage, env: wantEnv },
       queryParamsHandling: 'merge',
       replaceUrl: true
     });
@@ -268,6 +284,28 @@ export class AccountManagementComponent implements OnInit {
     this.accountService.setSanctionFilter(value);
   }
 
+  // ── TAS-4139: production / demo / all ──────────────────────────────────
+
+  environmentFilter: AccountEnvironmentFilter = this.accountService.environmentFilter();
+
+  readonly environmentFilters: { value: AccountEnvironmentFilter; label: string }[] = [
+    { value: 'production', label: 'd3.accountManagement.environment.production' },
+    { value: 'demo',       label: 'd3.accountManagement.environment.demo' },
+    { value: 'all',        label: 'd3.accountManagement.environment.all' },
+  ];
+
+  /** Dark border only off the default (production), like the other filters when set. */
+  get environmentChanged(): boolean {
+    return this.environmentFilter !== DEFAULT_ACCOUNT_ENVIRONMENT;
+  }
+
+  onEnvironmentChange(value: string): void {
+    const env = parseAccountEnvironment(value);
+    this.environmentFilter = env;
+    this.accountService.setEnvironmentFilter(env);
+  }
+
+  // The environment is the scope of the page, not a search filter: "clear" leaves it as is.
   clearFilters(): void {
     this.onSearchChange('');
     if (this.sanctionFilter) this.onSanctionFilterChange('');

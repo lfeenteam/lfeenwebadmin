@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, NgZone, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -11,7 +11,6 @@ import {
 import { RideDriverTermsApi } from '../../../services/ride-driver-terms.service';
 import { RideDriverTermsPageStatus, driverTermsPageStatus, parseRideDriverTermsError } from '../../../utils/ride-driver-terms-errors';
 import { shortRef } from '../../../utils/ride-safety-normalize';
-import { rideSafetyInitials } from '../../safety/ride-safety-format';
 import { currentTermsVersion, readTermsVersion, termsBaseUrl, termsDate, termsPercent, termsState, termsTime, termsTitle } from '../ride-driver-terms-format';
 
 /** ?page= as a whole number ≥ 1 (anything else is page 1). */
@@ -54,7 +53,59 @@ export class RideDriverTermsAcceptancesComponent implements OnInit {
     return d ? termsPercent(d.approvedDriversCount - d.notAcceptedCount, d.approvedDriversCount) : 0;
   });
 
+  /** The app version column shows only when some captain on this page has one. */
+  readonly hasAppVersion = computed(() => this.items().some((a) => !!a.appVersion));
+  /** Another page is on its way: grey rows stand in for the table. */
+  readonly pageLoading = computed(() => this.status() === 'loading' && !!this.data());
+  readonly skeletonRows = Array.from({ length: 5 }, (_, i) => i);
+
+  /**
+   * The numbers on top (ring, not accepted yet, accepted) count up together when a version's
+   * numbers arrive: one 0 → 1 factor, so they always agree. Straight there with reduced motion.
+   */
+  readonly countFactor = signal(1);
+  private countFrame: number | null = null;
+  private countedFor: number | null = null;
+  private readonly zone = inject(NgZone);
+  private readonly countUp = effect(() => {
+    const d = this.detail();
+    const has = !!this.data();
+    untracked(() => {
+      if (!d || !has || this.countedFor === d.version) return;
+      this.countedFor = d.version;
+      this.animateCount();
+    });
+  });
+
   private loadSub: Subscription | null = null;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.countFrame !== null) cancelAnimationFrame(this.countFrame);
+    });
+  }
+
+  /** A number shown on top, at the current point of the count-up. */
+  shown(n: number): number {
+    return Math.round(n * this.countFactor());
+  }
+
+  private animateCount(): void {
+    if (this.countFrame !== null) cancelAnimationFrame(this.countFrame);
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || typeof requestAnimationFrame !== 'function') {
+      this.countFactor.set(1);
+      return;
+    }
+    this.countFactor.set(0);
+    const t0 = Date.now();
+    const step = () => {
+      const p = Math.min(1, (Date.now() - t0) / 800);
+      this.zone.run(() => this.countFactor.set(1 - Math.pow(1 - p, 3)));
+      this.countFrame = p < 1 ? requestAnimationFrame(step) : null;
+    };
+    this.zone.runOutsideAngular(() => (this.countFrame = requestAnimationFrame(step)));
+  }
 
   ngOnInit(): void {
     combineLatest([this.route.paramMap, this.route.queryParamMap])
@@ -131,18 +182,36 @@ export class RideDriverTermsAcceptancesComponent implements OnInit {
     return d ? termsState(d, this.currentVersion()) : 'draft';
   }
 
-  initials(name: string | null): string {
-    return rideSafetyInitials(name);
+  /** One letter in a grey circle (as on the rider terms page); "?" without a name. */
+  initial(name: string | null): string {
+    return (name ?? '').trim().charAt(0) || '?';
   }
 
   ref(id: string): string {
     return shortRef(id);
   }
 
-  platform(p: string | null): string {
+  /** The platform's name; null when it wasn't recorded (the page says so in words). */
+  platform(p: string | null): string | null {
     if (p === 'ios') return 'iOS';
     if (p === 'android') return 'Android';
-    return p ?? '—';
+    return p?.trim() || null;
+  }
+
+  platformIcon(p: string | null): string {
+    return p === 'ios' ? 'brand-apple' : p === 'android' ? 'brand-android' : 'device-mobile';
+  }
+
+  /** "yesterday", "3 days ago"… in the page's language, under the date. */
+  ago(utc: string | null): string {
+    const t = utc ? Date.parse(utc) : NaN;
+    if (!Number.isFinite(t)) return '';
+    const minutes = Math.round((t - Date.now()) / 60_000);
+    const rtf = new Intl.RelativeTimeFormat(this.translate.currentLang === 'en' ? 'en' : 'ar-u-nu-latn', { numeric: 'auto' });
+    if (Math.abs(minutes) < 60) return rtf.format(minutes, 'minute');
+    const hours = Math.round(minutes / 60);
+    if (Math.abs(hours) < 24) return rtf.format(hours, 'hour');
+    return rtf.format(Math.round(hours / 24), 'day');
   }
 
   date(utc: string | null): string {

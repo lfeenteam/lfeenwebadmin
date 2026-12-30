@@ -43,28 +43,20 @@ export interface RideCityFeatures {
 }
 
 /**
- * How the launch-flags rows were written, so a save sends the same shape back:
- * - fields: one boolean field per method (cashEnabled, allowCard, …);
- * - list: an array of allowed method names on the row (allowedPaymentMethods: ['Cash', …]);
- * - flags: one row per (zone, flag key) with an enabled boolean.
+ * One launch-flags row (Ride RideLaunchFlagDto, relay answers a bare array). Zone, category and
+ * payment method are three independent scopes; null = every value of that scope. Ride decides a
+ * (zone, category, method) request with the most specific matching rows; a tie goes to closed; no
+ * matching row = open (TAS-3726, Alaa 30/12). isPilot is information only.
  */
-export type RideLaunchFlagsShape =
-  | { kind: 'fields'; fields: Partial<Record<RidePaymentKey, string>> }
-  | { kind: 'list'; field: string; names: Partial<Record<RidePaymentKey, string>> }
-  | { kind: 'flags'; keyField: string; enabledField: string; keys: Partial<Record<RidePaymentKey, string>> };
-
-/** One city's payment methods (zoneCode null = a platform-wide row, when Ride sends one). */
-export interface RideZonePaymentRow extends RideLaunchStamp {
+export interface RideLaunchFlagRow extends RideLaunchStamp {
+  flagId: string | null;
   zoneCode: string | null;
-  values: RidePayments;
+  categoryKey: string | null;
+  paymentMethod: RidePaymentKey | null;
+  isEnabled: boolean;
+  isPilot: boolean;
 }
 
 export interface RideLaunchFlags {
-  platform: RideZonePaymentRow | null;
-  rows: RideZonePaymentRow[];
-  /** The methods the API names, so they can be read and saved; a method it never names isn't shown. */
-  methods: RidePaymentKey[];
-  shape: RideLaunchFlagsShape;
-  /** false = Lfeen Payments isn't set up (cards can't be offered); null = the API doesn't say. */
-  cardAvailable: boolean | null;
+  rows: RideLaunchFlagRow[];
 }

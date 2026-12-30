@@ -1116,7 +1116,7 @@
     }
     <div class="rd-dialog-actions">
       <button type="button" class="rd-btn rd-btn-ghost" (click)="closeConfirm()" [disabled]="busy()">{{ 'd3.ride.drivers.cancel' | translate }}</button>
-      <button type="button" class="rd-btn" (click)="submitConfirm()" [disabled]="busy()">
+      <button type="button" class="rd-btn rdr-confirm-go" (click)="submitConfirm()" [disabled]="busy()">
         @if (busy()) { <span class="rd-spinner" aria-hidden="true"></span> }
         {{ confirmCopy(cd.action) + '.cta' | translate }}
       </button>

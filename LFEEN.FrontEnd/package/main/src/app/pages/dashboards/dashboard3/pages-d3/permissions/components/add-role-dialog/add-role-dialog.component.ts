@@ -2,7 +2,7 @@ import { Component, Inject, ChangeDetectorRef, OnInit, inject } from '@angular/c
 import { CommonModule } from '@angular/common';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -11,6 +11,7 @@ import { LoginService } from '../../../../services/login/login.service';
 import { DepartmentRole, RolePayload } from '../../../../interfaces/department.model';
 import { actionErrorMessage } from '../../../../utils/api-error.util';
 import { applyRoleNameServerError, RoleNameField } from '../../../../utils/role-error.util';
+import { roleNameValidators, trimRoleText } from '../../../../utils/role-name.validators';
 import {
   GRANT_CROSS_DOMAIN_PERMISSION, apiFieldMessage, readAllowsBothDomains
 } from '../../../../utils/permission-domain.util';
@@ -69,11 +70,11 @@ export class AddRoleDialogComponent implements OnInit {
     this.roleForm = this.fb.group({
       nameAr: [
         r?.nameAr || (lang === 'ar' ? r?.name : '') || '',
-        lang === 'ar' ? [Validators.required, Validators.minLength(2)] : []
+        lang === 'ar' ? roleNameValidators() : [] // BUG-5270: spaces only = required
       ],
       nameEn: [
         r?.nameEn || (lang === 'en' ? r?.name : '') || '',
-        lang === 'en' ? [Validators.required, Validators.minLength(2)] : []
+        lang === 'en' ? roleNameValidators() : []
       ],
       descriptionAr: [r?.descriptionAr || (lang === 'ar' ? r?.description : '') || ''],
       descriptionEn: [r?.descriptionEn || (lang === 'en' ? r?.description : '') || ''],
@@ -246,7 +247,15 @@ export class AddRoleDialogComponent implements OnInit {
     if (this.isSubmitting) return;
     this.isSubmitting = true;
     this.crossDomainError = null;
-    const v = this.roleForm.value;
+    // BUG-5270: names and descriptions without the spaces around them — in the request and in the
+    // row handed back to the table.
+    const v = {
+      ...this.roleForm.value,
+      nameAr: trimRoleText(this.roleForm.value.nameAr),
+      nameEn: trimRoleText(this.roleForm.value.nameEn),
+      descriptionAr: trimRoleText(this.roleForm.value.descriptionAr),
+      descriptionEn: trimRoleText(this.roleForm.value.descriptionEn)
+    };
     const allowsBothDomains = this.allowsBothForPayload();
 
     const payload: RolePayload = {

@@ -398,6 +398,8 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
       options: this.service.parseHubOptions(event.optionsJson),
       attachment: event.attachment,
       createdAt: event.createdAt,
+      kind: event.kind,
+      eventType: event.eventType,
     });
 
     this.appendMessage(message);
@@ -642,6 +644,22 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
     return this.translate.currentLang === 'en'
       ? message.contentEn ?? message.content
       : message.content;
+  }
+
+  /** BUG-4464: the core's event text speaks to the client ("أنهيت المحادثة"), so known events
+   * get a staff-facing line. Events that name the agent (joined / left) and unknown types keep
+   * the core's own text, since it carries the name. Literal keys so the i18n check sees them. */
+  private static readonly EVENT_TEXT_KEYS: Record<string, string> = {
+    EscalatedToAgent: 'd3.complaints.chat.events.escalatedToAgent',
+    ConversationResolved: 'd3.complaints.chat.events.conversationResolved',
+    ConversationEndedByClient: 'd3.complaints.chat.events.conversationEndedByClient',
+    ConversationClosedByAgent: 'd3.complaints.chat.events.conversationClosedByAgent',
+    RatingRequested: 'd3.complaints.chat.events.ratingRequested',
+  };
+
+  displayEventText(message: ChatMessage): string {
+    const key = message.eventType ? ComplaintChatComponent.EVENT_TEXT_KEYS[message.eventType] : undefined;
+    return key ? this.translate.instant(key) : this.displayMessageContent(message);
   }
 
   displayMessageTime(message: ChatMessage): string {

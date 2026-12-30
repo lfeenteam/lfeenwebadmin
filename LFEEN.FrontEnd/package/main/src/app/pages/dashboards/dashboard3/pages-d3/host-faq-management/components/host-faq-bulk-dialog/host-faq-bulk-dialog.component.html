@@ -1,0 +1,212 @@
+<div class="faq-dialog hfb" [dir]="dir()">
+
+  <div class="faq-dialog-header">
+    <span class="title-accent"></span>
+    <h2 class="dialog-title">{{ 'd3.hostFaq.bulk.title' | translate }}</h2>
+    <button class="cancel-link" type="button" [disabled]="!!busy()" (click)="close()">
+      {{ 'd3.faq.dialog.cancel' | translate }}
+      <i-tabler name="x" class="icon-16"></i-tabler>
+    </button>
+  </div>
+
+  <mat-dialog-content class="faq-dialog-body">
+
+    <!-- 1. File -->
+    <section class="field-section">
+      <p class="section-label">{{ 'd3.hostFaq.bulk.step1' | translate }}</p>
+      <p class="hfb-hint">{{ 'd3.hostFaq.bulk.fileHint' | translate: { max: maxItems } }}</p>
+
+      <input id="hfb-file" class="hfb-file-input" type="file" accept=".json,application/json"
+        [disabled]="!!busy()" (change)="onFileChange($event)">
+      <label for="hfb-file" class="hfb-file" [class.is-disabled]="!!busy()" [class.has-file]="hasFile()">
+        <span class="hfb-file-icon"><i-tabler [name]="hasFile() ? 'file-check' : 'file-upload'" class="icon-20"></i-tabler></span>
+        <span class="hfb-file-text">
+          <span class="hfb-file-name" dir="auto">{{ fileName() || ('d3.hostFaq.bulk.chooseFile' | translate) }}</span>
+          @if (hasFile()) {
+            <span class="hfb-file-meta">
+              {{ 'd3.hostFaq.bulk.fileItems' | translate }} <b>{{ itemCount() }}</b>
+              @if (deleteIdCount()) {
+                · {{ 'd3.hostFaq.bulk.fileDeleteIds' | translate }} <b>{{ deleteIdCount() }}</b>
+              }
+              · {{ (versionFromFile() ? 'd3.hostFaq.bulk.versionFromFile' : 'd3.hostFaq.bulk.versionFromExport') | translate }}
+            </span>
+          }
+        </span>
+        <span class="hfb-file-action">{{ (fileName() ? 'd3.hostFaq.bulk.changeFile' : 'd3.hostFaq.bulk.browse') | translate }}</span>
+      </label>
+
+      @if (localProblem(); as p) {
+        <div class="hfb-alert hfb-alert-error" role="alert">
+          <i-tabler name="alert-circle" class="icon-18"></i-tabler>
+          <span>{{ problemKey(p) | translate: { max: maxItems } }}</span>
+        </div>
+      }
+    </section>
+
+    <!-- 2. Mode -->
+    <section class="field-section">
+      <p class="section-label" id="hfb-mode-label">{{ 'd3.hostFaq.bulk.step2' | translate }}</p>
+      <div class="hfb-modes" role="radiogroup" aria-labelledby="hfb-mode-label">
+        <label class="hfb-mode" [class.is-selected]="mode() === 'merge'">
+          <input type="radio" name="hfb-mode" value="merge" [checked]="mode() === 'merge'" [disabled]="!!busy()" (change)="setMode('merge')">
+          <span class="hfb-mode-title"><i-tabler name="git-merge" class="icon-18"></i-tabler>{{ 'd3.hostFaq.bulk.mode.merge' | translate }}</span>
+          <span class="hfb-mode-desc">{{ 'd3.hostFaq.bulk.mode.mergeDesc' | translate }}</span>
+        </label>
+        <label class="hfb-mode hfb-mode-danger" [class.is-selected]="mode() === 'replace'">
+          <input type="radio" name="hfb-mode" value="replace" [checked]="mode() === 'replace'" [disabled]="!!busy()" (change)="setMode('replace')">
+          <span class="hfb-mode-title"><i-tabler name="replace" class="icon-18"></i-tabler>{{ 'd3.hostFaq.bulk.mode.replace' | translate }}</span>
+          <span class="hfb-mode-desc">{{ 'd3.hostFaq.bulk.mode.replaceDesc' | translate }}</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Server errors (nothing was saved) -->
+    @if (serverError(); as e) {
+      @if (e.kind === 'stale') {
+        <div class="hfb-alert hfb-alert-warn" role="alert">
+          <i-tabler name="refresh-alert" class="icon-18"></i-tabler>
+          <div class="hfb-alert-body">
+            <b>{{ 'd3.hostFaq.bulk.stale.title' | translate }}</b>
+            <span>{{ 'd3.hostFaq.bulk.stale.desc' | translate }}</span>
+            <button class="hfb-inline-btn" type="button" [disabled]="!!busy()" (click)="exportAgain()">
+              <i-tabler name="download" class="icon-16"></i-tabler>{{ 'd3.hostFaq.bulk.stale.export' | translate }}
+            </button>
+          </div>
+        </div>
+      } @else {
+        <div class="hfb-alert hfb-alert-error" role="alert">
+          <i-tabler name="alert-circle" class="icon-18"></i-tabler>
+          <div class="hfb-alert-body">
+            <b>{{ 'd3.hostFaq.bulk.invalid.title' | translate }}</b>
+            @if (e.message) { <span>{{ e.message }}</span> }
+            @if (e.errors.length) {
+              <ul class="hfb-errors" dir="ltr">
+                @for (line of e.errors; track $index) { <li>{{ line }}</li> }
+              </ul>
+            }
+          </div>
+        </div>
+      }
+    }
+
+    @if (reexported()) {
+      <div class="hfb-alert hfb-alert-info" role="status">
+        <i-tabler name="circle-check" class="icon-18"></i-tabler>
+        <span>{{ 'd3.hostFaq.bulk.stale.done' | translate }}</span>
+      </div>
+    }
+
+    @if (otherError(); as msg) {
+      <div class="hfb-alert hfb-alert-error" role="alert">
+        <i-tabler name="alert-circle" class="icon-18"></i-tabler>
+        <span>{{ msg }}</span>
+      </div>
+    }
+
+    <!-- 3. Preview (dryRun: true — nothing saved yet) -->
+    @if (preview(); as p) {
+      <section class="field-section" aria-live="polite">
+        <p class="section-label">{{ 'd3.hostFaq.bulk.step3' | translate }}</p>
+        <p class="hfb-hint">{{ 'd3.hostFaq.bulk.previewHint' | translate }}</p>
+
+        <div class="hfb-tiles">
+          <div class="hfb-tile hfb-tile-add"><span class="hfb-tile-num">{{ p.createdCount }}</span><span>{{ 'd3.hostFaq.bulk.tiles.created' | translate }}</span></div>
+          <div class="hfb-tile hfb-tile-edit"><span class="hfb-tile-num">{{ p.updatedCount }}</span><span>{{ 'd3.hostFaq.bulk.tiles.updated' | translate }}</span></div>
+          <div class="hfb-tile hfb-tile-del"><span class="hfb-tile-num">{{ p.deletedCount }}</span><span>{{ 'd3.hostFaq.bulk.tiles.deleted' | translate }}</span></div>
+          @if (p.unchangedCount !== null) {
+            <div class="hfb-tile"><span class="hfb-tile-num">{{ p.unchangedCount }}</span><span>{{ 'd3.hostFaq.bulk.tiles.unchanged' | translate }}</span></div>
+          }
+        </div>
+
+        @if (p.totalAfter !== null) {
+          <p class="hfb-after">
+            {{ 'd3.hostFaq.bulk.totalAfter' | translate }} <b>{{ p.totalAfter }}</b>
+            @if (p.activeAfter !== null) { · {{ 'd3.hostFaq.bulk.activeAfter' | translate }} <b>{{ p.activeAfter }}</b> }
+          </p>
+        }
+
+        @if (emptyPreview()) {
+          <div class="hfb-alert hfb-alert-info" role="status">
+            <i-tabler name="info-circle" class="icon-18"></i-tabler>
+            <span>{{ 'd3.hostFaq.bulk.nothingToChange' | translate }}</span>
+          </div>
+        }
+
+        @if (p.created.length) {
+          <details class="hfb-list">
+            <summary>{{ 'd3.hostFaq.bulk.lists.created' | translate }} ({{ p.created.length }})</summary>
+            <ul>@for (e of p.created; track $index) { <li dir="auto">{{ entryLabel(e) }}</li> }</ul>
+          </details>
+        }
+        @if (p.updated.length) {
+          <details class="hfb-list" open>
+            <summary>{{ 'd3.hostFaq.bulk.lists.updated' | translate }} ({{ p.updated.length }})</summary>
+            <ul>
+              @for (e of p.updated; track $index) {
+                <li>
+                  <span dir="auto">{{ entryLabel(e) }}</span>
+                  @if (e.fields.length) {
+                    <span class="hfb-fields">
+                      @for (f of e.fields; track f) { <span class="hfb-field">{{ fieldLabel(f) }}</span> }
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+          </details>
+        }
+        @if (p.deleted.length) {
+          <details class="hfb-list hfb-list-del" open>
+            <summary>{{ 'd3.hostFaq.bulk.lists.deleted' | translate }} ({{ p.deleted.length }})</summary>
+            <ul>@for (e of p.deleted; track $index) { <li dir="auto">{{ entryLabel(e) }}</li> }</ul>
+          </details>
+        }
+
+        <!-- Replace: explicit warning before anything is deleted -->
+        @if (mode() === 'replace' && !emptyPreview()) {
+          <div class="hfb-alert hfb-alert-danger" role="alert">
+            <i-tabler name="alert-triangle" class="icon-18"></i-tabler>
+            <div class="hfb-alert-body">
+              <b>{{ 'd3.hostFaq.bulk.replaceWarn.title' | translate }}</b>
+              <span>{{ 'd3.hostFaq.bulk.replaceWarn.desc' | translate: { deleted: p.deletedCount } }}</span>
+              <mat-checkbox class="hfb-ack" [checked]="replaceAck()" (change)="onReplaceAckChange($event.checked)"
+                [attr.aria-describedby]="replaceAckMissing() ? 'hfb-ack-error' : null">
+                {{ 'd3.hostFaq.bulk.replaceWarn.ack' | translate }}
+              </mat-checkbox>
+              @if (replaceAckMissing()) {
+                <span id="hfb-ack-error" class="field-error-msg" role="alert">{{ 'd3.hostFaq.bulk.replaceWarn.ackRequired' | translate }}</span>
+              }
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+  </mat-dialog-content>
+
+  <div class="faq-dialog-footer">
+    @if (preview() && !emptyPreview()) {
+      <button class="submit-btn" type="button" [class.hfb-danger-btn]="mode() === 'replace'" [disabled]="!canApply()" (click)="apply()">
+        @if (busy() === 'apply') {
+          <mat-spinner diameter="18" class="submit-spinner"></mat-spinner>
+          {{ 'd3.faq.dialog.saving' | translate }}
+        } @else {
+          {{ (mode() === 'replace' ? 'd3.hostFaq.bulk.applyReplace' : 'd3.hostFaq.bulk.applyMerge') | translate }}
+        }
+      </button>
+    } @else {
+      <button class="submit-btn" type="button" [disabled]="!canPreview()" (click)="runPreview()">
+        @if (busy() === 'preview') {
+          <mat-spinner diameter="18" class="submit-spinner"></mat-spinner>
+          {{ 'd3.hostFaq.bulk.previewing' | translate }}
+        } @else {
+          {{ 'd3.hostFaq.bulk.preview' | translate }}
+        }
+      </button>
+    }
+    <button class="clear-btn" type="button" [disabled]="!!busy()" (click)="close()">
+      {{ 'd3.faq.dialog.cancel' | translate }}
+    </button>
+  </div>
+
+</div>

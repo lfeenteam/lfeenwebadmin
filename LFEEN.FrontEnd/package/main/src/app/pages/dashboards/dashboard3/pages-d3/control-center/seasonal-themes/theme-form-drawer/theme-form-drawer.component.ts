@@ -1,4 +1,4 @@
-import { Component, DestroyRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, SimpleChanges, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, SimpleChanges, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
@@ -31,6 +31,15 @@ const BANNER_URL_PATTERN = /^https?:\/\/\S+$/i;
 type DateField = 'startDate' | 'endDate';
 type FieldName = 'nameAr' | 'key' | 'startDate' | 'endDate' | 'primaryColor' | 'secondaryColor' | 'bannerUrl';
 
+/**
+ * BUG-5281: a name made only of spaces counts as missing (values() would send it as ""). Reported
+ * as `required`, so the field shows the usual «هذا الحقل مطلوب» with no template change.
+ */
+function notBlank(control: AbstractControl): ValidationErrors | null {
+  const v = control.value;
+  return typeof v === 'string' && v.length > 0 && !v.trim() ? { required: true } : null;
+}
+
 /** Both days are inclusive, so the end may equal the start but not precede it. */
 function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
   const { startDate, endDate } = group.value as { startDate: string; endDate: string };
@@ -55,6 +64,8 @@ export class ThemeFormDrawerComponent implements OnChanges, OnDestroy {
   private toastr = inject(ToastrService);
   private fb = inject(FormBuilder);
   private service = inject(ControlCenterService);
+  private host = inject(ElementRef);
+  private cdr = inject(ChangeDetectorRef);
 
   @Input() open = false;
   @Input() themeId: string | null = null;
@@ -86,7 +97,7 @@ export class ThemeFormDrawerComponent implements OnChanges, OnDestroy {
   ];
 
   readonly form = this.fb.nonNullable.group({
-    nameAr: ['', [Validators.required, Validators.maxLength(200)]],
+    nameAr: ['', [Validators.required, notBlank, Validators.maxLength(200)]],
     key: ['', [Validators.required, Validators.pattern(KEY_PATTERN)]],
     app: this.fb.nonNullable.control<ThemeTargetApp>('Client'),
     startDate: ['', Validators.required],
@@ -257,6 +268,7 @@ export class ThemeFormDrawerComponent implements OnChanges, OnDestroy {
     if (this.saving || this.loading) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.focusFirstInvalid();
       return;
     }
 
@@ -287,6 +299,21 @@ export class ThemeFormDrawerComponent implements OnChanges, OnDestroy {
         if (parsed.status === 403 || parsed.status >= 500 || !parsed.status) this.toastr.error(parsed.message);
       },
     });
+  }
+
+  /**
+   * BUG-5281: after a rejected save, move focus to the first wrong field so its label and message
+   * are read out. The marks are rendered first; a colour field's mark is on its wrapper, so the
+   * input inside it is focused.
+   */
+  private focusFirstInvalid(): void {
+    this.cdr.detectChanges();
+    const mark = (this.host.nativeElement as HTMLElement).querySelector<HTMLElement>('#theme-form .is-invalid');
+    if (!mark) return;
+    const target = mark.matches('input, button, textarea, select')
+      ? mark
+      : mark.querySelector<HTMLElement>('input, button, textarea, select');
+    target?.focus();
   }
 
   private values() {

@@ -4,8 +4,8 @@ import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
-import { BehaviorSubject, of, throwError } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { BehaviorSubject, of, throwError, timer } from 'rxjs';
+import { map, switchMap } from 'rxjs/operators';
 import { LoginService } from '../../../../../services/login/login.service';
 import { RideDriversApi, RideDriversLocalService, RideDriversQueue } from '../../../services/ride-drivers.service';
 import { RideDriverReviewComponent } from './ride-driver-review.component';
@@ -902,6 +902,93 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
       expect(component.dialogError()).toBeTruthy();
       expect(component.confirmDialog()).not.toBeNull();
       expect(component.cars().length).toBe(3);
+      flush();
+    }));
+  });
+
+  describe('focus and Esc after a failed decision (BUG-5263)', () => {
+    const fail500 = () => timer(100).pipe(switchMap(() => throwError(() => new HttpErrorResponse({ status: 500, error: { message: 'QA mock' } }))));
+    const escFrom = (target: EventTarget) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    const dialog = () => doc().querySelector<HTMLElement>('.rd-dialog');
+
+    /** Sends the request, drops focus on <body> like the disabled button does, then lets it fail. */
+    function submitAndFail(submit: HTMLElement) {
+      submit.focus();
+      submit.click();
+      fixture.detectChanges();
+      expect(component.busy()).toBeTrue();
+      (doc().activeElement as HTMLElement | null)?.blur();
+      expect(doc().activeElement).toBe(doc().body);
+      tick(100);
+      fixture.detectChanges();
+      expect(component.busy()).toBeFalse();
+      expect(component.dialogError()).toBe('QA mock');
+    }
+
+    it('suspend: focus goes back to the reason field and Esc closes the dialog', fakeAsync(() => {
+      setup('d-1006');
+      spyOn(api, 'suspend').and.returnValue(fail500());
+      component.openReason('suspend');
+      component.onReasonInput('سبب اختبار QA');
+      fixture.detectChanges();
+      submitAndFail(dialog()!.querySelector<HTMLElement>('button[type="submit"]')!);
+      expect(doc().activeElement?.id).toBe('rdr-reason');
+      expect(component.reasonDialog()).not.toBeNull();
+      escFrom(doc().activeElement!);
+      fixture.detectChanges();
+      expect(component.reasonDialog()).toBeNull();
+      flush();
+    }));
+
+    it('reject a renewal: Esc closes it even if focus is still on <body>', fakeAsync(() => {
+      setup('d-1001');
+      spyOn(api, 'rejectRenewal').and.returnValue(fail500());
+      component.openReason('rejectRenewal', 'vehicle_insurance');
+      component.onReasonInput('سبب اختبار QA');
+      fixture.detectChanges();
+      submitAndFail(dialog()!.querySelector<HTMLElement>('button[type="submit"]')!);
+      (doc().activeElement as HTMLElement | null)?.blur();
+      escFrom(doc().body);
+      fixture.detectChanges();
+      expect(component.reasonDialog()).toBeNull();
+      flush();
+    }));
+
+    it('confirm: focus goes back to the confirm button and Esc closes the dialog', fakeAsync(() => {
+      setup('d-1001');
+      spyOn(api, 'approve').and.returnValue(fail500());
+      component.openConfirm('approve');
+      fixture.detectChanges();
+      submitAndFail(dialog()!.querySelector<HTMLElement>('.rdr-confirm-go')!);
+      expect(doc().activeElement?.classList.contains('rdr-confirm-go')).toBeTrue();
+      escFrom(doc().activeElement!);
+      fixture.detectChanges();
+      expect(component.confirmDialog()).toBeNull();
+      flush();
+    }));
+
+    it('Esc does not close the dialog while the request is running', fakeAsync(() => {
+      setup('d-1006');
+      spyOn(api, 'suspend').and.returnValue(fail500());
+      component.openReason('suspend');
+      component.onReasonInput('سبب');
+      component.submitReason();
+      fixture.detectChanges();
+      escFrom(doc().body);
+      expect(component.reasonDialog()).not.toBeNull();
+      tick(100);
+      fixture.detectChanges();
+      flush();
+    }));
+
+    it('Esc inside the dialog closes it once (no double close from the page listener)', fakeAsync(() => {
+      setup('d-1006');
+      component.openReason('suspend');
+      fixture.detectChanges();
+      const close = spyOn(component, 'closeReason').and.callThrough();
+      escFrom(doc().querySelector('#rdr-reason')!);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(component.reasonDialog()).toBeNull();
       flush();
     }));
   });

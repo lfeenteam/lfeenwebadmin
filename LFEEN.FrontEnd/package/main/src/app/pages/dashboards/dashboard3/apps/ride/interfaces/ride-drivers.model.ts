@@ -263,6 +263,21 @@ export interface RideDriverListItem {
   availability: RideDriverAvailability | null;
   rating: number | null;
   tripCount: number | null;
+  /**
+   * TAS-4157 (asked of the backend; absent until it sends them): when the request itself was sent
+   * (statusChangedAtUtc is the captain's own change — for an approved captain, his approval),
+   * the document sent for renewal, why a request was sent back, and the car asked for.
+   */
+  requestSubmittedAtUtc?: string | null;
+  renewalDocType?: string | null;
+  returnReason?: string | null;
+  newVehicle?: RideRequestedVehicle | null;
+}
+
+/** TAS-4157: the car a vehicle request asks for (edit the current one, or replace it). */
+export interface RideRequestedVehicle {
+  kind: 'edit' | 'replace' | null;
+  label: string | null;
 }
 
 /** TAS-3849: documentsStatus, and the list's `documents` filter. */

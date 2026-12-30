@@ -86,6 +86,25 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-size: 12px;
 }
 
+// TAS-4139: neutral grey tag — information, not a status.
+.ac-demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 6px;
+  padding: 1px 8px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: var(--d3-ink-100);
+  color: $sub;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+
+  i-tabler { display: flex; width: 12px; height: 12px; }
+}
+
 .ac-pill {
   display: inline-flex;
   align-items: center;

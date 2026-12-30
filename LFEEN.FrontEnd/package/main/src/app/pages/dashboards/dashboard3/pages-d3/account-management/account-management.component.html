@@ -23,6 +23,10 @@
         <app-sanction-select class="am-sanction" icon="gavel" [options]="sanctionFilters" [value]="sanctionFilter"
           [highlightWhenSet]="true" ariaLabel="d3.sanctions.filter.label"
           (valueChange)="onSanctionFilterChange($any($event))"></app-sanction-select>
+        <!-- TAS-4139: production (default) / demo / all — the list, the cards and the tab counts follow it -->
+        <app-sanction-select class="am-sanction am-env" icon="flask" [options]="environmentFilters" [value]="environmentFilter"
+          [highlightWhenSet]="environmentChanged" ariaLabel="d3.accountManagement.environment.label"
+          (valueChange)="onEnvironmentChange($event)"></app-sanction-select>
         <button type="button" class="am-sort" (click)="toggleSort()">
           <i-tabler [name]="newestFirst ? 'sort-descending' : 'sort-ascending'" class="icon-16"></i-tabler>
           {{ (newestFirst ? 'd3.accountManagement.filters.newest' : 'd3.accountManagement.filters.oldest') | translate }}
@@ -164,7 +168,11 @@
                           <span class="am-avatar">{{ initials(account) }}</span>
                         }
                         <div class="am-who-text">
-                          <strong><a class="d3-row-link" [href]="reviewHref(account)" tabindex="-1">{{ account.name }}</a></strong>
+                          <strong><a class="d3-row-link" [href]="reviewHref(account)" tabindex="-1">{{ account.name }}</a>
+                            @if (account.isDemo) {
+                              <span class="am-demo"><i-tabler name="flask"></i-tabler>{{ 'd3.accountManagement.demoBadge' | translate }}</span>
+                            }
+                          </strong>
                           @if (account.tradeName) { <span>{{ account.tradeName }}</span> }
                           @if (account.sanctionKey || account.payoutsOnHold) {
                             <app-sanction-badges [sanctionKey]="account.sanctionKey" [endsAtUtc]="account.sanctionEndsAtUtc"
@@ -208,6 +216,9 @@
             actionIcon="x"
             (action)="clearFilters()">
           </app-dashboard-empty>
+        } @else if (environmentFilter === 'demo') {
+          <app-dashboard-empty icon="flask" titleKey="d3.accountManagement.environment.emptyDemoTitle"
+            descKey="d3.accountManagement.environment.emptyDemoDesc"></app-dashboard-empty>
         } @else {
           <app-dashboard-empty icon="users" [titleKey]="emptyTitleKey" [descKey]="emptyDescKey"></app-dashboard-empty>
         }

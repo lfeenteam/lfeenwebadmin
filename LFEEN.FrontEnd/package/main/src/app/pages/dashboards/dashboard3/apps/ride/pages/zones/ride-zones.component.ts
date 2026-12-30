@@ -16,6 +16,7 @@ import {
 } from '../../interfaces/ride-zones.model';
 import { RIDE_ZONES_LOCAL_DATA, RideZonesApi } from '../../services/ride-zones.service';
 import { RideZonesErrorTarget, parseRideZonesError } from '../../utils/ride-zones-errors';
+import { toLatinDigits } from '../../../../utils/digits.util';
 import { RideZoneCircle, RideZonePlaceName, RideZonesMapComponent } from './ride-zones-map/ride-zones-map.component';
 
 type Tab = 'zones' | 'categories';
@@ -172,10 +173,10 @@ export class RideZonesComponent implements OnInit {
   /** The form's circle for the picker map; null until the centre and radius are numbers. */
   readonly draftCircle = computed<RideZoneCircle | null>(() => {
     const v = this.zoneValue();
-    const lat = parseFloat(String(v.lat ?? ''));
-    const lng = parseFloat(String(v.lng ?? ''));
-    const km = parseFloat(String(v.radiusKm ?? ''));
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(km) || km <= 0) return null;
+    const lat = toNumber(v.lat);
+    const lng = toNumber(v.lng);
+    const km = toNumber(v.radiusKm);
+    if (lat === null || lng === null || km === null || km <= 0) return null;
     if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
     return { lat, lng, radiusMeters: km * 1000 };
   });
@@ -183,11 +184,11 @@ export class RideZonesComponent implements OnInit {
   /** The category dialog's preview: the option as the rider will see it, as the admin types. */
   readonly categoryPreview = computed(() => {
     const v = this.categoryValue();
-    const seats = parseInt(String(v.seats ?? ''), 10);
+    const seats = toNumber(v.seats);
     const name = String((this.lang() === 'en' ? v.nameEn : v.nameAr) ?? '').trim();
     return {
       name,
-      seats: Number.isFinite(seats) ? seats : 0,
+      seats: seats === null ? 0 : Math.trunc(seats),
       hidden: !v.isActive,
     };
   });
@@ -199,13 +200,13 @@ export class RideZonesComponent implements OnInit {
   });
 
   readonly draftAreaKm2 = computed(() => {
-    const km = parseFloat(String(this.zoneValue().radiusKm ?? ''));
-    return Number.isFinite(km) && km > 0 ? Math.round(Math.PI * km * km).toLocaleString('en-US') : null;
+    const km = toNumber(this.zoneValue().radiusKm);
+    return km !== null && km > 0 ? Math.round(Math.PI * km * km).toLocaleString('en-US') : null;
   });
 
   readonly rangeValue = computed(() => {
-    const km = parseFloat(String(this.zoneValue().radiusKm ?? ''));
-    return Number.isFinite(km) ? Math.min(200, Math.max(0.5, km)) : 10;
+    const km = toNumber(this.zoneValue().radiusKm);
+    return km !== null ? Math.min(200, Math.max(0.5, km)) : 10;
   });
 
   /** How far along the radius slider the value sits (0–1): paints the filled part of its track. */
@@ -537,8 +538,9 @@ export class RideZonesComponent implements OnInit {
   }
 
   stepSeats(delta: number): void {
-    const current = parseInt(this.categoryForm.controls.seats.value, 10);
-    const next = Math.min(RIDE_ZONE_RULES.seatsMax, Math.max(RIDE_ZONE_RULES.seatsMin, (Number.isFinite(current) ? current : 4) + delta));
+    const typed = toNumber(this.categoryForm.controls.seats.value);
+    const current = typed === null ? 4 : Math.trunc(typed);
+    const next = Math.min(RIDE_ZONE_RULES.seatsMax, Math.max(RIDE_ZONE_RULES.seatsMin, current + delta));
     this.categoryForm.controls.seats.setValue(String(next));
     this.clearError('seats');
   }
@@ -647,9 +649,10 @@ export class RideZonesComponent implements OnInit {
       code: v.code.trim(),
       nameAr: v.nameAr.trim(),
       nameEn: v.nameEn.trim(),
-      centerLatitude: Number(v.lat),
-      centerLongitude: Number(v.lng),
-      radiusMeters: Math.round(Number(v.radiusKm) * 1000),
+      // save() checked these first, so each is a number here.
+      centerLatitude: toNumber(v.lat) ?? NaN,
+      centerLongitude: toNumber(v.lng) ?? NaN,
+      radiusMeters: Math.round((toNumber(v.radiusKm) ?? NaN) * 1000),
       isActive: v.isActive,
     };
   }
@@ -660,8 +663,8 @@ export class RideZonesComponent implements OnInit {
       key: v.key.trim(),
       nameAr: v.nameAr.trim(),
       nameEn: v.nameEn.trim(),
-      seats: Number(v.seats),
-      sortOrder: Number(v.sortOrder),
+      seats: toNumber(v.seats) ?? NaN,
+      sortOrder: toNumber(v.sortOrder) ?? NaN,
       isActive: v.isActive,
     };
   }
@@ -800,9 +803,20 @@ function codeFrom(nameEn: string): string {
   return RIDE_ZONE_RULES.codePattern.test(code) ? code : '';
 }
 
+/**
+ * What a typed number field stands for (BUG-5279): Arabic-Indic/Persian digits and the Arabic
+ * decimal mark «٫» count like 0–9 and «.», so «٢٤٫٧» reads 24.7 the way the commission and
+ * pricing forms read it. Only plain decimals pass — "1e2", "0x10", "Infinity" and "24.7abc"
+ * are null rather than read as something else. A leading sign is kept: latitude and longitude
+ * can be negative.
+ */
 function toNumber(value: unknown): number | null {
-  const text = String(value ?? '').trim();
-  if (!text) return null;
+  const text = toLatinDigits(value)
+    .replace(/[\u200e\u200f\u061c\u2066-\u2069]/g, '') // direction marks a paste can carry
+    .trim()
+    .replace(/٫/g, '.')
+    .replace(/^[\u2212\u2013]/, '-');
+  if (!/^[-+]?(\d+(\.\d*)?|\.\d+)$/.test(text)) return null;
   const n = Number(text);
   return Number.isFinite(n) ? n : null;
 }

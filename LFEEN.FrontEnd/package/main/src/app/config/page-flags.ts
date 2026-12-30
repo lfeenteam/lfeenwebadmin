@@ -31,6 +31,10 @@ export const PAGE_FLAGS: Record<string, boolean> = {
   'feature-switches': true,         // TAS-2929: wired to /api/admin/feature-switches (list, details, switch, history); needs its migration on the server
   'add-department': false,          // departments come seeded from the backend; the admin has no "add department" flow
   'service-faq': true,              // "Service app" tab on the FAQ page, wired to /api/service/faqs (BUG-2453) — needs its migration on the server
+  // TAS-4121 / TAS-4096: «أسئلة المضيف» tab on the FAQ page (list, add/edit, show/hide, delete, export, bulk upload),
+  // on lfeenAdminAPI's relay of Core's api/admin/merchant/faqs (TAS-4121 stage 1, not live yet). Test site only
+  // until the relay ships; then set to true. Off = the FAQ page is exactly as before (two tabs).
+  'host-faq': !environment.production,
   'merchant-sanctions': true,       // TAS-2552: "Merchant actions" log, wired to /api/sanctions
   clients: true,                    // TAS-2552 phase 2: clients list, details and client actions, wired to /api/clients
   'lfeen-payments': true,           // TAS-3055: wired to /api/admin/lfeen-payments (contract v1: merchants, systems, return domains, reconciliation)
