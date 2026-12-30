@@ -14,6 +14,7 @@ import {
   NO_REFUND_REASON_OPTIONS,
   NO_REFUND_WALLET_CREDIT,
   NoRefundReasonCategory,
+  REFUND_GATEWAY_REFERENCE_MAX_LENGTH,
   REFUND_NOTE_MAX_LENGTH,
 } from '../../../interfaces/listing-ban.model';
 import { ListingBanService } from '../../../services/listing-ban.service';
@@ -83,7 +84,7 @@ export class RefundResolveDialogComponent {
 
   readonly noteMax = REFUND_NOTE_MAX_LENGTH;
   readonly noteMin = NO_REFUND_NOTE_MIN_LENGTH;
-  readonly referenceMax = 200;
+  readonly referenceMax = REFUND_GATEWAY_REFERENCE_MAX_LENGTH;
   readonly reasonOptions = NO_REFUND_REASON_OPTIONS;
 
   mode: RefundResolveMode = 'gateway';

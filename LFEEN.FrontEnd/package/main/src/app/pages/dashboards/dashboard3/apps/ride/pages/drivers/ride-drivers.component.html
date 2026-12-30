@@ -122,7 +122,7 @@
           <label for="rdl-search" class="rd-sr">{{ 'd3.ride.drivers.list.search' | translate }}</label>
           <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
           <input id="rdl-search" type="search" class="rdl-input" [value]="searchText()" (input)="onSearch($any($event.target).value)"
-                 [placeholder]="'d3.ride.drivers.list.searchShort' | translate" autocomplete="off">
+                 [attr.maxlength]="searchMax" [placeholder]="'d3.ride.drivers.list.searchShort' | translate" autocomplete="off">
         </div>
       </div>
 

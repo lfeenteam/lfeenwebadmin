@@ -31,6 +31,9 @@ export const RIDE_DRIVERS_DEFAULT_FILTER: Record<RideDriversView, RideDriverFilt
 
 export const RIDE_DRIVERS_PAGE_SIZE = 20;
 
+/** BUG-5261: the relay's longest `search` (name or plate); longer answers 400 VALIDATION_ERROR. */
+export const RIDE_DRIVERS_SEARCH_MAX = 100;
+
 /** Reason rules (reject / suspend / reject a document / reject a renewal). */
 export const RIDE_REASON_MAX = 500;
 

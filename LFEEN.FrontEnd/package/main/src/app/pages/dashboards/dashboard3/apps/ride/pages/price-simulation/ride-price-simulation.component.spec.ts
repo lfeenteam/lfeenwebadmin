@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { Observable, of, throwError } from 'rxjs';
@@ -124,5 +124,54 @@ describe('RidePriceSimulationComponent (TAS-3728)', () => {
     cmp().calculate();
     expect(cmp().failure()).toBe('empty');
     expect(cmp().result()).toBeNull();
+  });
+
+  describe('BUG-5250: brings the result into view when the columns stack', () => {
+    let scroll: jasmine.Spy;
+    let top: number;
+
+    beforeEach(() => {
+      scroll = spyOn(HTMLElement.prototype, 'scrollIntoView');
+      top = window.innerHeight + 400; // under the form and the map, as at 390px wide
+      const real = HTMLElement.prototype.getBoundingClientRect;
+      spyOn(HTMLElement.prototype, 'getBoundingClientRect').and.callFake(function (this: HTMLElement) {
+        return this.classList.contains('rps-result') ? ({ top } as DOMRect) : real.call(this);
+      });
+    });
+
+    function run() {
+      setup();
+      cmp().useSample();
+      cmp().calculate();
+      fixture.detectChanges();
+      tick();
+    }
+
+    it('scrolls to the fare after a price', fakeAsync(() => {
+      run();
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect((scroll.calls.mostRecent().object as HTMLElement).classList).toContain('rps-result');
+      expect(scroll.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ block: 'start' }));
+    }));
+
+    it('scrolls to the refusal too (FARE_NOT_AVAILABLE)', fakeAsync(() => {
+      answer = () => throwError(() => new HttpErrorResponse({ status: 400, error: { errorCode: 'FARE_NOT_AVAILABLE' } }));
+      run();
+      expect(cmp().failure()).toBe('fare');
+      expect(scroll).toHaveBeenCalledTimes(1);
+    }));
+
+    it('does not move the page when the result is already in view (wide screen)', fakeAsync(() => {
+      top = 200;
+      run();
+      expect(scroll).not.toHaveBeenCalled();
+    }));
+
+    it('does not scroll when the points are invalid and nothing was asked', fakeAsync(() => {
+      setup();
+      cmp().calculate();
+      tick();
+      expect(scroll).not.toHaveBeenCalled();
+    }));
   });
 });

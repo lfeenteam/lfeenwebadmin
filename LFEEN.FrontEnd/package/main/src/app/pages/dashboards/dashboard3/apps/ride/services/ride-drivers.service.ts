@@ -5,7 +5,7 @@ import { Observable, defer, of, throwError, timer } from 'rxjs';
 import { map, mergeMap } from 'rxjs/operators';
 import { environment } from '../../../../../../../environments/environment';
 import {
-  RIDE_MAX_CARS, RIDE_REASON_MAX, RIDE_VEHICLE_FILE_TYPES, RideCarInsurance, RideDriverCar, RideDriverDetail, RideDriverDocument,
+  RIDE_DRIVERS_SEARCH_MAX, RIDE_MAX_CARS, RIDE_REASON_MAX, RIDE_VEHICLE_FILE_TYPES, RideCarInsurance, RideDriverCar, RideDriverDetail, RideDriverDocument,
   RideDocumentsStatus, RideDriverFilter, RideDriverPage, RideDriverRenewal, RideDriverVehicle, RideDriversQuery,
   RideDriversServiceStatus, RideDriversSummary, RideVehicleChange,
 } from '../interfaces/ride-drivers.model';
@@ -80,7 +80,9 @@ export class RideDriversHttpService extends RideDriversApi {
       .set('status', q.status)
       .set('pageNumber', String(q.pageNumber))
       .set('pageSize', String(q.pageSize));
-    if (q.search.trim()) params = params.set('search', q.search.trim());
+    // BUG-5261: never more than the relay's limit (it answers 400 VALIDATION_ERROR past it).
+    const search = q.search.trim().slice(0, RIDE_DRIVERS_SEARCH_MAX).trim();
+    if (search) params = params.set('search', search);
     // TAS-3849: sent only when chosen. The zone goes as `city` (the relay's name for the Ride zone code).
     if (q.zone) params = params.set('city', q.zone);
     if (q.category) params = params.set('category', q.category);

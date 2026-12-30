@@ -18,7 +18,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { LoginService } from '../../services/login/login.service';
 import { transportErrorMessage } from '../../utils/transport-error.util';
 import {
-  CANCELLATION_REFUND_PERMISSIONS, CancellationRefund, hasCancellationRefundPermission, hasRefundDue, isRetryable,
+  CANCELLATION_REFUND_PERMISSIONS, CancellationRefund, hasCancellationRefundPermission, hasRefundDue, isRetryable, refundDue,
 } from './cancellation-refund.model';
 import { CancellationRefundsService } from './cancellation-refunds.service';
 import {
@@ -407,10 +407,14 @@ export class CancellationRefundsComponent implements OnInit {
     return this.rows.every(r => this.isSar(r));
   }
 
-  /** Sum of the amounts on this page (the API gives no total amount). */
+  /**
+   * What the guests on this page are owed after cancellation fees (the API gives no total amount).
+   * A row without refundDueAmount (backend not deployed yet) counts its held amount, as before (TAS-3888).
+   * Summed in halalas so 0.1 + 0.2 stays 0.30.
+   */
   get pageAmountText(): string {
-    const sum = this.rows.reduce((t, r) => t + (r.amount ?? 0), 0);
-    return formatSarAmount(sum, this.translate.currentLang);
+    const halalas = this.rows.reduce((t, r) => t + Math.round(refundDue(r) * 100), 0);
+    return formatSarAmount(halalas / 100, this.translate.currentLang);
   }
 
   isSar(row: CancellationRefund): boolean {

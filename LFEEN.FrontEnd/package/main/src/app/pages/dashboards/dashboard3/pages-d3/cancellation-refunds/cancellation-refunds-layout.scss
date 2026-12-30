@@ -7,9 +7,12 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 // headings. 264px fits both buttons in Arabic and English; a wider label wraps inside the cell instead.
 // Held and due (TAS-3888) are 110px each.
 $cols: 28px minmax(140px, 1.05fr) minmax(170px, 1.4fr) 160px 92px 110px 110px 264px;
-// The due column added 122px (track + gap), so the card layout starts that much earlier —
-// the full row never gets less room than it had before.
-$narrow: 1172px;
+// Below this LIST width the rows become cards. It's measured on .crx-list itself (a container
+// query), not on the screen: the sidebar takes ~288px, so a screen-width breakpoint left the list
+// narrower than a full row between ~1172 and ~1520px and clipped the actions (TAS-3888 review).
+// A full row needs 1074px of tracks + 7 × 12px gaps + 28px padding = 1186px; 1200 leaves a margin.
+// Keep this in step with $cols.
+$narrow: 1200px;
 
 @keyframes crx-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes crx-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
@@ -56,6 +59,8 @@ $narrow: 1172px;
 
 // ── Queue ──
 .crx-list {
+  // The rows switch to cards from the list's own width (see $narrow).
+  container: crx-list / inline-size;
   overflow: hidden;
   border: 1px solid var(--d3-ink-200);
   border-radius: 18px;
@@ -253,7 +258,7 @@ $narrow: 1172px;
 .cr-page-btn.active { background: var(--d3-ink-900); border-color: var(--d3-ink-900); color: var(--d3-ink-0); }
 
 // ── Narrow: each line becomes a small card ──
-@media (max-width: $narrow) {
+@container crx-list (max-width: #{$narrow - 0.02px}) {
   .crx-lh { display: none; }
   .crx-cap { display: inline; }
 

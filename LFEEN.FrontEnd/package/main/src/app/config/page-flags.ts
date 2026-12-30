@@ -21,6 +21,10 @@ export const PAGE_FLAGS: Record<string, boolean> = {
   'additional-conditions': true,    // wired to /api/{accounts|properties|units}/additional-conditions (pending queue)
   'profile-changes': true,          // account-management tab; wired to /api/accounts/profile-changes (branding / commercial register review)
   'demo-accounts': true,            // wired to /api/admin/demo-accounts (list, details, create, resend, new PIN, extend, unlock, disable)
+  // TAS-4104: «طلبات الديمو» / «الحملات» / «النتائج» tabs, on lfeenAdminAPI's relay of api/admin/demo-leads and
+  // api/admin/demo-campaigns (TAS-4103). Like data integration: on everywhere, but the tabs and routes still need
+  // DemoLeads.View / DemoLeads.Manage, so they appear only once the server sends them to an admin who holds them.
+  'demo-leads': true,
   'connectivity-partners': true,    // wired to /api/admin/connectivity-partners, calendar-feeds/health and channel-connections (TAS-2609); needs PartnerApi / CalendarSync on the server
   'search-demand': true,            // wired to /api/admin/search-demand (TAS-2854); numbers appear once the backend + migration are deployed
   monitoring: true,                 // TAS-2944: wired to /api/admin/monitoring; the backend's Monitoring:Enabled flag decides if it shows

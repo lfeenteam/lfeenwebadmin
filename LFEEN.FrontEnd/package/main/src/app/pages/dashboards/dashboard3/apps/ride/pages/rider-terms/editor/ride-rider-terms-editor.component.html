@@ -98,11 +98,13 @@
                     <input [id]="'rrt-' + f" class="rdt-input" autocomplete="off" [attr.dir]="f.endsWith('En') ? 'ltr' : 'rtl'"
                            [class.is-bad]="!!errors()[f]" [readOnly]="readOnly()" [value]="values()[f]"
                            [attr.aria-invalid]="errors()[f] ? 'true' : null"
+                           (focus)="focusLang.set(f.endsWith('En') ? 'en' : 'ar')"
                            (input)="setValue(f, $any($event.target).value)">
                   } @else {
                     <textarea [id]="'rrt-' + f" class="rd-textarea rdt-body" rows="14" [attr.dir]="f.endsWith('En') ? 'ltr' : 'rtl'"
                               [class.is-bad]="!!errors()[f]" [readOnly]="readOnly()" [value]="values()[f]"
                               [attr.aria-invalid]="errors()[f] ? 'true' : null"
+                              (focus)="focusLang.set(f.endsWith('En') ? 'en' : 'ar')"
                               (input)="setValue(f, $any($event.target).value)"></textarea>
                   }
                   @if (first && !readOnly()) {
@@ -119,7 +121,7 @@
                   <div class="rd-field-foot">
                     <span class="rd-err">{{ errors()[f] ?? '' }}</span>
                     @if (!readOnly()) {
-                      <span class="rdt-num" [class.is-over]="length(f) > max(f)">{{ length(f).toLocaleString('en-US') }} / {{ max(f).toLocaleString('en-US') }}</span>
+                      <span class="rdt-num" [class.is-over]="length(f) > max(f)" [class.rrt-near]="length(f) > max(f) * 0.9 && length(f) <= max(f)">{{ length(f).toLocaleString('en-US') }} / {{ max(f).toLocaleString('en-US') }}</span>
                     }
                   </div>
                 }
@@ -132,9 +134,13 @@
 
           @if (!readOnly()) {
             <div class="rdt-savebar">
-              <span class="rdt-save-state" [class.is-dirty]="dirty()">
-                <i-tabler [name]="dirty() ? 'clock' : 'check'" class="icon-14" aria-hidden="true"></i-tabler>
-                {{ (dirty() ? 'd3.ride.riderTerms.editor.unsaved' : isNew() ? 'd3.ride.riderTerms.editor.nothingSaved' : 'd3.ride.riderTerms.editor.allSaved') | translate }}
+              <span class="rdt-save-state" [class.is-dirty]="dirty() && !saving()" [class.rrt-just-saved]="justSaved() && !dirty()" aria-live="polite">
+                @if (saving()) {
+                  <span class="rd-spinner is-dark rrt-save-spin" aria-hidden="true"></span>{{ 'd3.ride.riderTerms.editor.saving' | translate }}
+                } @else {
+                  <i-tabler [name]="dirty() ? 'clock' : 'check'" class="icon-14 rrt-save-icon" aria-hidden="true"></i-tabler>
+                  {{ (dirty() ? 'd3.ride.riderTerms.editor.unsaved' : isNew() ? 'd3.ride.riderTerms.editor.nothingSaved' : 'd3.ride.riderTerms.editor.allSaved') | translate }}
+                }
               </span>
               <div class="rdt-actions">
                 @if (isNew()) {
@@ -154,8 +160,11 @@
         <aside class="rdt-side">
           @if (!locked() && canWrite()) {
             <div class="rd-card rdt-ready">
-              <h3 class="rd-card-title">{{ 'd3.ride.riderTerms.editor.beforePublish' | translate }}</h3>
-              <ul class="rdt-check">
+              <h3 class="rd-card-title rrt-ready-title">
+                {{ 'd3.ride.riderTerms.editor.beforePublish' | translate }}
+                <span class="rrt-progress">{{ 'd3.ride.riderTerms.editor.checkProgress' | translate: { done: doneCount(), total: checklist().length } }}</span>
+              </h3>
+              <ul class="rdt-check rrt-check">
                 @for (c of checklist(); track c.key) {
                   <li [class.is-done]="c.done">
                     <span class="rdt-tick" aria-hidden="true"><i-tabler name="check" class="icon-14"></i-tabler></span>
@@ -166,12 +175,20 @@
               <button type="button" class="rd-btn rrt-publish-btn" (click)="askPublish()" [disabled]="!readyToPublish() || saving()">
                 <i-tabler name="send" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.riderTerms.publishBtn' | translate }}
               </button>
+              @if (!readyToPublish()) {
+                <p class="rrt-missing" aria-live="polite">{{ 'd3.ride.riderTerms.editor.missing' | translate: { list: missingText() } }}</p>
+              }
               <p class="rdt-hint">{{ 'd3.ride.riderTerms.editor.publishHint' | translate }}</p>
+              @if (canCompare()) {
+                <button type="button" class="rrt-compare-link" (click)="openCompare()">
+                  {{ 'd3.ride.riderTerms.editor.compare.link' | translate: { v: currentVersion() } }}
+                </button>
+              }
             </div>
           }
 
           <!-- Front end only: the four fields as typed, on the rider app's consent sheet. -->
-          <app-ride-rider-terms-preview [body]="values()" [startLang]="pageLang()"></app-ride-rider-terms-preview>
+          <app-ride-rider-terms-preview [body]="values()" [startLang]="pageLang()" [focusLang]="focusLang()"></app-ride-rider-terms-preview>
 
           @if (detail(); as d) {
             <div class="rd-card">
@@ -198,4 +215,14 @@
     [error]="publishError()"
     (confirmed)="confirmPublish()"
     (cancelled)="closePublish()"></app-ride-rider-terms-publish-dialog>
+}
+
+@if (compareOpen() && currentVersion(); as v) {
+  <app-ride-rider-terms-compare-dialog
+    [version]="v"
+    [before]="compareBase()?.version === v ? compareBase()!.body : null"
+    [after]="values()"
+    [failed]="compareFailed()"
+    [first]="pageLang()"
+    (closed)="closeCompare()"></app-ride-rider-terms-compare-dialog>
 }

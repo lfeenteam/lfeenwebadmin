@@ -22,6 +22,10 @@ import {
 } from '../ride-rider-terms-format';
 import { RideRiderTermsPublishDialogComponent } from '../publish/ride-rider-terms-publish-dialog.component';
 import { RideRiderTermsPreviewComponent, RideRiderTermsPreviewLang } from '../preview/ride-rider-terms-preview.component';
+import { RideRiderTermsCompareDialogComponent } from '../compare/ride-rider-terms-compare-dialog.component';
+
+/** How long the save bar shows "saved" with its tick after a save. */
+const JUST_SAVED_MS = 2500;
 
 /** A field pair: its Arabic and English halves. */
 type Kind = 'title' | 'body';
@@ -42,7 +46,7 @@ const CLOSED: Record<Kind, boolean> = { title: false, body: false };
 @Component({
   selector: 'app-ride-rider-terms-editor',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule, RideRiderTermsPublishDialogComponent, RideRiderTermsPreviewComponent],
+  imports: [TranslateModule, TablerIconsModule, RideRiderTermsPublishDialogComponent, RideRiderTermsPreviewComponent, RideRiderTermsCompareDialogComponent],
   templateUrl: './ride-rider-terms-editor.component.html',
   styleUrls: ['../../safety/ride-safety.component.scss', '../../driver-terms/ride-driver-terms.component.scss', '../ride-rider-terms.component.scss'],
 })
@@ -98,6 +102,31 @@ export class RideRiderTermsEditorComponent implements OnInit {
     ];
   });
   readonly readyToPublish = computed(() => this.checklist().every((c) => c.done));
+  readonly doneCount = computed(() => this.checklist().filter((c) => c.done).length);
+  /** What "Publish" still waits for, in words (under the button while it's off). */
+  readonly missingText = computed(() => this.checklist()
+    .filter((c) => !c.done)
+    .map((c) => this.t(`d3.ride.riderTerms.editor.check.${c.key}`))
+    .join(this.translate.currentLang === 'en' ? ', ' : '، '));
+
+  /** The save bar shows "saved" with a tick for a moment after a save. */
+  readonly justSaved = signal(false);
+  private justSavedTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly stopJustSaved = this.destroyRef.onDestroy(() => clearTimeout(this.justSavedTimer));
+
+  /** The language of the field being written in: the phone preview turns to it. */
+  readonly focusLang = signal<RideRiderTermsPreviewLang | null>(null);
+
+  // ── Changes against the published version ───────────────────────────────────
+  /** Shown on a draft while a version is in force, once the draft has some text to compare. */
+  readonly canCompare = computed(() => {
+    const v = this.values();
+    return !this.locked() && !!this.currentVersion() && this.currentVersion() !== this.detail()?.version
+      && !!(v.bodyAr.trim() || v.bodyEn.trim());
+  });
+  readonly compareOpen = signal(false);
+  readonly compareBase = signal<{ version: number; body: RideRiderTermsBody } | null>(null);
+  readonly compareFailed = signal(false);
 
   // ── Publish ─────────────────────────────────────────────────────────────────
   readonly publishOpen = signal(false);
@@ -258,6 +287,7 @@ export class RideRiderTermsEditorComponent implements OnInit {
           this.detail.set(next);
           this.saved.set(this.bodyOf(next));
           this.values.set(this.bodyOf(next));
+          this.markSaved();
           this.toastr.success(this.t('d3.ride.riderTerms.editor.saved'));
         },
         error: (err) => {
@@ -275,6 +305,36 @@ export class RideRiderTermsEditorComponent implements OnInit {
           if (e.target === 'published' && d) this.reloadDetail(d.version);
         },
       });
+  }
+
+  private markSaved(): void {
+    clearTimeout(this.justSavedTimer);
+    this.justSaved.set(true);
+    this.justSavedTimer = setTimeout(() => this.justSaved.set(false), JUST_SAVED_MS);
+  }
+
+  /** Opens the changes against the version in force, reading that version once. */
+  openCompare(): void {
+    const v = this.currentVersion();
+    if (!v || !this.canCompare()) return;
+    this.compareOpen.set(true);
+    if (this.compareBase()?.version === v) return;
+    this.compareFailed.set(false);
+    this.compareBase.set(null);
+    this.api
+      .get(v)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (d) => {
+          if (d) this.compareBase.set({ version: v, body: this.bodyOf(d) });
+          else this.compareFailed.set(true);
+        },
+        error: () => this.compareFailed.set(true),
+      });
+  }
+
+  closeCompare(): void {
+    this.compareOpen.set(false);
   }
 
   /** Back to the saved text. */

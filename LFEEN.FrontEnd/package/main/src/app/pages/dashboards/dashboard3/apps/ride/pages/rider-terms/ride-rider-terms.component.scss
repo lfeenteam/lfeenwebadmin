@@ -219,7 +219,77 @@
   .rrt-acc-strip > div + div { border-inline-start: 0; border-top: 1px solid $line; }
 }
 
+// ── Editor: "before publishing" says how far it is and what's missing ─────────
+.rrt-ready-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.rrt-progress { color: $sub; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+// A step's tick pops in the moment it's done.
+.rrt-check li.is-done .rdt-tick { animation: rrt-tick 320ms $ease; }
+.rrt-check .rdt-tick { transition: background-color 200ms ease, border-color 200ms ease; }
+// "Publish" turns on gently once every step is done.
+.rrt-publish-btn { transition: background-color 250ms ease, color 250ms ease, border-color 250ms ease, opacity 250ms ease; }
+.rrt-missing { margin: -4px 0 0; color: $warn-text; font-size: 12px; font-weight: 700; line-height: 1.7; animation: rrt-fade 200ms ease; }
+.rrt-compare-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $ink;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--d3-focus-ring); }
+}
+
+// A count close to its limit (over it stays as before: is-over).
+.rdt-num.rrt-near { color: $warn-text; font-weight: 700; }
+
+// The save bar: a spinner while saving, then the tick pops for a moment.
+.rrt-save-spin { width: 12px; height: 12px; }
+.rrt-just-saved { color: $ok-text; }
+.rrt-just-saved .rrt-save-icon { animation: rrt-tick 320ms $ease; }
+
+// ── Changes against the published version (dialog) ───────────────────────────
+.rd-dialog.rrt-compare { width: min(680px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; }
+.rrt-compare-loading { display: flex; align-items: center; gap: 10px; margin: 16px 0; color: $sub; font-size: 13px; }
+.rrt-diff-sec { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.rrt-diff-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+
+  span { color: $sub; font-size: 12px; font-variant-numeric: tabular-nums; }
+}
+.rrt-diff { display: flex; flex-direction: column; overflow: hidden; border: 1px solid $line; border-radius: 12px; font-size: 13px; line-height: 1.9; }
+.rrt-diff-block { display: flex; flex-direction: column; padding-bottom: 6px; }
+.rrt-diff-block + .rrt-diff-block { border-top: 1px solid $line; }
+.rrt-diff-label { padding: 8px 14px 4px; color: $faint; font-size: 11.5px; font-weight: 800; }
+.rrt-dl {
+  position: relative;
+  padding: 2px 14px;
+  padding-inline-start: 32px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  &::before { position: absolute; inset-inline-start: 12px; font-weight: 800; }
+  &.is-add { background: $ok-soft; &::before { content: '+'; color: $ok-text; } }
+  &.is-del { background: $danger-soft; text-decoration: line-through; text-decoration-color: $danger; &::before { content: '−'; color: $danger; } }
+  &.is-same { color: $sub; }
+}
+.rrt-diff-same { padding: 12px 14px; color: $sub; }
+
+@keyframes rrt-tick { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.15); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes rrt-fade { from { opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   .rrt-row, .rrt-lang-toggle { transition: none; }
   .rrt-secondary { animation: none; }
+  .rrt-check li.is-done .rdt-tick, .rrt-just-saved .rrt-save-icon, .rrt-missing { animation: none; }
+  .rrt-check .rdt-tick, .rrt-publish-btn { transition: none; }
 }

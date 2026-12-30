@@ -143,5 +143,8 @@ export interface RefundListResponse {
 
 export const REFUND_NOTE_MAX_LENGTH = 1000;
 
+/** GatewayReference on mark-resolved — the server rejects anything above 100 characters (BUG-5258). */
+export const REFUND_GATEWAY_REFERENCE_MAX_LENGTH = 100;
+
 // Review statuses a listing can be banned from; anything else returns CANNOT_BAN_IN_CURRENT_STATUS.
 export const BANNABLE_STATUSES = ['Approved', 'HasPendingChanges', 'UnderReview'] as const;

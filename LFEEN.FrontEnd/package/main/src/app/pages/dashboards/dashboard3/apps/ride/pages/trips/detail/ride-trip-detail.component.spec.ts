@@ -258,8 +258,14 @@ describe('RideTripDetailComponent (TAS-3596)', () => {
 
     function withReasons(lang: 'ar' | 'en', endReason: string | null, reasons: (string | null)[]) {
       const translate = TestBed.inject(TranslateService);
-      translate.setTranslation('ar', { d3: { ride: { trips: { reasons: { changed_mind: 'غيّر رأيه', destination_changed: 'تغيّرت الوجهة' } } } } }, true);
-      translate.setTranslation('en', { d3: { ride: { trips: { reasons: { changed_mind: 'Changed their mind', destination_changed: 'Destination changed' } } } } }, true);
+      translate.setTranslation('ar', { d3: { ride: {
+        trips: { reasons: { changed_mind: 'غيّر رأيه', destination_changed: 'تغيّرت الوجهة', ordered_by_mistake: 'طُلبت بالخطأ', driver_asked_to_cancel: 'طلب الكابتن الإلغاء', other: 'سبب آخر' } },
+        safety: { driverReason: { accident: 'حادث مروري', vehicle_breakdown: 'عطل في المركبة', other: 'سبب آخر' } },
+      } } }, true);
+      translate.setTranslation('en', { d3: { ride: {
+        trips: { reasons: { changed_mind: 'Changed their mind', destination_changed: 'Destination changed', ordered_by_mistake: 'Ordered by mistake', driver_asked_to_cancel: 'The captain asked to cancel', other: 'Other reason' } },
+        safety: { driverReason: { accident: 'Traffic accident', vehicle_breakdown: 'Vehicle breakdown', other: 'Other reason' } },
+      } } }, true);
       translate.use(lang);
       const d = component.detail()!;
       const base = d.events[d.events.length - 1];
@@ -287,13 +293,39 @@ describe('RideTripDetailComponent (TAS-3596)', () => {
       discardPeriodicTasks();
     }));
 
-    it('free text (an emergency end reason) and an unknown key show exactly as sent', fakeAsync(() => {
+    it('free text (an emergency end reason) shows exactly as sent; an unknown key reads "Other reason", never raw (BUG-5252)', fakeAsync(() => {
       setup('cancelled');
       withReasons('ar', 'بلاغ من الراكب', ['brand_new_reason', 'Rider was rude_twice']);
       expect(el().querySelector('.rtd-note')?.textContent).toContain('بلاغ من الراكب');
       const steps = Array.from(el().querySelectorAll('.rtd-step-reason')).map((s) => s.textContent ?? '');
-      expect(steps[0]).toContain('brand_new_reason');
+      expect(steps[0]).toContain('سبب آخر');
+      expect(steps[0]).not.toContain('brand_new_reason');
       expect(steps[1]).toContain('Rider was rude_twice');
+      discardPeriodicTasks();
+    }));
+
+    it('BUG-5252: the new cancel reasons read in words, in Arabic and English', fakeAsync(() => {
+      setup('cancelled');
+      withReasons('ar', 'driver_asked_to_cancel', ['ordered_by_mistake']);
+      expect(el().querySelector('.rtd-note')?.textContent).toContain('طلب الكابتن الإلغاء');
+      expect(el().querySelector('.rtd-step-reason')?.textContent).toContain('طُلبت بالخطأ');
+      expect(text()).not.toContain('driver_asked_to_cancel');
+      expect(text()).not.toContain('ordered_by_mistake');
+      withReasons('en', 'driver_asked_to_cancel', ['ordered_by_mistake']);
+      expect(el().querySelector('.rtd-note')?.textContent).toContain('The captain asked to cancel');
+      expect(el().querySelector('.rtd-step-reason')?.textContent).toContain('Ordered by mistake');
+      discardPeriodicTasks();
+    }));
+
+    it('BUG-5252: a captain emergency reason (accident, vehicle_breakdown) reads from the safety reasons', fakeAsync(() => {
+      setup('cancelled');
+      withReasons('ar', 'vehicle_breakdown', ['accident']);
+      expect(el().querySelector('.rtd-note')?.textContent).toContain('عطل في المركبة');
+      expect(el().querySelector('.rtd-step-reason')?.textContent).toContain('حادث مروري');
+      expect(text()).not.toContain('vehicle_breakdown');
+      withReasons('en', 'vehicle_breakdown', ['accident']);
+      expect(el().querySelector('.rtd-note')?.textContent).toContain('Vehicle breakdown');
+      expect(el().querySelector('.rtd-step-reason')?.textContent).toContain('Traffic accident');
       discardPeriodicTasks();
     }));
 

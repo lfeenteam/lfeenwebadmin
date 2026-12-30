@@ -19,15 +19,18 @@
         <span class="rrp-island"></span>
         <div class="rrp-status" dir="ltr"><span>9:41</span><span class="rrp-ind"><i></i><i></i><i></i><b></b></span></div>
         <div class="rrp-map"></div>
-        <div class="rrp-sheet">
-          <span class="rrp-grab"></span>
-          <span class="rrp-badge">{{ copy().badge }}</span>
-          <h5 class="rrp-title">{{ title() || copy().noTitle }}</h5>
-          <p class="rrp-lead">{{ copy().lead }}</p>
-          <div class="rrp-body" [class.is-empty]="!text()">{{ text() || copy().noBody }}</div>
-          <span class="rrp-agree"><span class="rrp-box">✓</span>{{ copy().agree }}</span>
-          <span class="rrp-cta">{{ copy().cta }}</span>
-        </div>
+        <!-- Drawn again when the language changes, so the sheet's content slides in from its reading side. -->
+        @for (l of [lang()]; track l) {
+          <div class="rrp-sheet" [attr.data-lang]="l">
+            <span class="rrp-grab"></span>
+            <span class="rrp-badge">{{ copy().badge }}</span>
+            <h5 class="rrp-title">{{ title() || copy().noTitle }}</h5>
+            <p class="rrp-lead">{{ copy().lead }}</p>
+            <div class="rrp-body" [class.is-empty]="!text()">{{ text() || copy().noBody }}</div>
+            <span class="rrp-agree"><span class="rrp-box">✓</span>{{ copy().agree }}</span>
+            <span class="rrp-cta">{{ copy().cta }}</span>
+          </div>
+        }
         <span class="rrp-home"></span>
       </div>
     </div>

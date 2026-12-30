@@ -293,6 +293,41 @@ describe('RideDriversComponent (TAS-3518)', () => {
     discardPeriodicTasks();
   }));
 
+  describe('BUG-5261: search stops at the relay\'s 100 characters', () => {
+    const long = 'أ'.repeat(101);
+
+    for (const view of ['captains', 'approvals'] as const) {
+      it(`${view}: the search box has maxlength 100`, fakeAsync(() => {
+        setup({}, undefined, view);
+        expect(el().querySelector('#rdl-search')?.getAttribute('maxlength')).toBe('100');
+        flush();
+        discardPeriodicTasks();
+      }));
+
+      it(`${view}: 101 typed or pasted characters ask the list with 100, with no error`, fakeAsync(() => {
+        const list = spyOn(RideDriversLocalService.prototype, 'list').and.callThrough();
+        setup({}, undefined, view);
+        component.onSearch(long);
+        expect(component.searchText().length).toBe(100);
+        tick(400);
+        tick(WAIT);
+        fixture.detectChanges();
+        expect(component.state().q).toBe('أ'.repeat(100));
+        expect(list.calls.mostRecent().args[0].search.length).toBe(100);
+        expect(component.listError()).toBeNull();
+        flush();
+        discardPeriodicTasks();
+      }));
+    }
+
+    it('a link with ?q= of 101 characters is read as 100', () => {
+      expect(readState(convertToParamMap({ q: long }), 'captains').q).toBe('أ'.repeat(100));
+      expect(readState(convertToParamMap({ q: long }), 'approvals').q).toBe('أ'.repeat(100));
+      // Shorter searches are untouched (trimmed as before).
+      expect(readState(convertToParamMap({ q: '  7781 ' }), 'captains').q).toBe('7781');
+    });
+  });
+
   it('shows the empty search state and clears it', fakeAsync(() => {
     setup({ q: 'لا أحد' });
     expect(rows().length).toBe(0);

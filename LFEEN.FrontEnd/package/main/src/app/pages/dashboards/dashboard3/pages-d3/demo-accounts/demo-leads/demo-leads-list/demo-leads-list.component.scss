@@ -1,0 +1,4 @@
+@use '../demo-leads';
+
+// The name cell holds the company under the name; the shared .da-name stays as it is.
+.da-name-cell .da-name { display: block; }

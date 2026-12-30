@@ -17,11 +17,15 @@
 .rps-pick-btn {
   display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px;
   border: 0; border-radius: 999px; background: transparent; color: $sub; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
-  &.is-on { background: $ink; color: #fff; }
+  // BUG-5253: the text takes the theme's opposite ink, so it stays readable when --d3-ink-900 turns light in dark mode.
+  &.is-on { background: $ink; color: var(--d3-ink-0); }
   &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
 }
 // The pins' own colours on the map (green pickup, red drop-off): colour here means which point.
 .rps-dot { width: 8px; height: 8px; border-radius: 50%; background: #16A34A; &[data-kind='dropoff'] { background: #DC2626; } }
+
+// BUG-5250: scrolled to after «احسب» on narrow screens; the margin keeps its top clear of the sticky bar.
+.rps-result { scroll-margin-top: 96px; }
 
 .rps-route { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
 

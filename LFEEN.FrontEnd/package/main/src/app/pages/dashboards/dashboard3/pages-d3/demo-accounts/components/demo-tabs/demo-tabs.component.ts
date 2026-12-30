@@ -3,7 +3,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { canOpenDemoSignupLinks } from 'src/app/guards/page-access';
+import { canOpenDemoSignupLinks, canViewDemoLeads } from 'src/app/guards/page-access';
+import { PAGE_FLAGS } from 'src/app/config/page-flags';
 import { LoginService } from '../../../../services/login/login.service';
 
 // "Demo accounts · Activation requests · Demo links" tabs, shown on top of those screens.
@@ -31,6 +32,24 @@ import { LoginService } from '../../../../services/login/login.service';
           {{ 'd3.demoAccounts.tabs.signupLinks' | translate }}
         </a>
       }
+      <!-- TAS-4104: only for DemoLeads.View / .Manage — the routes and the API need it. -->
+      @if (canSeeDemoLeads()) {
+        <a class="dt__tab" [routerLink]="['/', lang, 'd3', 'demo-accounts', 'leads']"
+           routerLinkActive="active" ariaCurrentWhenActive="page">
+          <i-tabler name="inbox" class="icon-16"></i-tabler>
+          {{ 'd3.demoLeads.tabs.leads' | translate }}
+        </a>
+        <a class="dt__tab" [routerLink]="['/', lang, 'd3', 'demo-accounts', 'campaigns']"
+           routerLinkActive="active" ariaCurrentWhenActive="page">
+          <i-tabler name="speakerphone" class="icon-16"></i-tabler>
+          {{ 'd3.demoLeads.tabs.campaigns' | translate }}
+        </a>
+        <a class="dt__tab" [routerLink]="['/', lang, 'd3', 'demo-accounts', 'campaign-results']"
+           routerLinkActive="active" ariaCurrentWhenActive="page">
+          <i-tabler name="chart-bar" class="icon-16"></i-tabler>
+          {{ 'd3.demoLeads.tabs.results' | translate }}
+        </a>
+      }
     </nav>
   `,
   styles: [`
@@ -52,6 +71,7 @@ export class DemoTabsComponent {
   private readonly translate = inject(TranslateService);
   private readonly login = inject(LoginService);
   readonly canSeeSignupLinks = computed(() => canOpenDemoSignupLinks(this.login.permissions()));
+  readonly canSeeDemoLeads = computed(() => PAGE_FLAGS['demo-leads'] === true && canViewDemoLeads(this.login.permissions()));
   /** Follows the sidebar language switch, so the tab links keep the current /ar or /en prefix. */
   lang = this.translate.currentLang || 'ar';
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

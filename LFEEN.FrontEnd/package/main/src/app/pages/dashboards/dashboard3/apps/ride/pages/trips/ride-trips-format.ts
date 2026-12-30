@@ -48,17 +48,30 @@ export function rideTripText(translate: TranslateService, group: 'payment' | 'ac
 const REASON_KEY = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 
 /**
- * BUG-4663: why a trip ended or changed status, in words. The API sends a key for the app's fixed
- * reasons (changed_mind, waited_too_long, destination_changed…) and the admin's own words for an
- * emergency end. A key we translate becomes words; anything else — free text, or a key we have no
- * translation for yet — shows exactly as sent (no underscore rewriting, so free text stays intact).
+ * Where a reason key's words live, in order: the rider's cancel reasons, then the captain's
+ * emergency-end reasons (accident, vehicle_breakdown…), which the safety pages already translate.
+ */
+const REASON_GROUPS = ['d3.ride.trips.reasons', 'd3.ride.safety.driverReason'] as const;
+
+/**
+ * BUG-4663 / BUG-5252: why a trip ended or changed status, in words. The API sends a key for the
+ * app's fixed reasons (changed_mind, ordered_by_mistake, driver_asked_to_cancel, accident…) and the
+ * admin's own words for an emergency end. Free text shows exactly as sent (no underscore rewriting).
+ * A key is looked up in the cancel reasons, then the captain's emergency reasons; a key we have no
+ * words for reads "Other reason" instead of the raw code. Only while no translations are loaded at
+ * all does the key show as sent.
  */
 export function rideTripReason(translate: TranslateService, reason: string | null | undefined): string {
   const value = (reason ?? '').trim();
   if (!value || !REASON_KEY.test(value)) return reason ?? '';
-  const id = `d3.ride.trips.reasons.${value}`;
-  const t = translate.instant(id);
-  return typeof t === 'string' && t !== id ? t : reason!;
+  for (const group of REASON_GROUPS) {
+    const id = `${group}.${value}`;
+    const t = translate.instant(id);
+    if (typeof t === 'string' && t !== id) return t;
+  }
+  const otherId = 'd3.ride.trips.reasons.other';
+  const other = translate.instant(otherId);
+  return typeof other === 'string' && other !== otherId ? other : reason!;
 }
 
 function locale(translate: TranslateService): string {

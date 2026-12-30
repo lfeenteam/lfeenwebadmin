@@ -46,6 +46,19 @@ describe('Ride drivers data (TAS-3518)', () => {
       b.flush([]);
     });
 
+    it('BUG-5261: never sends a search longer than the relay\'s 100 characters', () => {
+      service.list({ status: 'approved', search: 'أ'.repeat(101), pageNumber: 1, pageSize: 20 }).subscribe();
+      const a = http.expectOne((r) => r.url === base);
+      expect(a.request.params.get('search')).toBe('أ'.repeat(100));
+      a.flush({ items: [], totalCount: 0 });
+
+      // Exactly 100 goes as it is.
+      service.list({ status: 'approved', search: 'x'.repeat(100), pageNumber: 1, pageSize: 20 }).subscribe();
+      const b = http.expectOne((r) => r.url === base);
+      expect(b.request.params.get('search')).toBe('x'.repeat(100));
+      b.flush({ items: [], totalCount: 0 });
+    });
+
     it('TAS-3849: sends the zone (as city), category and documents filters only when set', () => {
       service.list({ status: 'approved', search: '', pageNumber: 1, pageSize: 20 }).subscribe();
       const a = http.expectOne((r) => r.url === base);

@@ -1,0 +1,225 @@
+<div class="da-root da-list" [dir]="dir">
+  <app-demo-tabs></app-demo-tabs>
+
+  <div class="da-list__head">
+    <div>
+      <h2>{{ 'd3.demoLeads.list.title' | translate }}</h2>
+      <p>{{ 'd3.demoLeads.list.subtitle' | translate }}</p>
+    </div>
+    <button type="button" class="da-btn" [disabled]="exporting || loading || !!loadError"
+            [title]="'d3.demoLeads.list.exportHint' | translate: { max: fmt(exportMax) }" (click)="exportCsv()">
+      @if (exporting) { <span class="da-spin"></span> } @else { <i-tabler name="download" class="icon-18"></i-tabler> }
+      {{ 'd3.demoLeads.list.export' | translate }}
+    </button>
+  </div>
+
+  <!-- Filters (kept in the URL) -->
+  <div class="filter-bar">
+    <div class="search-wrapper">
+      <i-tabler name="search" class="icon-18 search-icon"></i-tabler>
+      <input type="text" class="search-input" [maxLength]="searchMax"
+             [placeholder]="'d3.demoLeads.filters.searchPlaceholder' | translate"
+             [attr.aria-label]="'d3.demoLeads.filters.searchPlaceholder' | translate"
+             [value]="searchText" (input)="onSearchInput($any($event.target).value)" />
+    </div>
+
+    <mat-select class="filter-select-native" [value]="status ?? all" disableOptionCentering
+                [attr.aria-label]="'d3.demoLeads.filters.status' | translate" (selectionChange)="onStatusChange($event.value)">
+      <mat-select-trigger>
+        <span class="d-flex align-items-center gap-6">
+          <i-tabler name="filter" class="icon-16"></i-tabler>
+          {{ status ? statusLabel(status) : ('d3.demoLeads.filters.allStatuses' | translate) }}
+        </span>
+      </mat-select-trigger>
+      <mat-option [value]="all">{{ 'd3.demoLeads.filters.allStatuses' | translate }}</mat-option>
+      @for (s of statuses; track s) {
+        <mat-option [value]="s">{{ statusLabel(s) }}</mat-option>
+      }
+    </mat-select>
+
+    <mat-select class="filter-select-native" [value]="campaign ?? all" disableOptionCentering
+                [attr.aria-label]="'d3.demoLeads.filters.campaign' | translate" (selectionChange)="onCampaignChange($event.value)">
+      <mat-select-trigger>
+        <span class="d-flex align-items-center gap-6">
+          <i-tabler name="speakerphone" class="icon-16"></i-tabler>
+          {{ campaignLabel(campaign) }}
+        </span>
+      </mat-select-trigger>
+      <mat-option [value]="all">{{ 'd3.demoLeads.filters.allCampaigns' | translate }}</mat-option>
+      <mat-option [value]="noCampaign">{{ 'd3.demoLeads.list.noCampaign' | translate }}</mat-option>
+      @for (c of campaigns; track c.id) {
+        <mat-option [value]="c.id">{{ c.name }}</mat-option>
+      }
+    </mat-select>
+
+    <mat-select class="filter-select-native" [value]="platform ?? all" disableOptionCentering
+                [attr.aria-label]="'d3.demoLeads.filters.platform' | translate" (selectionChange)="onPlatformChange($event.value)">
+      <mat-select-trigger>
+        <span class="d-flex align-items-center gap-6">
+          <i-tabler name="world" class="icon-16"></i-tabler>
+          {{ platform ? platformLabel(platform) : ('d3.demoLeads.filters.allPlatforms' | translate) }}
+        </span>
+      </mat-select-trigger>
+      <mat-option [value]="all">{{ 'd3.demoLeads.filters.allPlatforms' | translate }}</mat-option>
+      @for (p of platforms; track p) {
+        <mat-option [value]="p">{{ platformLabel(p) }}</mat-option>
+      }
+    </mat-select>
+
+    <mat-select class="filter-select-native" [value]="range ?? all" disableOptionCentering
+                [attr.aria-label]="'d3.demoLeads.filters.date' | translate" (selectionChange)="onRangeChange($event.value)">
+      <mat-select-trigger>
+        <span class="d-flex align-items-center gap-6">
+          <i-tabler name="calendar" class="icon-16"></i-tabler>
+          {{ (range ? 'd3.demoLeads.filters.ranges.' + range : 'd3.demoLeads.filters.allDates') | translate }}
+        </span>
+      </mat-select-trigger>
+      <mat-option [value]="all">{{ 'd3.demoLeads.filters.allDates' | translate }}</mat-option>
+      @for (r of dateRanges; track r) {
+        <mat-option [value]="r">{{ ('d3.demoLeads.filters.ranges.' + r) | translate }}</mat-option>
+      }
+    </mat-select>
+
+    <mat-select class="filter-select-native" [value]="assignee ?? all" disableOptionCentering
+                [attr.aria-label]="'d3.demoLeads.filters.assignee' | translate" (selectionChange)="onAssigneeChange($event.value)">
+      <mat-select-trigger>
+        <span class="d-flex align-items-center gap-6">
+          <i-tabler name="user-check" class="icon-16"></i-tabler>
+          {{ assigneeLabel(assignee) }}
+        </span>
+      </mat-select-trigger>
+      <mat-option [value]="all">{{ 'd3.demoLeads.filters.allAssignees' | translate }}</mat-option>
+      @if (myId()) {
+        <mat-option [value]="assignedToMe">{{ 'd3.demoLeads.filters.me' | translate }}</mat-option>
+      }
+      @for (e of employees; track e.id) {
+        @if (e.id !== myId()) {
+          <mat-option [value]="e.id">{{ e.name }}</mat-option>
+        }
+      }
+    </mat-select>
+  </div>
+
+  @if (loading) {
+    <app-dashboard-loading variant="table" [rows]="8"></app-dashboard-loading>
+  } @else {
+    <div class="table-box">
+      <div class="table-responsive">
+        <table class="table da-table m-0">
+          <thead>
+            <tr>
+              <th>{{ 'd3.demoLeads.table.request' | translate }}</th>
+              <th>{{ 'd3.demoLeads.table.email' | translate }}</th>
+              <th>{{ 'd3.demoLeads.table.campaign' | translate }}</th>
+              <th>{{ 'd3.demoLeads.table.stage' | translate }}</th>
+              <th>{{ 'd3.demoLeads.table.warnings' | translate }}</th>
+              <th>{{ 'd3.demoLeads.table.assignee' | translate }}</th>
+              <th>{{ 'd3.demoLeads.table.date' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items; track item.id) {
+              <tr class="da-row" tabindex="0" (click)="open(item)" (keydown.enter)="open(item)">
+                <td class="da-name-cell">
+                  @if (item.personalDataErased) {
+                    <span class="da-name lead-erased">{{ 'd3.demoLeads.erased.name' | translate }}</span>
+                  } @else {
+                    <span class="da-name" dir="auto" [title]="item.fullName ?? ''">{{ item.fullName || '—' }}</span>
+                    @if (item.companyName) { <span class="lead-sub" dir="auto">{{ item.companyName }}</span> }
+                  }
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.demoLeads.table.email' | translate }}</span>
+                  @if (item.email && !item.personalDataErased) {
+                    <span class="da-ltr da-cell-text" [title]="item.email">{{ item.email }}</span>
+                  } @else { <span class="da-muted">—</span> }
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.demoLeads.table.campaign' | translate }}</span>
+                  @if (item.campaign) {
+                    <span class="da-cell-text" dir="auto">{{ item.campaign.name }}</span>
+                    @if (item.campaign.platform) { <span class="lead-sub">{{ platformLabel(item.campaign.platform) }}</span> }
+                  } @else {
+                    <span class="da-muted">{{ 'd3.demoLeads.list.noCampaign' | translate }}</span>
+                  }
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.demoLeads.table.stage' | translate }}</span>
+                  <span class="da-status" [ngClass]="stageClass(item.stageKey)">
+                    <span class="dot"></span>{{ stageLabel(item.stageKey) }}
+                  </span>
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.demoLeads.table.warnings' | translate }}</span>
+                  @if ((item.warningsCount ?? 0) > 0) {
+                    <span class="lead-warn" [title]="'d3.demoLeads.list.warningsHint' | translate">
+                      <i-tabler name="alert-triangle" class="icon-14"></i-tabler>
+                      <span class="da-ltr" dir="ltr">{{ fmt(item.warningsCount!) }}</span>
+                    </span>
+                  } @else { <span class="da-muted">—</span> }
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.demoLeads.table.assignee' | translate }}</span>
+                  @if (item.assignedToAdminName) {
+                    <span class="da-cell-text" dir="auto">{{ item.assignedToAdminName }}</span>
+                  } @else { <span class="da-muted">{{ 'd3.demoLeads.list.unassigned' | translate }}</span> }
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.demoLeads.table.date' | translate }}</span>
+                  @if (when(item); as w) {
+                    <span class="da-ltr da-cell-text" dir="ltr" [title]="w.full">{{ w.day }}</span>
+                    <span class="lead-sub da-ltr" dir="ltr">{{ w.time }}</span>
+                  } @else { <span class="da-muted">—</span> }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="p-0">
+                  @if (loadError) {
+                    <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.demoLeads.list.errorTitle" descKey="">
+                      <p class="da-load-error">{{ loadError }}</p>
+                      <button type="button" class="da-btn sm" (click)="load()">
+                        <i-tabler name="refresh" class="icon-16"></i-tabler>
+                        {{ 'd3.demoAccounts.actions.retry' | translate }}
+                      </button>
+                    </app-dashboard-empty>
+                  } @else if (hasFilters) {
+                    <app-dashboard-empty icon="filter-off" titleKey="d3.demoAccounts.empty.noMatchTitle" descKey="">
+                      <button type="button" class="da-link-btn" (click)="clearFilters()">
+                        {{ 'd3.demoAccounts.actions.clearFilters' | translate }}
+                      </button>
+                    </app-dashboard-empty>
+                  } @else {
+                    <app-dashboard-empty icon="inbox" titleKey="d3.demoLeads.list.emptyTitle"
+                                         descKey="d3.demoLeads.list.emptyDesc"></app-dashboard-empty>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  @if (!loading && totalPages > 1) {
+    <div class="pagination-wrapper">
+      <span class="pagination-total">{{ 'd3.demoLeads.list.total' | appPlural: totalCount }}</span>
+      <div class="pagination-controls">
+        <button type="button" class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate" [disabled]="page === 1" (click)="changePage(page - 1)">
+          <i-tabler [name]="dir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-18"></i-tabler>
+        </button>
+        @for (p of visiblePages; track $index) {
+          @if (p === '...') {
+            <span class="page-ellipsis">...</span>
+          } @else {
+            <button type="button" class="page-number-btn" [class.active]="page === p" (click)="changePage($any(p))">{{ fmt($any(p)) }}</button>
+          }
+        }
+        <button type="button" class="page-nav-btn" [attr.aria-label]="'common.pagination.nextPage' | translate" [disabled]="page === totalPages" (click)="changePage(page + 1)">
+          <i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler>
+        </button>
+      </div>
+    </div>
+  }
+</div>

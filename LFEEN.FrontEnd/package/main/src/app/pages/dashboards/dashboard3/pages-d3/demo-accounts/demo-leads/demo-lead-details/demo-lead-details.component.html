@@ -1,0 +1,240 @@
+<div class="da-root da-page" [dir]="dir">
+  @if (loading) {
+    <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+  } @else if (notFound) {
+    <app-dashboard-empty variant="error" icon="file-off"
+      titleKey="d3.demoLeads.details.notFoundTitle" descKey="d3.demoLeads.details.notFoundDesc"
+      actionKey="d3.demoLeads.details.backToList" actionIcon="arrow-back-up" (action)="backToList()">
+    </app-dashboard-empty>
+  } @else if (loadError) {
+    <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.demoLeads.details.errorTitle" descKey="">
+      <p class="da-load-error">{{ loadError }}</p>
+      <button type="button" class="da-btn sm" (click)="load()">
+        <i-tabler name="refresh" class="icon-16"></i-tabler>
+        {{ 'd3.demoAccounts.actions.retry' | translate }}
+      </button>
+    </app-dashboard-empty>
+  } @else if (lead) {
+
+    <!-- Header -->
+    <div class="da-page__bar">
+      <div>
+        <div class="ld-title">
+          @if (lead.personalDataErased) {
+            <h2 class="lead-erased">{{ 'd3.demoLeads.erased.name' | translate }}</h2>
+          } @else {
+            <h2 dir="auto">{{ lead.fullName || '—' }}</h2>
+          }
+          <span class="da-status" [ngClass]="stageClass(lead.stageKey)">
+            <span class="dot"></span>{{ stageLabel(lead.stageKey) }}
+          </span>
+        </div>
+        <p>
+          @if (lead.companyName && !lead.personalDataErased) { <span dir="auto">{{ lead.companyName }}</span> · }
+          <span class="da-ltr" dir="ltr">{{ date(lead.createdAt) }}</span>
+        </p>
+      </div>
+      @if (canDecide) {
+        <div class="ld-actions">
+          <button type="button" class="da-btn danger-outline" (click)="reject()">
+            <i-tabler name="circle-x" class="icon-16"></i-tabler>
+            {{ 'd3.demoLeads.details.reject' | translate }}
+          </button>
+          <button type="button" class="da-btn primary" (click)="approve()">
+            <i-tabler name="circle-check" class="icon-16"></i-tabler>
+            {{ 'd3.demoLeads.details.approve' | translate }}
+          </button>
+        </div>
+      }
+    </div>
+
+    @if (lead.personalDataErased) {
+      <div class="da-alert soft">
+        <i-tabler name="eraser" class="icon-18"></i-tabler>
+        <p>{{ 'd3.demoLeads.erased.text' | translate }}</p>
+      </div>
+    }
+
+    <!-- Warnings: hints only, the decision is the admin's -->
+    @if (lead.warnings?.length) {
+      <div class="da-alert warning lead-warnings" role="note">
+        <i-tabler name="alert-triangle" class="icon-18"></i-tabler>
+        <div class="da-alert__body">
+          <strong>{{ 'd3.demoLeads.details.warningsTitle' | translate }}</strong>
+          <ul>
+            @for (w of lead.warnings; track w.key) { <li>{{ warningText(w) }}</li> }
+          </ul>
+        </div>
+      </div>
+    }
+
+    @if (lead.stageKey === 'send_failed' && lead.demoAccount?.demoAccountId) {
+      <div class="da-alert danger">
+        <i-tabler name="mail-off" class="icon-18"></i-tabler>
+        <div class="da-alert__body">
+          <p>{{ 'd3.demoLeads.details.sendFailed' | translate }}</p>
+          @if (canResendAccount()) {
+            <a class="da-btn sm" [routerLink]="['/', currentLang, 'd3', 'demo-accounts', lead.demoAccount!.demoAccountId, 'resend']">
+              <i-tabler name="send" class="icon-16"></i-tabler>
+              {{ 'd3.demoLeads.details.resendFromAccounts' | translate }}
+            </a>
+          } @else if (canOpenAccount()) {
+            <a class="da-btn sm" [routerLink]="['/', currentLang, 'd3', 'demo-accounts', lead.demoAccount!.demoAccountId]">
+              {{ 'd3.demoLeads.details.openAccount' | translate }}
+            </a>
+          }
+        </div>
+      </div>
+    }
+
+    <div class="da-page__grid">
+      <div class="da-page__main">
+
+        <!-- Customer -->
+        <section class="da-card">
+          <h3>{{ 'd3.demoLeads.details.customer' | translate }}</h3>
+          @if (lead.personalDataErased) {
+            <p class="da-muted m-0">{{ 'd3.demoLeads.erased.short' | translate }}</p>
+          } @else {
+            <dl class="lead-kv">
+              <div><dt>{{ 'd3.demoLeads.fields.fullName' | translate }}</dt><dd dir="auto">{{ lead.fullName || '—' }}</dd></div>
+              <div><dt>{{ 'd3.demoLeads.fields.email' | translate }}</dt><dd><span class="da-ltr" dir="ltr">{{ lead.email || '—' }}</span></dd></div>
+              <div><dt>{{ 'd3.demoLeads.fields.companyName' | translate }}</dt><dd dir="auto">{{ lead.companyName || '—' }}</dd></div>
+              <div><dt>{{ 'd3.demoLeads.fields.phone' | translate }}</dt><dd><span class="da-ltr" dir="ltr">{{ phone(lead.phone) || '—' }}</span></dd></div>
+              <div><dt>{{ 'd3.demoLeads.fields.units' | translate }}</dt><dd>{{ choice('units', lead.unitsRange) }}</dd></div>
+              <div><dt>{{ 'd3.demoLeads.fields.business' | translate }}</dt><dd>{{ choice('business', lead.businessType) }}</dd></div>
+              <div><dt>{{ 'd3.demoLeads.fields.city' | translate }}</dt><dd dir="auto">{{ lead.city || '—' }}</dd></div>
+              <div><dt>{{ 'd3.demoLeads.fields.language' | translate }}</dt><dd>{{ languageLabel(lead.language) }}</dd></div>
+              <div><dt>{{ 'd3.demoLeads.fields.marketing' | translate }}</dt>
+                <dd>{{ (lead.marketingOptIn ? 'd3.demoLeads.details.marketingYes' : 'd3.demoLeads.details.marketingNo') | translate }}</dd></div>
+            </dl>
+          }
+        </section>
+
+        <!-- Source -->
+        <section class="da-card">
+          <h3>{{ 'd3.demoLeads.details.source' | translate }}</h3>
+          <div class="lead-visits">
+            @for (v of [{ key: 'first', visit: lead.firstVisit }, { key: 'last', visit: lead.lastVisit }]; track v.key) {
+              <div class="lead-visit">
+                <div class="lead-visit__head">
+                  <span class="lead-visit__title">{{ ('d3.demoLeads.details.' + v.key + 'Visit') | translate }}</span>
+                  @if (date(v.visit?.visitAt); as at) { <span class="da-muted da-ltr" dir="ltr">{{ at }}</span> }
+                </div>
+                @if (v.visit) {
+                  <dl>
+                    <dt>{{ 'd3.demoLeads.fields.campaign' | translate }}</dt>
+                    <dd dir="auto">{{ visitCampaign(v.visit) || v.visit.campaignCode || ('d3.demoLeads.list.noCampaign' | translate) }}</dd>
+                    <dt>utm_source</dt><dd><span class="da-ltr" dir="ltr">{{ v.visit.utmSource || '—' }}</span></dd>
+                    <dt>utm_medium</dt><dd><span class="da-ltr" dir="ltr">{{ v.visit.utmMedium || '—' }}</span></dd>
+                    <dt>utm_campaign</dt><dd><span class="da-ltr" dir="ltr">{{ v.visit.utmCampaign || '—' }}</span></dd>
+                    <dt>utm_content</dt><dd><span class="da-ltr" dir="ltr">{{ v.visit.utmContent || '—' }}</span></dd>
+                    <dt>utm_term</dt><dd><span class="da-ltr" dir="ltr">{{ v.visit.utmTerm || '—' }}</span></dd>
+                    <dt>{{ 'd3.demoLeads.fields.referrer' | translate }}</dt><dd><span class="da-ltr" dir="ltr">{{ v.visit.referrer || '—' }}</span></dd>
+                  </dl>
+                } @else {
+                  <p class="da-muted m-0">{{ 'd3.demoLeads.details.noVisit' | translate }}</p>
+                }
+              </div>
+            }
+          </div>
+          <dl class="lead-kv">
+            <div><dt>{{ 'd3.demoLeads.fields.device' | translate }}</dt><dd dir="auto">{{ lead.device || '—' }}</dd></div>
+            <div><dt>{{ 'd3.demoLeads.fields.clickIds' | translate }}</dt>
+              <dd><span class="da-ltr" dir="ltr">fbclid: {{ lead.fbclid || '—' }} · gclid: {{ lead.gclid || '—' }} · ttclid: {{ lead.ttclid || '—' }}</span></dd></div>
+          </dl>
+        </section>
+
+        <!-- Consent proof -->
+        <section class="da-card">
+          <h3>{{ 'd3.demoLeads.details.consent' | translate }}</h3>
+          <dl class="lead-kv">
+            <div><dt>{{ 'd3.demoLeads.fields.consentAt' | translate }}</dt><dd><span class="da-ltr" dir="ltr">{{ date(lead.consentAt) || '—' }}</span></dd></div>
+            <div><dt>{{ 'd3.demoLeads.fields.consentVersion' | translate }}</dt><dd><span class="da-ltr" dir="ltr">{{ lead.consentVersion || '—' }}</span></dd></div>
+            <div><dt>{{ 'd3.demoLeads.fields.ipAddress' | translate }}</dt><dd><span class="da-ltr" dir="ltr">{{ lead.ipAddress || '—' }}</span></dd></div>
+          </dl>
+        </section>
+
+        <!-- Decision -->
+        @if (lead.status !== 'New') {
+          <section class="da-card">
+            <h3>{{ 'd3.demoLeads.details.decision' | translate }}</h3>
+            <dl class="lead-kv">
+              <div><dt>{{ 'd3.demoLeads.fields.status' | translate }}</dt><dd>{{ ('d3.demoLeads.status.' + lead.status) | translate }}</dd></div>
+              <div><dt>{{ 'd3.demoLeads.fields.decidedAt' | translate }}</dt><dd><span class="da-ltr" dir="ltr">{{ date(lead.decidedAt) || '—' }}</span></dd></div>
+              <div><dt>{{ 'd3.demoLeads.fields.decidedBy' | translate }}</dt><dd dir="auto">{{ lead.decidedByAdminName || '—' }}</dd></div>
+              @if (lead.status === 'Rejected') {
+                <div><dt>{{ 'd3.demoLeads.fields.rejectReason' | translate }}</dt><dd>{{ rejectReasonLabel(lead.rejectReason) }}</dd></div>
+                @if (lead.rejectNote) {
+                  <div><dt>{{ 'd3.demoLeads.fields.rejectNote' | translate }}</dt><dd dir="auto">{{ lead.rejectNote }}</dd></div>
+                }
+              }
+            </dl>
+          </section>
+        }
+      </div>
+
+      <aside class="da-page__main">
+        <!-- Assignment -->
+        <section class="da-card">
+          <h3>{{ 'd3.demoLeads.details.assignment' | translate }}</h3>
+          <div class="da-field">
+            <label for="ld-assignee">{{ 'd3.demoLeads.fields.assignee' | translate }}</label>
+            <select id="ld-assignee" class="da-input" [disabled]="!canManage() || assigning || !!lead.personalDataErased"
+                    [ngModel]="assigneeValue" (ngModelChange)="assign($event)">
+              <option [value]="unassigned">{{ 'd3.demoLeads.list.unassigned' | translate }}</option>
+              @for (o of assigneeOptions; track o.id) {
+                <option [value]="o.id">{{ o.name }}</option>
+              }
+            </select>
+          </div>
+        </section>
+
+        <!-- Notes: one field, saved whole -->
+        <section class="da-card">
+          <h3>{{ 'd3.demoLeads.details.notes' | translate }}</h3>
+          <div class="da-field">
+            <label for="ld-notes" class="tw-sr-only">{{ 'd3.demoLeads.details.notes' | translate }}</label>
+            <textarea id="ld-notes" class="da-input" rows="5" [maxLength]="notesMax"
+                      [placeholder]="'d3.demoLeads.details.notesPlaceholder' | translate"
+                      [disabled]="!canManage() || savingNotes" [(ngModel)]="notesDraft"></textarea>
+          </div>
+          @if (canManage()) {
+            <div>
+              <button type="button" class="da-btn sm" [disabled]="savingNotes || !notesChanged" (click)="saveNotes()">
+                @if (savingNotes) { <span class="da-spin"></span> }
+                {{ 'd3.demoLeads.details.saveNotes' | translate }}
+              </button>
+            </div>
+          }
+        </section>
+
+        <!-- Trial account -->
+        <section class="da-card">
+          <h3>{{ 'd3.demoLeads.details.account' | translate }}</h3>
+          @if (lead.demoAccount; as acc) {
+            <dl class="lead-kv">
+              <div><dt>{{ 'd3.demoLeads.fields.accountStatus' | translate }}</dt>
+                <dd>{{ acc.status ? (('d3.demoAccounts.status.' + acc.status) | translate) : '—' }}</dd></div>
+              <div><dt>{{ 'd3.demoLeads.fields.expiresAt' | translate }}</dt><dd><span class="da-ltr" dir="ltr">{{ date(acc.expiresAt, false) || '—' }}</span></dd></div>
+              <div><dt>{{ 'd3.demoLeads.fields.signedIn' | translate }}</dt><dd>{{ yesNo(acc.signedIn) }}</dd></div>
+              <div><dt>{{ 'd3.demoLeads.fields.activationRequested' | translate }}</dt><dd>{{ yesNo(acc.activationRequested) }}</dd></div>
+            </dl>
+            @if (canOpenAccount()) {
+              <div>
+                <a class="da-btn sm" [routerLink]="['/', currentLang, 'd3', 'demo-accounts', acc.demoAccountId]">
+                  <i-tabler name="external-link" class="icon-16"></i-tabler>
+                  {{ 'd3.demoLeads.details.openAccount' | translate }}
+                </a>
+              </div>
+            }
+          } @else {
+            <p class="da-muted m-0">
+              {{ (lead.status === 'Rejected' ? 'd3.demoLeads.details.noAccountRejected' : 'd3.demoLeads.details.noAccount') | translate }}
+            </p>
+          }
+        </section>
+      </aside>
+    </div>
+  }
+</div>

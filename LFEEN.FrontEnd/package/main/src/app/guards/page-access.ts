@@ -237,6 +237,25 @@ export function canOpenDemoSignupLinks(permissions: readonly string[] | null | u
 }
 
 /**
+ * TAS-4104: demo requests from ads, campaigns and results (api/admin/demo-leads, api/admin/demo-campaigns).
+ * The guide proposes DemoLeads.View for reading and DemoLeads.Manage for approve / reject / assign /
+ * campaigns. Until the server sends them to an admin, the tabs and routes stay hidden for everyone,
+ * so nothing that works today changes.
+ */
+export const DEMO_LEADS_VIEW_PERMISSION = 'demoleads.view';
+export const DEMO_LEADS_MANAGE_PERMISSION = 'demoleads.manage';
+
+/** Manage includes reading (the screens are useless to a manager otherwise). */
+export function canViewDemoLeads(permissions: readonly string[] | null | undefined): boolean {
+  const perms = permissions as string[] | null | undefined;
+  return hasPermission(perms, DEMO_LEADS_VIEW_PERMISSION) || hasPermission(perms, DEMO_LEADS_MANAGE_PERMISSION);
+}
+
+export function canManageDemoLeads(permissions: readonly string[] | null | undefined): boolean {
+  return hasPermission(permissions as string[] | null | undefined, DEMO_LEADS_MANAGE_PERMISSION);
+}
+
+/**
  * Team management's «هيكل الأقسام» / «كل الموظفين» tabs and every list they load
  * (departments, departments/employees) are under DepartmentsController, which needs
  * Departments.View — or Admins.View, which the API accepts for those reads (BUG-4286).

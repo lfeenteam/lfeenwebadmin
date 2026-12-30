@@ -1,0 +1,15 @@
+@use '../../demo-accounts';
+@use '../demo-leads';
+
+.ld-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ld-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}

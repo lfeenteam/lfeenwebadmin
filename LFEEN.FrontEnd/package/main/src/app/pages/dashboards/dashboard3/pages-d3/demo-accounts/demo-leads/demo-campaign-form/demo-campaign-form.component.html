@@ -1,0 +1,209 @@
+<div class="da-root da-page" [dir]="dir">
+  @if (loading) {
+    <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+  } @else if (notFound) {
+    <app-dashboard-empty variant="error" icon="file-off"
+      titleKey="d3.demoLeads.campaigns.form.notFoundTitle" descKey="d3.demoLeads.campaigns.form.notFoundDesc"
+      actionKey="d3.demoLeads.campaigns.form.backToList" actionIcon="arrow-back-up" (action)="backToList()">
+    </app-dashboard-empty>
+  } @else if (loadError) {
+    <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.demoLeads.campaigns.errorTitle" descKey="">
+      <p class="da-load-error">{{ loadError }}</p>
+      <button type="button" class="da-btn sm" (click)="load()">
+        <i-tabler name="refresh" class="icon-16"></i-tabler>
+        {{ 'd3.demoAccounts.actions.retry' | translate }}
+      </button>
+    </app-dashboard-empty>
+  } @else {
+    <form novalidate class="da-page" (ngSubmit)="save()">
+      <div class="da-page__bar">
+        <div>
+          <h2>{{ (isEdit ? 'd3.demoLeads.campaigns.form.editTitle' : 'd3.demoLeads.campaigns.form.createTitle') | translate }}</h2>
+          <p>{{ 'd3.demoLeads.campaigns.form.subtitle' | translate }}</p>
+        </div>
+        <div class="da-page__actions">
+          <button type="button" class="da-btn" [disabled]="saving" (click)="cancel()">{{ 'd3.demoAccounts.actions.cancel' | translate }}</button>
+          <button type="submit" class="da-btn primary" [disabled]="saving">
+            @if (saving) { <span class="da-spin"></span> }
+            {{ 'd3.demoLeads.campaigns.form.save' | translate }}
+          </button>
+        </div>
+      </div>
+
+      @if (serverError) {
+        <div class="da-alert danger" role="alert">
+          <i-tabler name="alert-circle" class="icon-18"></i-tabler>
+          <p>{{ serverError }}</p>
+        </div>
+      }
+
+      <div class="da-page__grid">
+        <div class="da-page__main">
+
+          <!-- Campaign -->
+          <section class="da-card">
+            <h3><span class="da-step">1</span>{{ 'd3.demoLeads.campaigns.form.campaign' | translate }}</h3>
+
+            <div class="da-field">
+              <label for="cf-name">{{ 'd3.demoLeads.campaigns.form.name' | translate }}<span class="req">*</span></label>
+              <input id="cf-name" name="name" type="text" class="da-input" dir="auto" [maxLength]="limits.campaignName"
+                     [class.invalid]="shownErrors.name" [appFieldError]="shownErrors.name" fieldErrorId="cf-name-err"
+                     [disabled]="saving" [(ngModel)]="form.name" />
+              @if (shownErrors.name) { <p id="cf-name-err" class="da-error" role="alert">{{ shownErrors.name | translate }}</p> }
+            </div>
+
+            <div class="da-field">
+              <label for="cf-platform">{{ 'd3.demoLeads.campaigns.form.platform' | translate }}<span class="req">*</span></label>
+              <select id="cf-platform" name="platform" class="da-input" [class.invalid]="shownErrors.platform"
+                      [appFieldError]="shownErrors.platform" fieldErrorId="cf-platform-err" [disabled]="saving" [(ngModel)]="form.platform">
+                <option [ngValue]="null" disabled>{{ 'd3.demoLeads.campaigns.form.platformPlaceholder' | translate }}</option>
+                @for (p of platforms; track p) { <option [ngValue]="p">{{ platformLabel(p) }}</option> }
+              </select>
+              @if (shownErrors.platform) { <p id="cf-platform-err" class="da-error" role="alert">{{ shownErrors.platform | translate }}</p> }
+            </div>
+
+            <fieldset class="cf-group" [disabled]="saving">
+              <legend class="da-label">{{ 'd3.demoLeads.campaigns.form.kind' | translate }}</legend>
+              <div class="cf-row">
+                @for (k of kinds; track k) {
+                  <label class="da-check">
+                    <input type="radio" name="kind" [value]="k" [(ngModel)]="form.kind" />
+                    {{ ('d3.demoLeads.kinds.' + k) | translate }}
+                  </label>
+                }
+              </div>
+            </fieldset>
+
+            <div class="da-field">
+              <label for="cf-code">{{ 'd3.demoLeads.campaigns.form.code' | translate }}</label>
+              @if (isEdit) {
+                <input id="cf-code" name="code" type="text" class="da-input da-mono" dir="ltr" [value]="form.code" disabled />
+                <p class="da-helper">{{ 'd3.demoLeads.campaigns.form.codeLocked' | translate }}</p>
+              } @else {
+                <label class="da-check">
+                  <input type="checkbox" name="autoCode" [disabled]="saving" [(ngModel)]="form.autoCode" (ngModelChange)="codeServerError = null" />
+                  {{ 'd3.demoLeads.campaigns.form.autoCode' | translate }}
+                </label>
+                @if (!form.autoCode) {
+                  <input id="cf-code" name="code" type="text" class="da-input da-mono" dir="ltr" autocomplete="off"
+                         [maxLength]="limits.codeMax" placeholder="fb-dec"
+                         [class.invalid]="shownErrors.code || codeServerError"
+                         [appFieldError]="shownErrors.code || codeServerError" fieldErrorId="cf-code-err"
+                         [disabled]="saving" [ngModel]="form.code" (ngModelChange)="onCodeInput($event)" />
+                }
+                @if (codeServerError) {
+                  <p id="cf-code-err" class="da-error" role="alert">{{ codeServerError }}</p>
+                } @else if (shownErrors.code) {
+                  <p id="cf-code-err" class="da-error" role="alert">{{ shownErrors.code | translate }}</p>
+                } @else {
+                  <p class="da-helper">{{ 'd3.demoLeads.campaigns.form.codeHelp' | translate: { min: limits.codeMin, max: limits.codeMax } }}</p>
+                }
+              }
+            </div>
+          </section>
+
+          <!-- Trial account and invitation -->
+          <section class="da-card">
+            <h3><span class="da-step">2</span>{{ 'd3.demoLeads.campaigns.form.trial' | translate }}</h3>
+
+            <div class="da-field">
+              <label for="cf-days">{{ 'd3.demoLeads.campaigns.form.days' | translate }}</label>
+              <input id="cf-days" name="days" type="text" class="da-input" dir="ltr" inputmode="numeric" appNumericInput="decimal"
+                     [class.invalid]="shownErrors.durationDays" [appFieldError]="shownErrors.durationDays" fieldErrorId="cf-days-err"
+                     [disabled]="saving" [(ngModel)]="form.durationDays" />
+              @if (shownErrors.durationDays) {
+                <p id="cf-days-err" class="da-error" role="alert">{{ shownErrors.durationDays | translate }}</p>
+              } @else {
+                <p class="da-helper">{{ 'd3.demoLeads.campaigns.form.daysHelp' | translate }}</p>
+              }
+            </div>
+
+            <div class="da-field">
+              <label for="cf-lang">{{ 'd3.demoLeads.approve.language' | translate }}</label>
+              <select id="cf-lang" name="language" class="da-input" [disabled]="saving" [(ngModel)]="form.invitationLanguage">
+                <option value="">{{ 'd3.demoLeads.approve.languageDefault' | translate }}</option>
+                <option value="ar">{{ 'd3.demoLeads.languages.ar' | translate }}</option>
+                <option value="en">{{ 'd3.demoLeads.languages.en' | translate }}</option>
+              </select>
+            </div>
+
+            <div class="da-field">
+              <label for="cf-subject">{{ 'd3.demoLeads.approve.subject' | translate }}</label>
+              <input id="cf-subject" name="subject" type="text" class="da-input" dir="auto" [maxLength]="limits.invitationSubject"
+                     [placeholder]="'d3.demoLeads.approve.subjectPlaceholder' | translate"
+                     [disabled]="saving" [(ngModel)]="form.invitationSubject" />
+            </div>
+
+            <div class="da-field">
+              <label for="cf-message">{{ 'd3.demoLeads.approve.message' | translate }}</label>
+              <textarea id="cf-message" name="message" class="da-input" rows="4" dir="auto" [maxLength]="limits.invitationMessage"
+                        [placeholder]="'d3.demoLeads.approve.messagePlaceholder' | translate"
+                        [disabled]="saving" [(ngModel)]="form.invitationMessage"></textarea>
+              <p class="da-helper">{{ 'd3.demoLeads.campaigns.form.invitationHelp' | translate }}</p>
+            </div>
+          </section>
+
+          <!-- Period and budget -->
+          <section class="da-card">
+            <h3><span class="da-step">3</span>{{ 'd3.demoLeads.campaigns.form.periodBudget' | translate }}</h3>
+
+            <div class="cf-grid">
+              <div class="da-field">
+                <label for="cf-start">{{ 'd3.demoLeads.campaigns.form.startsAt' | translate }}</label>
+                <input id="cf-start" name="startsAt" type="date" class="da-input" dir="ltr" [class.invalid]="shownErrors.dates"
+                       [appFieldError]="shownErrors.dates" fieldErrorId="cf-dates-err"
+                       [disabled]="saving" [(ngModel)]="form.startsAt" />
+              </div>
+              <div class="da-field">
+                <label for="cf-end">{{ 'd3.demoLeads.campaigns.form.endsAt' | translate }}</label>
+                <input id="cf-end" name="endsAt" type="date" class="da-input" dir="ltr" [class.invalid]="shownErrors.dates"
+                       [appFieldError]="shownErrors.dates" fieldErrorId="cf-dates-err"
+                       [disabled]="saving" [(ngModel)]="form.endsAt" />
+              </div>
+            </div>
+            @if (shownErrors.dates) { <p id="cf-dates-err" class="da-error" role="alert">{{ shownErrors.dates | translate }}</p> }
+
+            <div class="da-field">
+              <label for="cf-budget">{{ 'd3.demoLeads.campaigns.form.budget' | translate }}</label>
+              <input id="cf-budget" name="budget" type="text" class="da-input" dir="ltr" inputmode="decimal" appNumericInput="decimal"
+                     [class.invalid]="shownErrors.budget" [appFieldError]="shownErrors.budget" fieldErrorId="cf-budget-err"
+                     [disabled]="saving" [(ngModel)]="form.budget" />
+              @if (shownErrors.budget) {
+                <p id="cf-budget-err" class="da-error" role="alert">{{ shownErrors.budget | translate }}</p>
+              } @else {
+                <p class="da-helper">{{ 'd3.demoLeads.campaigns.form.budgetHelp' | translate }}</p>
+              }
+            </div>
+
+            <div class="da-field">
+              <label for="cf-note">{{ 'd3.demoLeads.campaigns.form.note' | translate }}</label>
+              <textarea id="cf-note" name="note" class="da-input" rows="2" dir="auto" [maxLength]="limits.campaignNote"
+                        [disabled]="saving" [(ngModel)]="form.note"></textarea>
+            </div>
+          </section>
+        </div>
+
+        <aside class="da-page__aside">
+          <section class="da-card">
+            <h3>{{ 'd3.demoLeads.campaigns.form.linkTitle' | translate }}</h3>
+            @if (linkPreview) {
+              <p class="cf-link da-ltr" dir="ltr">{{ linkPreview }}</p>
+            } @else {
+              <p class="da-muted m-0">{{ 'd3.demoLeads.campaigns.form.linkAfterSave' | translate }}</p>
+            }
+            <p class="da-helper">{{ 'd3.demoLeads.campaigns.utmHint' | translate }}</p>
+          </section>
+        </aside>
+      </div>
+
+      <!-- Small screens: the buttons stay in reach -->
+      <div class="da-page__footer">
+        <button type="button" class="da-btn" [disabled]="saving" (click)="cancel()">{{ 'd3.demoAccounts.actions.cancel' | translate }}</button>
+        <button type="submit" class="da-btn primary" [disabled]="saving">
+          @if (saving) { <span class="da-spin"></span> }
+          {{ 'd3.demoLeads.campaigns.form.save' | translate }}
+        </button>
+      </div>
+    </form>
+  }
+</div>

@@ -1,0 +1,138 @@
+<div class="da-root da-list" [dir]="dir">
+  <app-demo-tabs></app-demo-tabs>
+
+  <div class="da-list__head">
+    <div>
+      <h2>{{ 'd3.demoLeads.results.title' | translate }}</h2>
+      <p>{{ 'd3.demoLeads.results.subtitle' | translate }}</p>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <mat-select class="filter-select-native" [value]="range ?? all" disableOptionCentering
+                [attr.aria-label]="'d3.demoLeads.filters.date' | translate" (selectionChange)="onRangeChange($event.value)">
+      <mat-select-trigger>
+        <span class="d-flex align-items-center gap-6">
+          <i-tabler name="calendar" class="icon-16"></i-tabler>
+          {{ (range ? 'd3.demoLeads.filters.ranges.' + range : 'd3.demoLeads.filters.allDates') | translate }}
+        </span>
+      </mat-select-trigger>
+      <mat-option [value]="all">{{ 'd3.demoLeads.filters.allDates' | translate }}</mat-option>
+      @for (r of dateRanges; track r) {
+        <mat-option [value]="r">{{ ('d3.demoLeads.filters.ranges.' + r) | translate }}</mat-option>
+      }
+    </mat-select>
+
+    <mat-select class="filter-select-native" [value]="campaign ?? all" disableOptionCentering
+                [attr.aria-label]="'d3.demoLeads.filters.campaign' | translate" (selectionChange)="onCampaignChange($event.value)">
+      <mat-select-trigger>
+        <span class="d-flex align-items-center gap-6">
+          <i-tabler name="speakerphone" class="icon-16"></i-tabler>
+          {{ campaignLabel(campaign) }}
+        </span>
+      </mat-select-trigger>
+      <mat-option [value]="all">{{ 'd3.demoLeads.filters.allCampaigns' | translate }}</mat-option>
+      @for (c of campaigns; track c.id) {
+        <mat-option [value]="c.id">{{ c.name }}</mat-option>
+      }
+    </mat-select>
+  </div>
+
+  @if (loading) {
+    <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+  } @else if (loadError) {
+    <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.demoLeads.results.errorTitle" descKey="">
+      <p class="da-load-error">{{ loadError }}</p>
+      <button type="button" class="da-btn sm" (click)="load()">
+        <i-tabler name="refresh" class="icon-16"></i-tabler>
+        {{ 'd3.demoAccounts.actions.retry' | translate }}
+      </button>
+    </app-dashboard-empty>
+  } @else if (!lines.length) {
+    <app-dashboard-empty icon="chart-bar" titleKey="d3.demoLeads.results.emptyTitle" descKey="d3.demoLeads.results.emptyDesc"></app-dashboard-empty>
+  } @else {
+    @if (total) {
+      <div class="res-kpis">
+        <div class="res-kpi"><span>{{ 'd3.demoLeads.results.cols.visits' | translate }}</span><b class="da-ltr" dir="ltr">{{ num(total.visits) }}</b></div>
+        <div class="res-kpi"><span>{{ 'd3.demoLeads.results.cols.leads' | translate }}</span><b class="da-ltr" dir="ltr">{{ num(total.leads) }}</b></div>
+        <div class="res-kpi"><span>{{ 'd3.demoLeads.results.cols.approved' | translate }}</span><b class="da-ltr" dir="ltr">{{ num(total.approved) }}</b></div>
+        <div class="res-kpi"><span>{{ 'd3.demoLeads.results.cols.signedIn' | translate }}</span><b class="da-ltr" dir="ltr">{{ num(total.signedIn) }}</b></div>
+        <div class="res-kpi"><span>{{ 'd3.demoLeads.results.cols.conversion' | translate }}</span><b class="da-ltr" dir="ltr">{{ pct(total.conversionRate) }}</b></div>
+      </div>
+    }
+
+    <div class="table-box">
+      <div class="table-responsive">
+        <table class="table da-table res-table m-0">
+          <thead>
+            <tr>
+              <th>{{ 'd3.demoLeads.results.cols.campaign' | translate }}</th>
+              <th class="num">{{ 'd3.demoLeads.results.cols.visits' | translate }}</th>
+              <th class="num">{{ 'd3.demoLeads.results.cols.leads' | translate }}</th>
+              <th class="num">{{ 'd3.demoLeads.results.cols.new' | translate }}</th>
+              <th class="num">{{ 'd3.demoLeads.results.cols.approved' | translate }}</th>
+              <th class="num">{{ 'd3.demoLeads.results.cols.rejected' | translate }}</th>
+              <th class="num">{{ 'd3.demoLeads.results.cols.signedIn' | translate }}</th>
+              <th class="num">{{ 'd3.demoLeads.results.cols.activation' | translate }}</th>
+              <th class="num">{{ 'd3.demoLeads.results.cols.conversion' | translate }}</th>
+              <th class="num">{{ 'd3.demoLeads.results.cols.costPerLead' | translate }}</th>
+              <th class="num">{{ 'd3.demoLeads.results.cols.costPerApproved' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of lines; track $index) {
+              <tr class="da-row" [class.res-ad]="line.kind === 'ad'">
+                <td class="da-name-cell">
+                  @switch (line.kind) {
+                    @case ('ad') {
+                      <span class="res-name da-ltr da-mono" dir="ltr">utm_content = {{ line.row.utmContent }}</span>
+                    }
+                    @case ('none') {
+                      <span class="da-name">{{ 'd3.demoLeads.list.noCampaign' | translate }}</span>
+                    }
+                    @default {
+                      <span class="da-name" dir="auto">{{ line.row.campaign?.name }}</span>
+                      <span class="lead-sub">{{ platformLabel(line.row.campaign?.platform) }}</span>
+                    }
+                  }
+                </td>
+                <td class="num">
+                  <span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.visits' | translate }}</span>
+                  <span class="da-ltr" dir="ltr">{{ showsVisits(line) ? num(line.row.visits) : '—' }}</span>
+                </td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.leads' | translate }}</span><span class="da-ltr" dir="ltr">{{ num(line.row.leads) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.new' | translate }}</span><span class="da-ltr" dir="ltr">{{ num(line.row.new) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.approved' | translate }}</span><span class="da-ltr" dir="ltr">{{ num(line.row.approved) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.rejected' | translate }}</span><span class="da-ltr" dir="ltr">{{ num(line.row.rejected) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.signedIn' | translate }}</span><span class="da-ltr" dir="ltr">{{ num(line.row.signedIn) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.activation' | translate }}</span><span class="da-ltr" dir="ltr">{{ num(line.row.activationRequested) }}</span></td>
+                <td class="num">
+                  <span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.conversion' | translate }}</span>
+                  <span class="da-ltr" dir="ltr">{{ showsVisits(line) ? pct(line.row.conversionRate) : '—' }}</span>
+                </td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.costPerLead' | translate }}</span><span class="da-ltr" dir="ltr">{{ money(line.row.costPerLead) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.costPerApproved' | translate }}</span><span class="da-ltr" dir="ltr">{{ money(line.row.costPerApproved) }}</span></td>
+              </tr>
+            }
+            @if (total) {
+              <tr class="da-row res-total">
+                <td class="da-name-cell"><span class="da-name">{{ 'd3.demoLeads.results.total' | translate }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.visits' | translate }}</span><span class="da-ltr" dir="ltr">{{ num(total.visits) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.leads' | translate }}</span><span class="da-ltr" dir="ltr">{{ num(total.leads) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.new' | translate }}</span><span class="da-ltr" dir="ltr">{{ num(total.new) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.approved' | translate }}</span><span class="da-ltr" dir="ltr">{{ num(total.approved) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.rejected' | translate }}</span><span class="da-ltr" dir="ltr">{{ num(total.rejected) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.signedIn' | translate }}</span><span class="da-ltr" dir="ltr">{{ num(total.signedIn) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.activation' | translate }}</span><span class="da-ltr" dir="ltr">{{ num(total.activationRequested) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.conversion' | translate }}</span><span class="da-ltr" dir="ltr">{{ pct(total.conversionRate) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.costPerLead' | translate }}</span><span class="da-ltr" dir="ltr">{{ money(total.costPerLead) }}</span></td>
+                <td class="num"><span class="mobile-field-label">{{ 'd3.demoLeads.results.cols.costPerApproved' | translate }}</span><span class="da-ltr" dir="ltr">{{ money(total.costPerApproved) }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="lead-note">{{ 'd3.demoLeads.results.note' | translate }}</p>
+  }
+</div>

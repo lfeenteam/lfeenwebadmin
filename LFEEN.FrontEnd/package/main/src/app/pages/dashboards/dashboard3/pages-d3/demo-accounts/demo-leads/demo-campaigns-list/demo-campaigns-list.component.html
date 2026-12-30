@@ -1,0 +1,153 @@
+<div class="da-root da-list" [dir]="dir">
+  <app-demo-tabs></app-demo-tabs>
+
+  <div class="da-list__head">
+    <div>
+      <h2>{{ 'd3.demoLeads.campaigns.title' | translate }}</h2>
+      <p>{{ 'd3.demoLeads.campaigns.subtitle' | translate }}</p>
+    </div>
+    @if (canManage()) {
+      <a class="da-btn primary" [routerLink]="['/', currentLang, 'd3', 'demo-accounts', 'campaigns', 'new']">
+        <i-tabler name="plus" class="icon-18"></i-tabler>
+        {{ 'd3.demoLeads.campaigns.create' | translate }}
+      </a>
+    }
+  </div>
+
+  <div class="filter-bar">
+    <div class="search-wrapper">
+      <i-tabler name="search" class="icon-18 search-icon"></i-tabler>
+      <input type="text" class="search-input" [maxLength]="searchMax"
+             [placeholder]="'d3.demoLeads.campaigns.searchPlaceholder' | translate"
+             [attr.aria-label]="'d3.demoLeads.campaigns.searchPlaceholder' | translate"
+             [value]="searchText" (input)="onSearchInput($any($event.target).value)" />
+    </div>
+    <mat-select class="filter-select-native" [value]="active ?? all" disableOptionCentering
+                [attr.aria-label]="'d3.demoLeads.campaigns.table.state' | translate" (selectionChange)="onActiveChange($event.value)">
+      <mat-select-trigger>
+        <span class="d-flex align-items-center gap-6">
+          <i-tabler name="filter" class="icon-16"></i-tabler>
+          {{ (active ? 'd3.demoLeads.campaigns.state.' + active : 'd3.demoLeads.filters.allStatuses') | translate }}
+        </span>
+      </mat-select-trigger>
+      <mat-option [value]="all">{{ 'd3.demoLeads.filters.allStatuses' | translate }}</mat-option>
+      <mat-option value="active">{{ 'd3.demoLeads.campaigns.state.active' | translate }}</mat-option>
+      <mat-option value="stopped">{{ 'd3.demoLeads.campaigns.state.stopped' | translate }}</mat-option>
+    </mat-select>
+  </div>
+
+  @if (loading) {
+    <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+  } @else {
+    <div class="table-box">
+      <div class="table-responsive">
+        <table class="table da-table m-0">
+          <thead>
+            <tr>
+              <th>{{ 'd3.demoLeads.campaigns.table.campaign' | translate }}</th>
+              <th>{{ 'd3.demoLeads.campaigns.table.kind' | translate }}</th>
+              <th>{{ 'd3.demoLeads.campaigns.table.link' | translate }}</th>
+              <th>{{ 'd3.demoLeads.campaigns.table.durationPeriod' | translate }}</th>
+              <th>{{ 'd3.demoLeads.campaigns.table.budget' | translate }}</th>
+              <th>{{ 'd3.demoLeads.campaigns.table.numbers' | translate }}</th>
+              <th>{{ 'd3.demoLeads.campaigns.table.state' | translate }}</th>
+              @if (canManage()) { <th class="da-actions-cell"><span class="tw-sr-only">{{ 'common.actions' | translate }}</span></th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of items; track c.id) {
+              <tr class="da-row">
+                <td class="da-name-cell">
+                  <span class="da-name" dir="auto" [title]="c.name">{{ c.name }}</span>
+                  <span class="lead-sub">{{ platformLabel(c.platform) }}</span>
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.demoLeads.campaigns.table.kind' | translate }}</span>
+                  <span class="da-kind" [class.kind-client]="c.kind === 'Client'" [class.kind-merchant]="c.kind !== 'Client'">{{ kindLabel(c.kind) }}</span>
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.demoLeads.campaigns.table.link' | translate }}</span>
+                  @if (c.link) {
+                    <span class="camp-link">
+                      <button type="button" class="da-icon-btn" [class.copied]="copiedId === c.id"
+                              [attr.aria-label]="'d3.demoLeads.campaigns.copyLink' | translate" (click)="copyLink(c)">
+                        <i-tabler [name]="copiedId === c.id ? 'check' : 'copy'" class="icon-16"></i-tabler>
+                      </button>
+                      <span class="camp-link__url da-ltr" dir="ltr" [title]="c.link">{{ c.link }}</span>
+                    </span>
+                  } @else {
+                    <span class="da-ltr da-mono da-cell-text" dir="ltr">{{ c.code }}</span>
+                  }
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.demoLeads.campaigns.table.durationPeriod' | translate }}</span>
+                  <span class="da-cell-text">
+                    {{ c.durationDays ? ('d3.demoLeads.campaigns.daysCount' | appPlural: c.durationDays) : ('d3.demoLeads.campaigns.defaultDays' | translate) }}
+                  </span>
+                  <span class="lead-sub">{{ period(c) }}</span>
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.demoLeads.campaigns.table.budget' | translate }}</span>
+                  @if (money(c.budget); as b) { <span class="da-cell-text">{{ b }}</span> } @else { <span class="da-muted">—</span> }
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.demoLeads.campaigns.table.numbers' | translate }}</span>
+                  <span class="camp-nums">
+                    <span><b>{{ fmt(c.stats?.visits) }}</b>{{ 'd3.demoLeads.campaigns.visits' | translate }}</span>
+                    <span><b>{{ fmt(c.stats?.leads) }}</b>{{ 'd3.demoLeads.campaigns.leads' | translate }}</span>
+                    <span><b>{{ fmt(c.stats?.approved) }}</b>{{ 'd3.demoLeads.campaigns.approved' | translate }}</span>
+                  </span>
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.demoLeads.campaigns.table.state' | translate }}</span>
+                  @if (canManage() && state(c) !== 'ended') {
+                    <mat-slide-toggle [checked]="state(c) === 'active'" [disabled]="busyId === c.id"
+                                      [attr.aria-label]="'d3.demoLeads.campaigns.toggle' | translate: { name: c.name }"
+                                      (change)="toggle(c)" (click)="$event.stopPropagation()">
+                      {{ ('d3.demoLeads.campaigns.state.' + state(c)) | translate }}
+                    </mat-slide-toggle>
+                  } @else {
+                    <span class="da-status" [ngClass]="'camp-' + state(c)">
+                      <span class="dot"></span>{{ ('d3.demoLeads.campaigns.state.' + state(c)) | translate }}
+                    </span>
+                  }
+                </td>
+                @if (canManage()) {
+                  <td class="da-actions-cell">
+                    <button type="button" class="da-icon-btn" [attr.aria-label]="'d3.demoLeads.campaigns.edit' | translate" (click)="edit(c)">
+                      <i-tabler name="pencil" class="icon-16"></i-tabler>
+                    </button>
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="canManage() ? 8 : 7" class="p-0">
+                  @if (loadError) {
+                    <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.demoLeads.campaigns.errorTitle" descKey="">
+                      <p class="da-load-error">{{ loadError }}</p>
+                      <button type="button" class="da-btn sm" (click)="load()">
+                        <i-tabler name="refresh" class="icon-16"></i-tabler>
+                        {{ 'd3.demoAccounts.actions.retry' | translate }}
+                      </button>
+                    </app-dashboard-empty>
+                  } @else if (active || search) {
+                    <app-dashboard-empty icon="filter-off" titleKey="d3.demoAccounts.empty.noMatchTitle" descKey="">
+                      <button type="button" class="da-link-btn" (click)="clearFilters()">
+                        {{ 'd3.demoAccounts.actions.clearFilters' | translate }}
+                      </button>
+                    </app-dashboard-empty>
+                  } @else {
+                    <app-dashboard-empty icon="speakerphone" titleKey="d3.demoLeads.campaigns.emptyTitle"
+                                         descKey="d3.demoLeads.campaigns.emptyDesc"></app-dashboard-empty>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="lead-note">{{ 'd3.demoLeads.campaigns.utmHint' | translate }}</p>
+  }
+</div>

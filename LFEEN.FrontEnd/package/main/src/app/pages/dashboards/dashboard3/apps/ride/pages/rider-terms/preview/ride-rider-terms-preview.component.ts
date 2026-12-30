@@ -43,9 +43,14 @@ const APP_COPY: Record<RideRiderTermsPreviewLang, { badge: string; lead: string;
 export class RideRiderTermsPreviewComponent {
   readonly body = input.required<RideRiderTermsBody>();
   readonly startLang = input<RideRiderTermsPreviewLang>('ar');
+  /** The language of the field being written in (null before any): the preview turns to it. */
+  readonly focusLang = input<RideRiderTermsPreviewLang | null>(null);
 
-  /** Follows the page's language when it changes; the admin may still switch inside the preview. */
-  readonly lang = linkedSignal<RideRiderTermsPreviewLang>(() => this.startLang());
+  /**
+   * Follows the field being written in (else the page's language); the admin may still switch
+   * inside the preview, until they write in a field of the other language.
+   */
+  readonly lang = linkedSignal<RideRiderTermsPreviewLang>(() => this.focusLang() ?? this.startLang());
 
   readonly copy = computed(() => APP_COPY[this.lang()]);
   readonly title = computed(() => (this.lang() === 'ar' ? this.body().titleAr : this.body().titleEn).trim());

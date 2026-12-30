@@ -215,5 +215,88 @@ describe('TAS-3888 — due to guest (refundDueAmount)', () => {
       const cells = fixture.nativeElement.querySelectorAll('.crx-r > *').length;
       expect(cells).toBe(heads);
     });
+
+    describe('summary "due to guests on this page"', () => {
+      function summary(): string {
+        return (fixture.nativeElement.querySelectorAll('.crx-sum > div')[1] as HTMLElement).textContent!.replace(/\s+/g, ' ');
+      }
+
+      it('sums what is due, not what is held', () => {
+        render([row({ id: 1, amount: 1000, refundDueAmount: 500 }), row({ id: 2, amount: 573, refundDueAmount: 0 })]);
+        expect(summary()).toContain('d3.cancellationRefunds.layout.duePage');
+        expect(summary()).toContain('500.00');
+        expect(summary()).not.toContain('1,573.00');
+      });
+
+      it('a row without refundDueAmount counts its held amount (as before the backend change)', () => {
+        render([row({ id: 1, amount: 1000, refundDueAmount: 500 }), row({ id: 2, amount: 100 })]);
+        expect(summary()).toContain('600.00');
+      });
+
+      it('no float noise: 0.1 + 0.2 shows 0.30', () => {
+        render([row({ id: 1, refundDueAmount: 0.1 }), row({ id: 2, refundDueAmount: 0.2 })]);
+        expect(summary()).toContain('0.30');
+      });
+    });
+
+    /**
+     * Review of TAS-3888: with the sidebar open the list is the screen minus ~288px, and the old
+     * screen-width breakpoint left it narrower than a full row, so the actions were clipped.
+     * These widths are the list widths Noor AI measured (1280 → 958, 1366 → 1044, 1440 → 1118),
+     * plus wide ones. Karma runs in a real browser, so the container query really applies here.
+     */
+    describe('layout: the actions are never cut off', () => {
+      function renderAt(width: number): void {
+        render([
+          row({ id: 1, refundDueAmount: 500 }),
+          row({ id: 2, failureReasonCode: 'GATEWAY_ERROR', refundDueAmount: 350.5 }),
+        ]);
+        const host = fixture.nativeElement as HTMLElement;
+        host.style.display = 'block';
+        host.style.width = `${width}px`;
+        fixture.detectChanges();
+      }
+
+      function expectActionsInside(): void {
+        const list = (fixture.nativeElement.querySelector('.crx-list') as HTMLElement).getBoundingClientRect();
+        const buttons = Array.from(fixture.nativeElement.querySelectorAll('.crx-acts .crx-btn')) as HTMLElement[];
+        // Row 1 (manual only): «تم الحل يدويًا»; row 2: «تم الحل يدويًا» + «إعادة المحاولة».
+        expect(buttons.length).toBe(3);
+        for (const b of buttons) {
+          const r = b.getBoundingClientRect();
+          expect(r.width).toBeGreaterThan(0);
+          expect(r.left).withContext('left edge').toBeGreaterThanOrEqual(list.left - 0.5);
+          expect(r.right).withContext('right edge').toBeLessThanOrEqual(list.right + 0.5);
+        }
+      }
+
+      function headerShown(): boolean {
+        return getComputedStyle(fixture.nativeElement.querySelector('.crx-lh')).display !== 'none';
+      }
+
+      for (const width of [958, 1044, 1118, 1186]) {
+        it(`list ${width}px (too narrow for a full row): cards, every button inside`, () => {
+          renderAt(width);
+          expect(headerShown()).toBeFalse();
+          expectActionsInside();
+        });
+      }
+
+      for (const width of [1214, 1600]) {
+        it(`list ${width}px: the full table with its headings, every button inside`, () => {
+          renderAt(width);
+          expect(headerShown()).toBeTrue();
+          expectActionsInside();
+        });
+      }
+
+      for (const dir of ['rtl', 'ltr']) {
+        it(`${dir}: same at 1118px (1440 screen with the sidebar open)`, () => {
+          renderAt(1118);
+          (fixture.nativeElement.querySelector('.cr') as HTMLElement).setAttribute('dir', dir);
+          expectActionsInside();
+        });
+      }
+    });
   });
 });

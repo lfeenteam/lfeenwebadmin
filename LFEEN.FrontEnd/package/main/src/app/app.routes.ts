@@ -10,7 +10,7 @@ import { cancellationRefundsViewGuard } from './guards/cancellation-refunds-view
 import { settlementDebtsRedirectGuard } from './guards/settlement-debts-redirect.guard';
 import { serviceFaqRedirectGuard } from './guards/service-faq-redirect.guard';
 import { pageAccessGuard, pageActionGuard, permissionGuard } from './guards/page-access.guard';
-import { ADD_ROLE_PERMISSIONS, canOpenDemoSignupLinks, canOpenWalletApprovals, hasPermission } from './guards/page-access';
+import { ADD_ROLE_PERMISSIONS, canManageDemoLeads, canOpenDemoSignupLinks, canOpenWalletApprovals, canViewDemoLeads, hasPermission } from './guards/page-access';
 import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
 import { ridePlatformGuard } from './pages/dashboards/dashboard3/services/platform.service';
 import {
@@ -410,6 +410,83 @@ export const routes: Routes = [
                   showDate: true
                 },
               })),
+              // TAS-4104: demo requests from ads, campaigns and results — also above 'demo-accounts/:id'.
+              // DemoLeads.View opens them; DemoLeads.Manage creates / edits campaigns (and decides on the details page).
+              ...['demo-accounts/leads', 'demo-accounts/leads/:leadId'].map(path => ({
+                path,
+                canActivate: [authGuard, pageFlagGuard('demo-leads'), permissionGuard(canViewDemoLeads)],
+                loadComponent: path.endsWith(':leadId')
+                  ? () => import(
+                      './pages/dashboards/dashboard3/pages-d3/demo-accounts/demo-leads/demo-lead-details/demo-lead-details.component'
+                    ).then((m) => m.DemoLeadDetailsComponent)
+                  : () => import(
+                      './pages/dashboards/dashboard3/pages-d3/demo-accounts/demo-leads/demo-leads-list/demo-leads-list.component'
+                    ).then((m) => m.DemoLeadsListComponent),
+                data: path.endsWith(':leadId')
+                  ? {
+                      header: 'page',
+                      titleKey: 'd3.demoLeads.details.title',
+                      breadcrumbKey: 'd3.demoLeads.list.title',
+                      breadcrumbRoute: 'demo-accounts/leads',
+                      breadcrumbKeepListQuery: true,
+                      showBack: true,
+                      recreateOnParamChange: true
+                    }
+                  : {
+                      header: 'page',
+                      titleKey: 'd3.demoLeads.list.title',
+                      breadcrumbKey: 'd3.demoAccounts.title',
+                      breadcrumbRoute: 'demo-accounts',
+                      showDate: true
+                    },
+              })),
+              {
+                path: 'demo-accounts/campaigns',
+                canActivate: [authGuard, pageFlagGuard('demo-leads'), permissionGuard(canViewDemoLeads)],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/demo-accounts/demo-leads/demo-campaigns-list/demo-campaigns-list.component'
+                  ).then((m) => m.DemoCampaignsListComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.demoLeads.campaigns.title',
+                  breadcrumbKey: 'd3.demoAccounts.title',
+                  breadcrumbRoute: 'demo-accounts',
+                  showDate: true
+                },
+              },
+              ...['demo-accounts/campaigns/new', 'demo-accounts/campaigns/:campaignId/edit'].map(path => ({
+                path,
+                canActivate: [authGuard, pageFlagGuard('demo-leads'), permissionGuard(canManageDemoLeads)],
+                canDeactivate: [unsavedChangesGuard],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/demo-accounts/demo-leads/demo-campaign-form/demo-campaign-form.component'
+                  ).then((m) => m.DemoCampaignFormComponent),
+                data: {
+                  header: 'page',
+                  titleKey: path.endsWith('/new') ? 'd3.demoLeads.campaigns.form.createTitle' : 'd3.demoLeads.campaigns.form.editTitle',
+                  breadcrumbKey: 'd3.demoLeads.campaigns.title',
+                  breadcrumbRoute: 'demo-accounts/campaigns',
+                  showBack: true,
+                  recreateOnParamChange: true
+                },
+              })),
+              {
+                path: 'demo-accounts/campaign-results',
+                canActivate: [authGuard, pageFlagGuard('demo-leads'), permissionGuard(canViewDemoLeads)],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/demo-accounts/demo-leads/demo-campaign-results/demo-campaign-results.component'
+                  ).then((m) => m.DemoCampaignResultsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.demoLeads.results.title',
+                  breadcrumbKey: 'd3.demoAccounts.title',
+                  breadcrumbRoute: 'demo-accounts',
+                  showDate: true
+                },
+              },
               // Demo sign-up links (MUL-0004) — also above 'demo-accounts/:id'.
               {
                 path: 'demo-accounts/signup-links',

@@ -8,7 +8,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { Subject, Subscription, of, timer } from 'rxjs';
 import { catchError, distinctUntilChanged, filter as rxFilter, map, switchMap } from 'rxjs/operators';
 import {
-  RIDE_DOCUMENTS_STATUSES, RIDE_DRIVERS_DEFAULT_FILTER, RIDE_DRIVERS_PAGE_SIZE, RIDE_DRIVERS_VIEWS, RideDocumentsStatus, RideDriverFilter, RideDriverListItem,
+  RIDE_DOCUMENTS_STATUSES, RIDE_DRIVERS_DEFAULT_FILTER, RIDE_DRIVERS_PAGE_SIZE, RIDE_DRIVERS_SEARCH_MAX, RIDE_DRIVERS_VIEWS, RideDocumentsStatus, RideDriverFilter, RideDriverListItem,
   RideDriverPage, RideDriverStatus, RideDriversSummary, RideDriversView,
 } from '../../interfaces/ride-drivers.model';
 import { RIDE_LIVE_RULES, RideLivePage } from '../../interfaces/ride-live-drivers.model';
@@ -118,6 +118,8 @@ export class RideDriversComponent implements OnInit {
   });
   /** What the search box shows while typing (the URL catches up after the debounce). */
   readonly searchText = signal('');
+  /** BUG-5261: the search box stops at the relay's limit (like the trips page). */
+  readonly searchMax = RIDE_DRIVERS_SEARCH_MAX;
 
   readonly filters = computed(() => RIDE_DRIVERS_VIEWS[this.state().view]);
   readonly pageSize = RIDE_DRIVERS_PAGE_SIZE;
@@ -482,10 +484,11 @@ export class RideDriversComponent implements OnInit {
   }
 
   onSearch(value: string): void {
-    this.searchText.set(value);
+    const text = value.slice(0, this.searchMax);
+    this.searchText.set(text);
     clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => {
-      const q = value.trim();
+      const q = text.trim();
       if (q !== this.state().q) this.navigate({ ...this.state(), q });
     }, SEARCH_DEBOUNCE_MS);
   }
@@ -618,5 +621,7 @@ export function readState(p: ParamMap, view: RideDriversView): ListState {
   const text = (key: string): string | null => (captains ? (p.get(key) ?? '').trim() || null : null);
   const docsRaw = text('docs');
   const docs = docsRaw && (RIDE_DOCUMENTS_STATUSES as readonly string[]).includes(docsRaw) ? (docsRaw as RideDocumentsStatus) : null;
-  return { view, filter, q: (p.get('q') ?? '').trim(), page, zone: text('zone'), category: text('category'), docs };
+  // BUG-5261: a link with a longer ?q= is cut to the relay's limit (it would answer 400).
+  const q = (p.get('q') ?? '').trim().slice(0, RIDE_DRIVERS_SEARCH_MAX).trim();
+  return { view, filter, q, page, zone: text('zone'), category: text('category'), docs };
 }

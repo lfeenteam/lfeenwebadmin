@@ -19,7 +19,7 @@ import {
 } from '../../utils/ride-rider-terms-normalize';
 import { RideRiderTermsAcceptancesComponent } from './acceptances/ride-rider-terms-acceptances.component';
 import { RideRiderTermsEditorComponent } from './editor/ride-rider-terms-editor.component';
-import { readRiderTermsPage, riderTermsBaseUrl } from './ride-rider-terms-format';
+import { diffTermsLines, readRiderTermsPage, riderTermsBaseUrl } from './ride-rider-terms-format';
 import { RideRiderTermsComponent } from './ride-rider-terms.component';
 
 const BASE = '/ar/d3/ride/rider-terms';
@@ -161,6 +161,14 @@ describe('Rider terms: reading the relay (TAS-3815)', () => {
     expect(e(500).target).toBe('general');
     expect(e(400, 'RIDER_TERMS_TITLE_REQUIRED').messageKey).toBe('d3.ride.riderTerms.errors.title');
     expect(parseRideRiderTermsError(new HttpErrorResponse({ status: 0 })).target).toBe('network');
+  });
+
+  it('the changes from one text to another, line by line (blank lines left out)', () => {
+    expect(diffTermsLines('أ\nب\nج', 'أ\n\nج\nد')).toEqual([
+      { kind: 'same', text: 'أ' }, { kind: 'del', text: 'ب' }, { kind: 'same', text: 'ج' }, { kind: 'add', text: 'د' },
+    ]);
+    expect(diffTermsLines('', 'جديد')).toEqual([{ kind: 'add', text: 'جديد' }]);
+    expect(diffTermsLines('نفسه', 'نفسه')).toEqual([{ kind: 'same', text: 'نفسه' }]);
   });
 
   it('addresses from the URL stay on the rider pages', () => {
@@ -443,6 +451,51 @@ describe('RideRiderTermsEditorComponent (TAS-3815)', () => {
     expect(el().querySelector('#rrt-bodyEn')!.classList).toContain('is-bad');
   });
 
+  it('"before publishing" counts the steps and says what is still missing under "Publish"', () => {
+    setup(WRITE, { version: '3' });
+    cmp().setValue('titleEn', '');
+    fixture.detectChanges();
+    expect(cmp().doneCount()).toBe(3); // the English title is empty and the change isn't saved
+    expect(el().querySelector('.rrt-progress')?.textContent).toContain('d3.ride.riderTerms.editor.checkProgress');
+    expect(el().querySelector('.rrt-missing')).not.toBeNull();
+    expect(cmp().missingText()).toContain('d3.ride.riderTerms.editor.check.titleEn');
+    expect(cmp().missingText()).toContain('d3.ride.riderTerms.editor.check.saved');
+    cmp().setValue('titleEn', 'Terms 3');
+    fixture.detectChanges();
+    expect(el().querySelector('.rrt-missing')).toBeNull(); // back to the saved text: ready
+  });
+
+  it('a draft compares its text with the version in force, read once when asked', () => {
+    setup(WRITE, { version: '3' });
+    api.get.calls.reset();
+    cmp().setValue('bodyAr', 'نص 2\nسطر جديد');
+    fixture.detectChanges();
+    el().querySelector<HTMLButtonElement>('.rrt-compare-link')!.click();
+    fixture.detectChanges();
+    expect(api.get).toHaveBeenCalledOnceWith(2);
+    const lines = Array.from(el().querySelectorAll('.rrt-compare .rrt-dl')).map((l) => [l.className, l.textContent?.trim()]);
+    expect(lines).toContain([jasmine.stringContaining('is-add'), 'سطر جديد']);
+    cmp().closeCompare();
+    fixture.detectChanges();
+    expect(el().querySelector('.rrt-compare')).toBeNull();
+    cmp().openCompare();
+    expect(api.get).toHaveBeenCalledTimes(1); // the published text is kept
+  });
+
+  it('no comparison on a published version, before any version is published, or while the draft has no text', () => {
+    setup(WRITE, { version: '3' });
+    cmp().setValue('bodyAr', '');
+    cmp().setValue('bodyEn', ' ');
+    fixture.detectChanges();
+    expect(el().querySelector('.rrt-compare-link')).toBeNull();
+    TestBed.resetTestingModule();
+    setup(WRITE, { version: '2' }, {}, (a) => a.list.and.returnValue(of([summary(2), summary(1)])));
+    expect(el().querySelector('.rrt-compare-link')).toBeNull();
+    TestBed.resetTestingModule();
+    setup(WRITE, { version: '3' }, {}, (a) => a.list.and.returnValue(of([summary(3, DRAFT3)])));
+    expect(el().querySelector('.rrt-compare-link')).toBeNull();
+  });
+
   it('English opens under each Arabic field from the button by its label (no tabs)', () => {
     setup(WRITE, {}, {}, (a) => a.list.and.returnValue(of([summary(2)])));
     expect(el().querySelector('.rdt-tabs')).toBeNull();
@@ -689,6 +742,10 @@ describe('Rider terms: every key is in ar.json and en.json (TAS-3815)', () => {
         ['overview', await render(lang, RideRiderTermsComponent, BASE)],
         ['overview, nothing written', await render(lang, RideRiderTermsComponent, BASE, { tweak: (a) => a.list.and.returnValue(of([])) })],
         ['draft editor + preview', await render(lang, RideRiderTermsEditorComponent, `${BASE}/3`, { params: { version: '3' } })],
+        ['changes against the published version', await render(lang, RideRiderTermsEditorComponent, `${BASE}/3`, {
+          params: { version: '3' },
+          open: (r) => r.querySelector<HTMLButtonElement>('.rrt-compare-link')!.click(),
+        })],
         ['published version', await render(lang, RideRiderTermsEditorComponent, `${BASE}/2`, { params: { version: '2' } })],
         ['new draft', await render(lang, RideRiderTermsEditorComponent, `${BASE}/new`, { params: {}, tweak: (a) => a.list.and.returnValue(of([summary(2)])) })],
         ['new draft blocked (one at a time)', await render(lang, RideRiderTermsEditorComponent, `${BASE}/new`, { params: {} })],

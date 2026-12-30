@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -52,6 +52,7 @@ export class RidePriceSimulationComponent implements OnInit {
   private api = inject(RideFareSimulationApi);
   private translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly lang = toSignal(this.translate.onLangChange.pipe(map((e) => e.lang)), { initialValue: this.translate.currentLang });
 
@@ -150,6 +151,7 @@ export class RidePriceSimulationComponent implements OnInit {
         this.result.set(r);
         this.pricedFor.set(form);
         this.status.set('ready');
+        this.revealResult();
       },
       error: (err) => this.fail(FAILURES[rideErrorCode(err) ?? ''] ?? 'failed'),
     });
@@ -160,6 +162,22 @@ export class RidePriceSimulationComponent implements OnInit {
     this.pricedFor.set(null);
     this.failure.set(kind);
     this.status.set('error');
+    this.revealResult();
+  }
+
+  /**
+   * BUG-5250: at 1280px and below the two columns stack, so the result (or the refusal) lands under the
+   * form and the map, out of sight. After the next render, bring it into view, only when too little of it
+   * shows; side by side it is already in view and the page doesn't move.
+   */
+  private revealResult(): void {
+    setTimeout(() => {
+      const box = this.host.nativeElement.querySelector<HTMLElement>('.rps-result');
+      if (!box || typeof box.scrollIntoView !== 'function') return;
+      if (box.getBoundingClientRect().top + 120 <= window.innerHeight) return;
+      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      box.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    });
   }
 
   // ── View helpers ───────────────────────────────────────────────────────────

@@ -616,6 +616,337 @@
         "unexpected": "Something went wrong, please try again"
       }
     },
+    "demoLeads": {
+      "tabs": {
+        "leads": "Demo requests",
+        "campaigns": "Campaigns",
+        "results": "Results"
+      },
+      "list": {
+        "title": "Demo requests",
+        "subtitle": "Requests from the demo page. Approval is always manual.",
+        "export": "Export CSV",
+        "exportHint": "Exported with the current filters, up to {{max}} rows",
+        "noCampaign": "No campaign",
+        "unassigned": "Unassigned",
+        "warningsHint": "Hints to review; details are on the request page. The admin decides.",
+        "errorTitle": "Couldn't load the requests",
+        "emptyTitle": "No requests yet",
+        "emptyDesc": "Requests sent from the demo page appear here.",
+        "total": {
+          "one": "{{count}} request",
+          "other": "{{count}} requests"
+        }
+      },
+      "filters": {
+        "searchPlaceholder": "Search by name, email or business name",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "campaign": "Campaign",
+        "allCampaigns": "All campaigns",
+        "oneCampaign": "A campaign",
+        "platform": "Platform",
+        "allPlatforms": "All platforms",
+        "date": "Date",
+        "allDates": "All dates",
+        "ranges": {
+          "today": "Today",
+          "7d": "Last 7 days",
+          "30d": "Last 30 days",
+          "month": "This month"
+        },
+        "assignee": "Assignee",
+        "allAssignees": "All employees",
+        "me": "Me",
+        "oneEmployee": "An employee"
+      },
+      "table": {
+        "request": "Request",
+        "email": "Email",
+        "campaign": "Campaign",
+        "stage": "Stage",
+        "warnings": "Warnings",
+        "assignee": "Assignee",
+        "date": "Date"
+      },
+      "status": {
+        "New": "New",
+        "Approved": "Approved",
+        "Rejected": "Rejected"
+      },
+      "stage": {
+        "new": "New",
+        "sent": "Account sent",
+        "send_failed": "Sending failed",
+        "signed_in": "Signed in",
+        "activation_requested": "Asked for a real account",
+        "expired_unused": "Ended unused",
+        "stopped": "Account stopped",
+        "rejected": "Rejected"
+      },
+      "platforms": {
+        "Facebook": "Facebook",
+        "Instagram": "Instagram",
+        "Snapchat": "Snapchat",
+        "TikTok": "TikTok",
+        "Google": "Google",
+        "LinkedIn": "LinkedIn",
+        "X": "X",
+        "Other": "Other"
+      },
+      "kinds": {
+        "Merchant": "Host",
+        "Client": "Guest"
+      },
+      "erased": {
+        "name": "Data erased",
+        "text": "This request's personal data was erased after the retention period. The campaign and date stay for the results; the request can't be approved.",
+        "short": "This request's personal data was erased."
+      },
+      "warnings": {
+        "email_seen_before": "The email sent requests before",
+        "email_has_demo_account": "The email has a trial account",
+        "phone_seen_before": "The phone is used in other requests",
+        "free_email": "Free email (Gmail and others)",
+        "disposable_email": "Disposable email, a strong sign of a fake request",
+        "same_ip_24h": "Other requests from the same address within 24 hours",
+        "submitted_several_times": "Sent the form more than once"
+      },
+      "rejectReasons": {
+        "fake": "Fake details",
+        "duplicate": "Duplicate request",
+        "not_relevant": "Not relevant",
+        "other": "Other reason"
+      },
+      "languages": {
+        "ar": "Arabic",
+        "en": "English"
+      },
+      "choices": {
+        "units": {
+          "1-10": "1 to 10 units",
+          "11-50": "11 to 50 units",
+          "51-200": "51 to 200 units",
+          "200+": "More than 200 units"
+        },
+        "business": {
+          "hotel": "Hotel",
+          "apartments": "Apartments",
+          "chalets": "Chalets",
+          "resort": "Resort",
+          "other": "Other"
+        }
+      },
+      "common": {
+        "yes": "Yes",
+        "no": "No"
+      },
+      "fields": {
+        "fullName": "Name",
+        "email": "Email",
+        "companyName": "Business name",
+        "phone": "Phone",
+        "units": "Units",
+        "business": "Business type",
+        "city": "City",
+        "language": "Request language",
+        "marketing": "Marketing offers",
+        "campaign": "Campaign",
+        "referrer": "Referrer",
+        "device": "Device",
+        "clickIds": "Click IDs (stored only)",
+        "consentAt": "Consent time",
+        "consentVersion": "Consent text version",
+        "ipAddress": "IP address",
+        "status": "Status",
+        "decidedAt": "Decided at",
+        "decidedBy": "Decided by",
+        "rejectReason": "Reject reason",
+        "rejectNote": "Reject note",
+        "assignee": "Responsible employee",
+        "accountStatus": "Account status",
+        "expiresAt": "Ends on",
+        "signedIn": "Customer signed in",
+        "activationRequested": "Asked for a real account"
+      },
+      "details": {
+        "title": "Demo request details",
+        "notFoundTitle": "Request not found",
+        "notFoundDesc": "It may have been removed, or the link is wrong.",
+        "backToList": "Back to requests",
+        "errorTitle": "Couldn't load the request",
+        "reject": "Reject",
+        "approve": "Approve and send the trial account",
+        "warningsTitle": "Hints to review — the decision is yours",
+        "sendFailed": "The trial account was created but the email didn't arrive. Retry from the trial accounts screen.",
+        "resendFromAccounts": "Resend from trial accounts",
+        "openAccount": "Open the trial account",
+        "customer": "Customer",
+        "marketingYes": "Agreed; the confirmation is sent after the request is approved",
+        "marketingNo": "Didn't agree",
+        "source": "Request source",
+        "firstVisit": "First visit",
+        "lastVisit": "Last visit",
+        "noVisit": "No data for this visit.",
+        "consent": "Consent proof",
+        "decision": "Decision",
+        "assignment": "Assignment",
+        "notes": "Internal notes",
+        "notesPlaceholder": "Not shown to the customer",
+        "saveNotes": "Save notes",
+        "account": "Trial account",
+        "noAccount": "Not created yet. It is created on approval and sent to the customer's email; the sign-in details never show here.",
+        "noAccountRejected": "No account — the request was rejected."
+      },
+      "approve": {
+        "title": "Approve and create the trial account",
+        "text": "The account is created and sent to the customer's email. Every field is optional; what is left empty comes from the campaign or the defaults.",
+        "sendTo": "Sent to",
+        "days": "Trial length (days)",
+        "daysPlaceholder": "Campaign or default length",
+        "daysError": "Enter a whole number from {{min}} to {{max}}",
+        "daysHelp": "Leave empty to use the campaign's or the default length.",
+        "language": "Email language",
+        "languageDefault": "Request language",
+        "subject": "Email subject",
+        "subjectPlaceholder": "Default subject",
+        "message": "Invitation text",
+        "messagePlaceholder": "Leave empty to use the campaign's or the default text",
+        "note": "Internal note (optional)",
+        "noCredentials": "Sign-in details never show in the admin, and pressing twice doesn't create two accounts.",
+        "confirm": "Approve and send"
+      },
+      "reject": {
+        "title": "Reject the request",
+        "reason": "Reason (internal)",
+        "note": "Note",
+        "noteRequired": "Write a note when choosing «Other reason».",
+        "nothingSent": "Nothing is sent to the customer; the reason is for admins only.",
+        "confirm": "Reject the request"
+      },
+      "toasts": {
+        "approved": "Approved — the trial account was sent to the customer's email",
+        "rejected": "Request rejected; nothing was sent to the customer",
+        "assigned": "Assignment saved",
+        "notesSaved": "Notes saved"
+      },
+      "errors": {
+        "DEMO_LEAD_NOT_FOUND": "The request doesn't exist",
+        "DEMO_LEAD_ALREADY_DECIDED": "This request was already decided; the page now shows its current state",
+        "DEMO_LEAD_CHANGED": "The request changed while you were working; it was reloaded. Review it and try again",
+        "DEMO_LEAD_DATA_ERASED": "This request's data was erased; it can't be approved",
+        "DEMO_LEAD_REJECT_REASON_INVALID": "The reject reason isn't valid",
+        "DEMO_LEADS_DISABLED": "Demo requests are switched off right now",
+        "DEMO_CAMPAIGN_CODE_TAKEN": "This code is used by another campaign",
+        "DEMO_CAMPAIGN_CODE_INVALID": "The code isn't valid",
+        "DEMO_CAMPAIGN_INVALID": "The campaign details aren't valid",
+        "DEMO_CAMPAIGN_NOT_FOUND": "The campaign doesn't exist"
+      },
+      "campaigns": {
+        "title": "Demo campaigns",
+        "subtitle": "Each campaign has a link for the ads team; requests are counted to it automatically.",
+        "create": "New campaign",
+        "searchPlaceholder": "Search by campaign name or code",
+        "table": {
+          "campaign": "Campaign",
+          "kind": "App",
+          "link": "Link",
+          "durationPeriod": "Length and period",
+          "budget": "Budget",
+          "numbers": "Numbers",
+          "state": "Status"
+        },
+        "state": {
+          "active": "Active",
+          "stopped": "Stopped",
+          "ended": "Ended"
+        },
+        "copyLink": "Copy the campaign link",
+        "linkCopied": "Campaign link copied",
+        "copyFailed": "Couldn't copy the link",
+        "stopped": "Campaign stopped",
+        "started": "Campaign started",
+        "toggle": "Stop or start the campaign {{name}}",
+        "edit": "Edit the campaign",
+        "from": "From {{date}}",
+        "until": "Until {{date}}",
+        "noDates": "No dates",
+        "daysCount": {
+          "one": "{{count}} day",
+          "other": "{{count}} days"
+        },
+        "defaultDays": "Default length",
+        "visits": "visits",
+        "leads": "requests",
+        "approved": "approved",
+        "errorTitle": "Couldn't load the campaigns",
+        "emptyTitle": "No campaigns yet",
+        "emptyDesc": "Create a campaign to get its own link for the ads team.",
+        "utmHint": "To compare two ads in one campaign, add utm_content to the end of the link (e.g. ?utm_content=video1). Stopping erases nothing: a request from an old ad stays with its campaign.",
+        "form": {
+          "createTitle": "New campaign",
+          "editTitle": "Edit campaign",
+          "subtitle": "Budget and dates are optional.",
+          "save": "Save campaign",
+          "campaign": "Campaign",
+          "name": "Campaign name",
+          "platform": "Platform",
+          "platformPlaceholder": "Choose the platform",
+          "kind": "App the trial account is made for",
+          "code": "Campaign code",
+          "codeLocked": "The code doesn't change after the campaign is created.",
+          "autoCode": "Let the system make it",
+          "codeHelp": "{{min}} to {{max}} characters: lower-case letters, digits and «-». It never changes after creation.",
+          "trial": "Trial account and invitation",
+          "days": "Trial length (days)",
+          "daysHelp": "Leave empty to use the default length.",
+          "invitationHelp": "Used for every request from this campaign; it can be changed when approving a single request.",
+          "periodBudget": "Period and budget",
+          "startsAt": "Start date (optional)",
+          "endsAt": "End date (optional)",
+          "budget": "Budget in SAR (optional)",
+          "budgetHelp": "When set, the results show cost per request and per approved account.",
+          "note": "Internal note (optional)",
+          "linkTitle": "Campaign link",
+          "linkAfterSave": "The link appears after saving — it is all the ads team needs.",
+          "created": "Campaign created",
+          "updated": "Changes saved",
+          "notFoundTitle": "Campaign not found",
+          "notFoundDesc": "It may have been removed, or the link is wrong.",
+          "backToList": "Back to campaigns",
+          "errors": {
+            "nameRequired": "Enter the campaign name",
+            "platformRequired": "Choose the platform",
+            "code": "The code is 3 to 40 characters: lower-case letters, digits and «-»",
+            "duration": "Enter a whole number above zero",
+            "budget": "Enter a valid amount",
+            "dates": "The end date is before the start date"
+          }
+        }
+      },
+      "results": {
+        "title": "Campaign results",
+        "subtitle": "From visit to approved account, for each campaign and each ad in it.",
+        "errorTitle": "Couldn't load the results",
+        "emptyTitle": "No results in this period",
+        "emptyDesc": "Numbers appear here once requests arrive from campaign links.",
+        "total": "Total",
+        "note": "Visits add up from each campaign's start and ignore the chosen period, so they show with the conversion on the campaign row only. Costs show for campaigns with a budget.",
+        "cols": {
+          "campaign": "Campaign / ad",
+          "visits": "Visits",
+          "leads": "Requests",
+          "new": "New",
+          "approved": "Approved",
+          "rejected": "Rejected",
+          "signedIn": "Signed in",
+          "activation": "Real account",
+          "conversion": "Conversion",
+          "costPerLead": "Cost per request",
+          "costPerApproved": "Cost per approved"
+        }
+      }
+    },
     "demoAccounts": {
       "title": "Demo Accounts",
       "subtitle": "Trial host accounts for prospective hosts to try Lfeen",
@@ -3538,7 +3869,10 @@
           "waited_too_long": "Waited too long",
           "destination_changed": "Destination changed",
           "vehicle_problem": "Vehicle problem",
-          "rider_reported_mismatch": "Rider reported the captain or car doesn't match"
+          "rider_reported_mismatch": "Rider reported the captain or car doesn't match",
+          "ordered_by_mistake": "Ordered by mistake",
+          "driver_asked_to_cancel": "The captain asked to cancel",
+          "other": "Other reason"
         },
         "duration": { "seconds": "{{n}} sec", "minutes": "{{n}} min" },
         "distance": { "meters": "{{n}} m", "km": "{{n}} km" },
@@ -5033,6 +5367,23 @@
             "saved": "Changes saved"
           },
           "publishHint": "Publishing asks every rider to accept on their next trip request.",
+          "checkProgress": "{{done}} of {{total}}",
+          "missing": "Can't publish yet. Still needed: {{list}}.",
+          "saving": "Saving…",
+          "compare": {
+            "link": "See the changes against published version {{v}}",
+            "title": "Changes against published version {{v}}",
+            "sub": "Added lines in green, removed lines struck through in red.",
+            "loading": "Loading the published text…",
+            "failed": "Couldn't load the published version right now. Try again.",
+            "ar": "Arabic text",
+            "en": "English text",
+            "titleLabel": "Title",
+            "textLabel": "Text",
+            "summary": "Lines added: {{added}} · removed: {{removed}}",
+            "same": "No change to this text.",
+            "close": "Close"
+          },
           "details": "Details",
           "createdBy": "Created by",
           "createdAt": "Created",
@@ -7516,6 +7867,7 @@
         "lastAt": "Last on {{date}}",
         "stopped": "Stopped",
         "owedPage": "Amounts on this page",
+        "duePage": "Due to guests on this page",
         "guestListing": "Guest and property",
         "kind": "Type",
         "sinceCancelShort": "Since cancelled",

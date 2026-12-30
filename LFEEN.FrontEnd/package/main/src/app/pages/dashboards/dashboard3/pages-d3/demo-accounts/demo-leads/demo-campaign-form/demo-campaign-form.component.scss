@@ -1,0 +1,29 @@
+@use '../../demo-accounts';
+
+.cf-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  legend { padding: 0; margin-bottom: 4px; }
+}
+
+.cf-row { display: flex; gap: 20px; flex-wrap: wrap; }
+
+// Two date fields side by side; each keeps the shared field size.
+.cf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 16px;
+}
+
+.cf-link {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--d3-ink-900);
+  overflow-wrap: anywhere;
+}
