@@ -331,6 +331,49 @@ describe('ComplaintService ticket client (BUG-4107)', () => {
     expect(service.mapClientTicketDetailToComplaint(detail({ hasMoreMessages: false }), row).hasMoreMessages).toBeFalse();
     expect(service.mapClientTicketDetailToComplaint(detail(), row).hasMoreMessages).toBeFalse();
   });
+
+  // The resolved tab (tickets-overview/resolved) carries the same two fields on client rows.
+  const resolved = (extra: Partial<TicketsOverviewItem> = {}): TicketsOverviewItem => ({
+    externalId: 'o1', ticketNumber: 'CTK-1', ticketType: 'Client', userName: 'محمد علاء الدين',
+    subject: 's', repliedAtUtc: null, createdAt: '2026-12-01T00:00:00Z', ...extra,
+  });
+
+  it('shows the phone on client rows of the resolved tab', () => {
+    const a = service.mapTicketsOverviewItemToComplaint(resolved({ clientUserId: '8a543ad4', clientPhone: '+966599999999' }));
+    const b = service.mapTicketsOverviewItemToComplaint(resolved({ clientUserId: 'ae12d6b9', clientPhone: ' +201031845453 ' }));
+    expect(a.clientUserId).toBe('8a543ad4');
+    expect(a.clientPhone).toBe('+966599999999');
+    expect(a.clientCode).toBe('+966599999999');
+    expect(b.clientUserId).toBe('ae12d6b9');
+    expect(b.clientCode).toBe('+201031845453');
+    // still no account on a client row (BUG-4108)
+    expect(a.accountId).toBeUndefined();
+  });
+
+  it('keeps resolved client rows as before for older API responses', () => {
+    for (const extra of [{}, { clientUserId: null, clientPhone: null }, { clientUserId: '', clientPhone: ' ' }]) {
+      const c = service.mapTicketsOverviewItemToComplaint(resolved(extra));
+      expect(c.clientCode).toBe('-');
+      expect(c.clientUserId).toBeNull();
+      expect(c.clientPhone).toBeNull();
+    }
+  });
+
+  it('never puts a client id or phone on host rows of the resolved tab', () => {
+    const host = service.mapTicketsOverviewItemToComplaint(
+      resolved({ ticketType: 'Merchant', clientUserId: 'u-x', clientPhone: '+966500000000', accountId: 'acc-1', accountName: 'Lfeen' }));
+    expect(host.clientUserId).toBeUndefined();
+    expect(host.clientPhone).toBeUndefined();
+    expect(host.clientCode).toBe('-');
+    expect(host.accountId).toBe('acc-1');
+  });
+
+  it('keeps the resolved row\'s client when its ticket is opened', () => {
+    const row = service.mapTicketsOverviewItemToComplaint(resolved({ clientUserId: '8a543ad4', clientPhone: '+966599999999' }));
+    const opened = service.mapClientTicketDetailToComplaint(detail(), row);
+    expect(opened.clientUserId).toBe('8a543ad4');
+    expect(opened.clientPhone).toBe('+966599999999');
+  });
 });
 
 // BUG-3918: the hosts-tab building filter only loaded the newest 50 buildings, and its search

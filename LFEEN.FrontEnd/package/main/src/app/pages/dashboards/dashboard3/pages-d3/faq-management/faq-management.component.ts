@@ -5,6 +5,7 @@ import { isForbiddenError } from '../../utils/transport-error.util';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
 import { ServiceFaqManagementComponent } from '../service-faq-management/service-faq-management.component';
 import { HostFaqManagementComponent } from '../host-faq-management/host-faq-management.component';
+import { HOST_FAQ_PERMISSIONS } from '../host-faq-management/interfaces/host-faq.model';
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -56,8 +57,12 @@ export class FaqManagementComponent implements OnInit {
 
   /** Client app FAQ / service (worker) app FAQ — kept in the URL as ?tab=service (TAS-2317). */
   readonly showServiceTab = PAGE_FLAGS['service-faq'] !== false;
-  /** Host app FAQ — ?tab=host (TAS-4121 / TAS-4096); shown only where its page flag is on. */
-  readonly showHostTab = PAGE_FLAGS['host-faq'] === true;
+  /**
+   * Host app FAQ — ?tab=host (TAS-4121 / TAS-4096): where its page flag is on, and only to an admin
+   * the relay lets read it (MerchantFaqs.View or .Manage), so nobody lands on a 403 tab.
+   */
+  readonly showHostTab = PAGE_FLAGS['host-faq'] === true
+    && this.perms.hasAny(HOST_FAQ_PERMISSIONS.view, HOST_FAQ_PERMISSIONS.manage);
   /** The tabs shown, in order; with "client" alone the switch is not shown. */
   readonly tabs: readonly FaqTab[] = [
     'client',

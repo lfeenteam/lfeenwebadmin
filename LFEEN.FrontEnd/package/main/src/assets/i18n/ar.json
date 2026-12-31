@@ -2337,7 +2337,9 @@
           "approved": "معتمد",
           "rejected": "تحتاج تصحيحًا",
           "suspended": "معلّق",
-          "closed": "حساب محذوف"
+          "closed": "حساب محذوف",
+          "account_inactive": "الحساب محظور",
+          "account_deleted": "الحساب محذوف"
         },
         "list": {
           "filterLabel": "حالة الكابتن",
@@ -2469,6 +2471,8 @@
           "categoryMissing": "ينقصه تحديد فئة المركبة",
           "categoryNow": "تحديد الآن",
           "canTakeTrips": "يمكنه استقبال الرحلات",
+          "accountBlockedNote": "لا يستقبل رحلات لأن حسابه في لفين محظور",
+          "accountDeletedNote": "لا يستقبل رحلات لأن حسابه في لفين محذوف",
           "approvedOn": "اعتُمد في {{date}}",
           "changedOn": "آخر تغيير للحالة: {{date}}",
           "oneCar": "سيارة واحدة مسجّلة",
@@ -2545,7 +2549,8 @@
         },
         "steps": {
           "identity": "الهوية (نفاذ)",
-          "vehicle": "بيانات السيارة"
+          "vehicle": "بيانات السيارة",
+          "terms": "الموافقة على شروط الخدمة"
         },
         "problems": {
           "missing": "ناقص",
@@ -3579,7 +3584,8 @@
         },
         "alertError": {
           "WEBHOOK_NOT_SET": "لم يُضبط رابط شات فريق التشغيل، فلم يصل التنبيه إلى الشات. البلاغ محفوظ ويظهر هنا.",
-          "default": "تعذّر إرسال آخر تنبيه إلى شات فريق التشغيل، وتُعاد المحاولة تلقائيًا."
+          "default": "تعذّر إرسال آخر تنبيه إلى شات فريق التشغيل، وتُعاد المحاولة تلقائيًا.",
+          "stopped": "تعذّر إرسال آخر تنبيه إلى شات فريق التشغيل، وقد توقفت التنبيهات لهذا البلاغ."
         },
         "blocker": {
           "forbidden": {
@@ -3644,6 +3650,10 @@
             "resolved": "أُغلق البلاغ",
             "information_added": "أضاف {{actor}} معلومة",
             "trip_ended_by_driver": "أنهى الكابتن الرحلة لحالة طارئة",
+            "crash_detected": "اكتُشف حادث تلقائيًا",
+            "reporter_safe": "أكّد المبلِّغ أنه بأمان",
+            "reopened": "أُعيد فتح البلاغ",
+            "alerts_closed": "أُوقفت التنبيهات",
             "unknown": "{{kind}}"
           },
           "eventReason": "السبب: {{reason}}",
@@ -4600,10 +4610,9 @@
           "trip_fare": "أجرة رحلة بالبطاقة"
         },
         "disputeReason": {
-          "paid_in_full": "دفعتُ الأجرة كاملة",
+          "already_paid": "دفعتُ الأجرة بالفعل",
           "wrong_amount": "المبلغ غير صحيح",
-          "driver_late": "تأخر الكابتن",
-          "app_issue": "مشكلة في التطبيق"
+          "other": "سبب آخر"
         },
         "decisionDone": {
           "uphold": "ثُبّت الدين",
@@ -10215,6 +10224,7 @@
       "table": {
         "searchPlaceholder": "ابحث بإسم المشتكي، رقم الشكوى...",
         "customerSearchPlaceholder": "ابحث باسم العميل أو رقم الجوال أو رقم الشكوى...",
+        "resolvedSearchPlaceholder": "بحث باسم المستخدم، جوال العميل، رقم التذكرة، أو الموضوع...",
         "viewClientProfile": "عرض ملف العميل",
         "ticket": "رقم التذكرة",
         "client": "العميل",
@@ -10919,6 +10929,7 @@
           },
           "baseRent": "الإيجار الأساسي",
           "additionalFees": "الرسوم الإضافية",
+          "otherAdjustments": "تعديلات أخرى",
           "totalAmount": "المبلغ الإجمالي",
           "breakdown": {
             "rent": "إيجار {{amount}}",
@@ -10927,7 +10938,8 @@
             "noShow": "{{amount}} أُسقطت لعدم الحضور",
             "expiry": "{{amount}} أُسقطت لانتهاء صلاحية الحجز",
             "earlyCheckout": "{{amount}} أُسقطت بسبب الخروج المبكر",
-            "fees": "رسوم {{amount}}"
+            "fees": "رسوم {{amount}}",
+            "otherAdjustments": "تعديلات أخرى {{amount}}"
           },
           "reduction": {
             "discount": "الخصم",
@@ -12107,6 +12119,9 @@
         "entryGross": "الإجمالي",
         "entryFee": "العمولة",
         "entryNet": "الصافي",
+        "extensionTag": "تمديد",
+        "groupPayment": "دفعة مجموعة:",
+        "groupSeparator": "،",
         "acceptBtn": "قبول وتحويل المبلغ",
         "rejectBtn": "رفض الطلب",
         "ibanCopied": "تم نسخ رقم الآيبان",
@@ -14915,6 +14930,7 @@
       "filter": {
         "searchPlaceholder": "ابحث في الأسئلة والإجابات...",
         "showHidden": "عرض المخفي",
+        "showHiddenHint": "عند تفعيله يعرض الجدول الأسئلة المخفية عن المضيف أيضًا، وعند إيقافه يعرض الظاهر للمضيف فقط",
         "clear": "مسح البحث"
       },
       "table": {
@@ -15032,7 +15048,19 @@
           "noVersion": "الملف لا يحمل نسخة الأسئلة (version). صدّر الأسئلة أولًا ثم ارفع الملف."
         },
         "invalid": {
-          "title": "الملف فيه أخطاء، ولم يُحفظ أي شيء"
+          "title": "الملف فيه أخطاء، ولم يُحفظ أي شيء",
+          "numbering": "ترقيم الأسئلة حسب ترتيبها في الملف."
+        },
+        "errorItem": "السؤال {{n}}",
+        "errorCodes": {
+          "required": "مطلوب",
+          "tooLong": "أطول من المسموح",
+          "tooLongMax": "أطول من المسموح (الحد الأقصى {{max}} حرف)",
+          "outOfRange": "خارج النطاق المسموح",
+          "outOfRangeDetail": "خارج النطاق المسموح ({{range}})",
+          "sameAs": "مكرر مع السؤال {{n}} في الملف",
+          "sameAsOther": "مكرر مع سؤال آخر في الملف",
+          "duplicateOfExisting": "مطابق لسؤال موجود بالفعل"
         },
         "stale": {
           "title": "تغيّرت الأسئلة بعد آخر تصدير",

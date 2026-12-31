@@ -3,6 +3,14 @@
 // The host app and site read the visible ones from GET api/merchant/faqs.
 // Reference: EQAMATIK_Backend/Documentation/Faq/HOST_FAQ_BULK_ADMIN_AR.md.
 
+/** What lfeenAdminAPI checks (lower-case, like the session's permission list is compared). */
+export const HOST_FAQ_PERMISSIONS = {
+  /** The list and the export. */
+  view: 'merchantfaqs.view',
+  /** Add, edit, show/hide, delete and bulk upload. */
+  manage: 'merchantfaqs.manage',
+} as const;
+
 export interface HostFaqDto {
   id: string;
   questionAr: string;

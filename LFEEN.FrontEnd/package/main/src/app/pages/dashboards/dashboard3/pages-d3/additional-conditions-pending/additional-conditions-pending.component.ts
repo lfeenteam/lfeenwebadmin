@@ -13,20 +13,16 @@ import { AdditionalConditionsService } from '../../services/additional-condition
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 import { AdditionalConditionListResult, AdditionalConditionScope, AdminAdditionalCondition } from '../../interfaces/additional-condition.model';
 import { LoginService } from '../../services/login/login.service';
-import { PAGE_ACCESS, PageAccessRule, canAccessPage } from 'src/app/guards/page-access';
+import { readableConditionScopes } from 'src/app/guards/page-access';
 import { ScrollHintDirective } from '../../directives/scroll-hint.directive';
 import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 const PAGE_SIZE = 20;
 
-// Each tab lists /api/{accounts|properties|units}/additional-conditions, which needs
-// that module's access — a tab the admin can't read would only show a 403 (BUG-2739).
+// Each tab lists /api/{accounts|properties|units}/additional-conditions, which needs that
+// level's X.View or AdditionalConditions.View — a tab the admin can't read would only show
+// a 403 (BUG-2739, BUG-4163).
 const DEFAULT_TAB_PRIORITY: AdditionalConditionScope[] = ['property', 'account', 'unit'];
-const SCOPE_ACCESS: Record<AdditionalConditionScope, PageAccessRule> = {
-  account:  PAGE_ACCESS.accounts,
-  property: PAGE_ACCESS.buildings,
-  unit:     PAGE_ACCESS.units
-};
 
 type ConditionsView = 'pending' | 'approved' | 'rejected';
 
@@ -205,11 +201,8 @@ export class AdditionalConditionsPendingComponent implements OnInit {
   }
 
   private allowedTabs(): AdditionalConditionScope[] {
-    const ordered: AdditionalConditionScope[] = ['account', 'property', 'unit'];
-    const permissions = this.login.permissions();
-    const sidebar = this.login.sidebar();
-    const allowed = ordered.filter(s => canAccessPage(SCOPE_ACCESS[s], permissions, sidebar));
-    return allowed.length ? allowed : ordered;
+    const allowed = readableConditionScopes(this.login.permissions());
+    return allowed.length ? allowed : ['account', 'property', 'unit'];
   }
 
   setView(view: ConditionsView): void {

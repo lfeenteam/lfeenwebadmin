@@ -9,6 +9,17 @@
       </app-dashboard-empty>
     </mat-card-content>
   </mat-card>
+  } @else if (openingOwnDepartment) {
+  <app-dashboard-loading variant="table" [rows]="5"></app-dashboard-loading>
+  } @else if (accessDenied) {
+  <!-- BUG-4166: another department's page for a department-only admin (IT/CS/Ops.View). -->
+  <mat-card class="shadow-none m-b-24">
+    <mat-card-content class="p-0">
+      <app-dashboard-empty variant="error" icon="shield-lock"
+        titleKey="d3.state.forbidden" descKey="d3.state.forbiddenDesc">
+      </app-dashboard-empty>
+    </mat-card-content>
+  </mat-card>
   } @else {
 
   <!-- Stats -->

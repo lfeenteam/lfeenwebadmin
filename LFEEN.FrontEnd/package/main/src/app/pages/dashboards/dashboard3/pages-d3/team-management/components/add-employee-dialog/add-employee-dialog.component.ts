@@ -24,6 +24,7 @@ import { Department, DepartmentRole, Employee, EmployeeRole } from '../../../../
 import intlTelInput from 'intl-tel-input';
 import type { Iti, SomeOptions, UiTranslations } from 'intl-tel-input';
 import { guardDialogDismiss } from 'src/app/utils/guard-dialog-dismiss.util';
+import { notBlank, trimmedMinLength, trimText } from '../../../../utils/text.validators';
 
 /**
  * Same rule as the API (PhoneNumberPattern.IsInternational, BUG-4409): any country, an optional
@@ -203,7 +204,8 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
   ) {
     this.originalPhone = this.phoneShownByCode = this.data.employee?.phoneNumber || '';
     this.employeeForm = this.fb.group({
-      fullName: [this.data.employee?.fullName || '', [Validators.required, Validators.minLength(2)]],
+      // Spaces only count as missing and the length is counted without the spaces around it (BUG-5292).
+      fullName: [this.data.employee?.fullName || '', [Validators.required, notBlank, trimmedMinLength(2)]],
       email: [this.data.employee?.email || '', [Validators.required, Validators.email]],
       // Optional: employees without a phone must still be editable (e.g. to change their role).
       // Only a number the admin typed is checked; the stored one is kept as is (BUG-4409).
@@ -552,7 +554,7 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
     if (this.employeeForm.valid) {
       const formData = this.employeeForm.value;
       const submissionData = {
-        fullName: formData.fullName,
+        fullName: trimText(formData.fullName),
         email: formData.email,
         phoneNumber: this.phoneForSubmit(formData.phoneNumber),
         // Every selected role: the update replaces all of the employee's roles (BUG-4128).

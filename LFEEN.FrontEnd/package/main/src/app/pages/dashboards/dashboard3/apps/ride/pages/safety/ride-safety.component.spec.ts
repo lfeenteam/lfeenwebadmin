@@ -7,7 +7,7 @@ import { ToastrService } from 'ngx-toastr';
 import { BehaviorSubject } from 'rxjs';
 import { GoogleMapsLoaderService } from 'src/app/services/google-maps-loader.service';
 import { LoginService } from '../../../../services/login/login.service';
-import { RideSafetyPage } from '../../interfaces/ride-safety.model';
+import { RideSafetyIncident, RideSafetyPage } from '../../interfaces/ride-safety.model';
 import { RideSafetyApi, RideSafetyLocalService } from '../../services/ride-safety.service';
 import { RideSosAlertService } from '../../services/ride-sos-alert.service';
 import { RideTripsApi, RideTripsLocalService } from '../../services/ride-trips.service';
@@ -208,6 +208,107 @@ describe('RideSafetyDetailComponent: one report (TAS-3659)', () => {
     for (const a of actors) expect(['Rider', 'Captain', 'System', 'Lfeen team']).toContain(a);
     discardPeriodicTasks();
   }));
+
+  describe('BUG-5286: the history and the alert line read what the core sends', () => {
+    // As in src/assets/i18n/ar.json.
+    function useArabic() {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('ar', { d3: { ride: { safety: {
+        outcome: { false_alarm: 'إنذار خاطئ', handled_by_support: 'تعامل معه الدعم' },
+        driverReason: { vehicle_breakdown: 'عطل في المركبة' },
+        alertError: {
+          WEBHOOK_NOT_SET: 'لم يُضبط رابط شات فريق التشغيل',
+          default: 'تعذّر إرسال آخر تنبيه إلى شات فريق التشغيل، وتُعاد المحاولة تلقائيًا.',
+          stopped: 'تعذّر إرسال آخر تنبيه إلى شات فريق التشغيل، وقد توقفت التنبيهات لهذا البلاغ.',
+        },
+        detail: {
+          event: {
+            resolved: 'أُغلق البلاغ', crash_detected: 'اكتُشف حادث تلقائيًا', reporter_safe: 'أكّد المبلِّغ أنه بأمان',
+            reopened: 'أُعيد فتح البلاغ', alerts_closed: 'أُوقفت التنبيهات', unknown: '{{kind}}',
+          },
+          eventReason: 'السبب: {{reason}}',
+          eventOutcome: 'النتيجة: {{outcome}}',
+        },
+      } } } });
+      translate.use('ar');
+    }
+
+    function withEvents(events: { kind: string; actor: string | null; note: string | null }[], incident: Partial<RideSafetyIncident> = {}) {
+      const d = component.detail()!;
+      component.detail.set({
+        ...d,
+        incident: { ...d.incident, ...incident },
+        events: events.map((e, n) => ({ ...e, occurredAtUtc: new Date(Date.UTC(2026, 11, 29, 10, n)).toISOString() })),
+      });
+      fixture.detectChanges();
+    }
+
+    it('crash_detected, reporter_safe, reopened and alerts_closed have titles; the reopen reason is translated', fakeAsync(() => {
+      setup('resolved');
+      useArabic();
+      withEvents([
+        { kind: 'crash_detected', actor: 'system', note: null },
+        { kind: 'reporter_safe', actor: 'rider', note: null },
+        { kind: 'reopened', actor: 'driver', note: 'vehicle_breakdown' },
+        { kind: 'alerts_closed', actor: 'system', note: null },
+      ]);
+      const [crash, safe, reopened, closed] = component.timeline();
+      expect(crash.title).toBe('اكتُشف حادث تلقائيًا');
+      expect(safe.title).toBe('أكّد المبلِّغ أنه بأمان');
+      expect(safe.tone).toBe('green');
+      expect(reopened.title).toBe('أُعيد فتح البلاغ');
+      expect(reopened.detail).toBe('السبب: عطل في المركبة');
+      expect(closed.title).toBe('أُوقفت التنبيهات');
+      const text = el().querySelector('.rsd-timeline')!.textContent!;
+      for (const raw of ['crash_detected', 'reporter_safe', 'reopened', 'alerts_closed', 'vehicle_breakdown']) expect(text).not.toContain(raw);
+      discardPeriodicTasks();
+    }));
+
+    it('"resolved" shows the report outcome and the close note apart, not "Outcome: <note>"', fakeAsync(() => {
+      setup('resolved');
+      useArabic();
+      withEvents([{ kind: 'resolved', actor: 'admin', note: 'اختبار TAS-4109 (QA)' }], { outcome: 'false_alarm' });
+      const resolved = component.timeline()[0];
+      expect(resolved.detail).toBe('النتيجة: إنذار خاطئ');
+      expect(resolved.quote).toBe('اختبار TAS-4109 (QA)');
+      expect(el().querySelector('.rsd-step .rsd-quote')?.textContent).toContain('اختبار TAS-4109 (QA)');
+      discardPeriodicTasks();
+    }));
+
+    it('after a reopen, only the last close carries the report outcome; an outcome-key note still reads as the outcome', fakeAsync(() => {
+      setup('resolved');
+      useArabic();
+      withEvents([
+        { kind: 'resolved', actor: 'admin', note: 'QA TAS-3859' },
+        { kind: 'reopened', actor: 'driver', note: 'vehicle_breakdown' },
+        { kind: 'resolved', actor: 'admin', note: 'handled_by_support' },
+      ], { outcome: 'false_alarm' });
+      const [first, , last] = component.timeline();
+      expect(first.detail).toBeNull();
+      expect(first.quote).toBe('QA TAS-3859');
+      expect(last.detail).toBe('النتيجة: تعامل معه الدعم');
+      expect(last.quote).toBeNull();
+      discardPeriodicTasks();
+    }));
+
+    it('a closed report does not promise an automatic retry; an open one still does', fakeAsync(() => {
+      setup('resolved');
+      useArabic();
+      withEvents([], { lastAlertError: 'HTTP_500', nextAlertAtUtc: null });
+      expect(component.alertsStopped()).toBeTrue();
+      const alert = el().querySelector('.rsd-card .rd-alert.is-warn')!.textContent!;
+      expect(alert).toContain('توقفت التنبيهات');
+      expect(alert).not.toContain('تُعاد المحاولة');
+
+      withEvents([], { statusKey: 'open', lastAlertError: 'HTTP_500', nextAlertAtUtc: new Date(Date.now() + 60_000).toISOString() });
+      expect(component.alertsStopped()).toBeFalse();
+      expect(el().querySelector('.rsd-card .rd-alert.is-warn')!.textContent).toContain('تُعاد المحاولة تلقائيًا');
+
+      withEvents([], { statusKey: 'resolved', lastAlertError: 'WEBHOOK_NOT_SET', nextAlertAtUtc: null });
+      expect(el().querySelector('.rsd-card .rd-alert.is-warn')!.textContent).toContain('لم يُضبط رابط شات فريق التشغيل');
+      discardPeriodicTasks();
+    }));
+  });
 
   it('a closed report has no actions', fakeAsync(() => {
     setup('resolved');

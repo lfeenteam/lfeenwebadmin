@@ -482,6 +482,29 @@ describe('RideRiderTermsEditorComponent (TAS-3815)', () => {
     expect(api.get).toHaveBeenCalledTimes(1); // the published text is kept
   });
 
+  it('BUG-5285: only the terms lines take their language direction; "no change" and the labels keep the page direction', () => {
+    setup(WRITE, { version: '3' });
+    cmp().setValue('bodyAr', 'نص 2\nسطر جديد');
+    cmp().setValue('bodyEn', 'Text 2'); // the English text as published: "no change"
+    fixture.detectChanges();
+    el().querySelector<HTMLButtonElement>('.rrt-compare-link')!.click();
+    fixture.detectChanges();
+    const [ar, en] = Array.from(el().querySelectorAll<HTMLElement>('.rrt-compare .rrt-diff-sec'));
+    // No direction on the box any more: the page's own words inherit the page's direction.
+    expect(el().querySelector('.rrt-compare .rrt-diff[dir]')).toBeNull();
+    const same = en.querySelector<HTMLElement>('.rrt-diff-same')!;
+    expect(same).not.toBeNull();
+    expect(same.closest('[dir="ltr"]')).toBeNull();
+    for (const label of Array.from(en.querySelectorAll('.rrt-diff-label'))) expect(label.closest('[dir="ltr"]')).toBeNull();
+    // The terms' own lines (title and text) take their language's direction.
+    const arLines = Array.from(ar.querySelectorAll('.rrt-dl'));
+    expect(arLines.length).toBeGreaterThan(0);
+    arLines.forEach((l) => expect(l.getAttribute('dir')).toBe('rtl'));
+    const enTitles = Array.from(en.querySelectorAll('.rrt-dl')); // Terms 3 against Terms 2
+    expect(enTitles.length).toBeGreaterThan(0);
+    enTitles.forEach((l) => expect(l.getAttribute('dir')).toBe('ltr'));
+  });
+
   it('no comparison on a published version, before any version is published, or while the draft has no text', () => {
     setup(WRITE, { version: '3' });
     cmp().setValue('bodyAr', '');

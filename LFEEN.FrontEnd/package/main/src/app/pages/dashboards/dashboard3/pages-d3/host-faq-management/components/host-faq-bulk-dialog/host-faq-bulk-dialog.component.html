@@ -3,10 +3,6 @@
   <div class="faq-dialog-header">
     <span class="title-accent"></span>
     <h2 class="dialog-title">{{ 'd3.hostFaq.bulk.title' | translate }}</h2>
-    <button class="cancel-link" type="button" [disabled]="!!busy()" (click)="close()">
-      {{ 'd3.faq.dialog.cancel' | translate }}
-      <i-tabler name="x" class="icon-16"></i-tabler>
-    </button>
   </div>
 
   <mat-dialog-content class="faq-dialog-body">
@@ -78,11 +74,14 @@
           <i-tabler name="alert-circle" class="icon-18"></i-tabler>
           <div class="hfb-alert-body">
             <b>{{ 'd3.hostFaq.bulk.invalid.title' | translate }}</b>
-            @if (e.message) { <span>{{ e.message }}</span> }
+            <!-- The server's summary is in English and says what the title already says: shown only without a list -->
             @if (e.errors.length) {
-              <ul class="hfb-errors" dir="ltr">
-                @for (line of e.errors; track $index) { <li>{{ line }}</li> }
+              <span class="hfb-errors-hint">{{ 'd3.hostFaq.bulk.invalid.numbering' | translate }}</span>
+              <ul class="hfb-errors">
+                @for (line of e.errors; track $index) { <li dir="auto" [attr.title]="line">{{ errorText(line) }}</li> }
               </ul>
+            } @else if (e.message) {
+              <span>{{ e.message }}</span>
             }
           </div>
         </div>

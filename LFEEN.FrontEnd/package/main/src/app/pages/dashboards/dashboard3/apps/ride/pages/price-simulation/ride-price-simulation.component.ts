@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -53,6 +53,10 @@ export class RidePriceSimulationComponent implements OnInit {
   private translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private injector = inject(Injector);
+  /** The check that finishes a smooth scroll a late layout change stopped (BUG-5250 re-test). */
+  private revealTimer?: ReturnType<typeof setTimeout>;
+  private revealOff?: () => void;
 
   private readonly lang = toSignal(this.translate.onLangChange.pipe(map((e) => e.lang)), { initialValue: this.translate.currentLang });
 
@@ -109,6 +113,7 @@ export class RidePriceSimulationComponent implements OnInit {
       if (!active.some((c) => c.code === this.form().categoryKey)) this.patch({ categoryKey: active[0].code });
     });
     this.api.zones().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((z) => this.zones.set(z));
+    this.destroyRef.onDestroy(() => this.stopReveal());
   }
 
   patch(part: Partial<SimForm>): void {
@@ -167,17 +172,44 @@ export class RidePriceSimulationComponent implements OnInit {
 
   /**
    * BUG-5250: at 1280px and below the two columns stack, so the result (or the refusal) lands under the
-   * form and the map, out of sight. After the next render, bring it into view, only when too little of it
-   * shows; side by side it is already in view and the page doesn't move.
+   * form and the map, out of sight. Bring it into view, only when too little of it shows; side by side it
+   * is already in view and the page doesn't move.
+   *
+   * Re-test: a bare setTimeout raced the coalesced change detection (eventCoalescing renders on the next
+   * animation frame), so it sometimes measured before the route card above the result was drawn (+85px)
+   * and the smooth scroll stopped midway. So: scroll after the render itself (afterNextRender), and once
+   * the smooth scroll should have ended, finish it at once if a late change still left the result low,
+   * unless the admin scrolled on their own meanwhile.
    */
   private revealResult(): void {
-    setTimeout(() => {
-      const box = this.host.nativeElement.querySelector<HTMLElement>('.rps-result');
-      if (!box || typeof box.scrollIntoView !== 'function') return;
-      if (box.getBoundingClientRect().top + 120 <= window.innerHeight) return;
-      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      box.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
-    });
+    this.stopReveal();
+    afterNextRender(() => this.scrollToResult(true), { injector: this.injector });
+  }
+
+  private scrollToResult(first: boolean): void {
+    const box = this.host.nativeElement.querySelector<HTMLElement>('.rps-result');
+    if (!box || typeof box.scrollIntoView !== 'function') return;
+    if (box.getBoundingClientRect().top + 120 <= window.innerHeight) return;
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const smooth = first && !reduce;
+    box.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
+    if (!smooth) return;
+
+    const events = ['wheel', 'touchstart', 'keydown', 'mousedown'] as const;
+    const cancel = () => this.stopReveal();
+    events.forEach((e) => window.addEventListener(e, cancel, { passive: true }));
+    this.revealOff = () => events.forEach((e) => window.removeEventListener(e, cancel));
+    this.revealTimer = setTimeout(() => {
+      this.stopReveal();
+      this.scrollToResult(false);
+    }, 900);
+  }
+
+  private stopReveal(): void {
+    clearTimeout(this.revealTimer);
+    this.revealTimer = undefined;
+    this.revealOff?.();
+    this.revealOff = undefined;
   }
 
   // ── View helpers ───────────────────────────────────────────────────────────

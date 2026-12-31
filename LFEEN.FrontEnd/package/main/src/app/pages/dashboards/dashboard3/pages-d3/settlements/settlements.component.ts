@@ -31,6 +31,7 @@ import {
   pickOldestOutstanding, recalculationStateOf,
 } from './interfaces/settlement.model';
 import { resolveSettlementError } from './interfaces/settlement-error.util';
+import { groupBookingNumbersOf } from './interfaces/booking-group.util';
 import { isForbiddenError } from '../../utils/transport-error.util';
 import { SettlementsService } from './services/settlements.service';
 import { MerchantDebtsComponent } from './merchant-debts/merchant-debts.component';
@@ -741,6 +742,8 @@ export class SettlementsComponent implements OnInit {
           fee: this.fmtAmount(e.feeAmount),
           net: this.fmtAmount(e.netAmount),
           isRefundAfterSettlement: e.isRefundAfterSettlement === true,
+          isExtension: e.isExtension === true,
+          groupBookingNumbers: groupBookingNumbersOf(e.groupBookingNumbers),
         })),
         statusKey: meta ? `d3.settlements.status.${meta.key}` : null,
         statusLabel: detail.status || EMPTY,

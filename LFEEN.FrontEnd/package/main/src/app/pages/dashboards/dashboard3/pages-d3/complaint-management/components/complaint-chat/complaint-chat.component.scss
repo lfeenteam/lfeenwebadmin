@@ -262,7 +262,9 @@
   gap: 6px;
   max-width: 85%;
   padding: 2px 8px;
-  color: var(--d3-ink-450);
+  // BUG-4464: ink-600 reads at 4.97:1 on the light thread and 8.25:1 on the dark one (ink-450
+  // was 1.84:1 / 4.17:1, under the 4.5:1 minimum for 12px text). Same token flips in dark mode.
+  color: var(--d3-ink-600);
   font-size: 12px;
   font-weight: 500;
   line-height: 18px;
@@ -270,7 +272,8 @@
 }
 
 .chat-event-time {
-  color: var(--d3-ink-400);
+  // 4.56:1 light / 5.33:1 dark — a step lighter than the text, still above 4.5:1.
+  color: var(--d3-ink-500);
   font-size: 11px;
   font-weight: 400;
 }

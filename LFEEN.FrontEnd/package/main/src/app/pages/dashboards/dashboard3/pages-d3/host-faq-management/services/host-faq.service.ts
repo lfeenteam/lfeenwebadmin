@@ -1,27 +1,36 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { GetHostFaqsParams, HostFaqBulkRequest, HostFaqDto, SaveHostFaqRequest } from '../interfaces/host-faq.model';
 import { unwrapEnvelope } from '../interfaces/host-faq-bulk.util';
 
 /**
- * lfeenAdminAPI's relay of Core's api/admin/merchant/faqs (TAS-4121 stage 1, Alaa).
- * Same convention as the service app relay (Core api/admin/service/faqs → /api/service/faqs).
- * If the relay lands under another path, this constant is the only line to change.
+ * lfeenAdminAPI's relay of Core's api/admin/merchant/faqs (TAS-4121 stage 1 / TAS-4098, REL-1049):
+ * the list, add, edit, show/hide, delete, export and bulk all sit on this one path.
+ * Permissions: MerchantFaqs.View (list, export) / MerchantFaqs.Manage (every write, bulk).
  */
-export const HOST_FAQ_API_PATH = '/api/merchant/faqs';
+export const HOST_FAQ_API_PATH = '/api/admin/merchant/faqs';
 
-/** The list: a bare array, or a paged envelope `{ data | items, ... }` — read either way. */
-function toList(res: unknown): HostFaqDto[] {
+/** The relay caps pageSize at 100. */
+const LIST_PAGE_SIZE = 100;
+
+interface ListPage {
+  items: HostFaqDto[];
+  totalPages: number;
+}
+
+/** `{ items, totalCount, pageNumber, pageSize, totalPages }` — a bare array is read too. */
+function toPage(res: unknown): ListPage {
   const body = unwrapEnvelope(res);
-  if (Array.isArray(body)) return body as HostFaqDto[];
+  if (Array.isArray(body)) return { items: body as HostFaqDto[], totalPages: 1 };
   if (body && typeof body === 'object') {
-    const b = body as { data?: unknown; items?: unknown };
-    if (Array.isArray(b.data)) return b.data as HostFaqDto[];
-    if (Array.isArray(b.items)) return b.items as HostFaqDto[];
+    const b = body as { data?: unknown; items?: unknown; totalPages?: unknown };
+    const items = Array.isArray(b.items) ? b.items : Array.isArray(b.data) ? b.data : [];
+    const totalPages = typeof b.totalPages === 'number' && b.totalPages > 0 ? b.totalPages : 1;
+    return { items: items as HostFaqDto[], totalPages };
   }
-  return [];
+  return { items: [], totalPages: 1 };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -30,15 +39,27 @@ export class HostFaqService {
   private readonly baseUrl = `${environment.apiBaseUrl}${HOST_FAQ_API_PATH}`;
 
   /**
-   * The whole list in one call (disablePagination) — the host FAQ is a few dozen questions
-   * (bulk caps it at 200), so the table pages it in the browser and the counts stay exact.
+   * The whole list — the host FAQ is a few dozen questions (bulk caps it at 200), so the table
+   * pages it in the browser and the counts stay exact. Asks for it unpaged (disablePagination);
+   * if the relay still pages it, the remaining pages are read and joined.
    */
   getAll(params: GetHostFaqsParams = {}): Observable<HostFaqDto[]> {
-    let httpParams = new HttpParams()
-      .set('includeInactive', String(params.includeInactive ?? true))
-      .set('disablePagination', 'true');
-    if (params.search) httpParams = httpParams.set('search', params.search);
-    return this.http.get<unknown>(this.baseUrl, { params: httpParams }).pipe(map(toList));
+    const page = (pageNumber: number) => {
+      let httpParams = new HttpParams()
+        .set('includeInactive', String(params.includeInactive ?? true))
+        .set('disablePagination', 'true')
+        .set('pageNumber', String(pageNumber))
+        .set('pageSize', String(LIST_PAGE_SIZE));
+      if (params.search) httpParams = httpParams.set('search', params.search);
+      return this.http.get<unknown>(this.baseUrl, { params: httpParams }).pipe(map(toPage));
+    };
+    return page(1).pipe(
+      switchMap(first => {
+        if (first.totalPages <= 1) return of(first.items);
+        const rest = Array.from({ length: first.totalPages - 1 }, (_, i) => page(i + 2));
+        return forkJoin(rest).pipe(map(pages => [first, ...pages].flatMap(p => p.items)));
+      }),
+    );
   }
 
   create(body: SaveHostFaqRequest): Observable<HostFaqDto> {

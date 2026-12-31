@@ -10,7 +10,7 @@ import { Subject, Subscription, debounceTime, distinctUntilChanged, finalize } f
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ToastrService } from 'ngx-toastr';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
-import { ASSIGN_DELAY_THRESHOLD_HOURS, AssignableEmployee, CLIENT_TICKET_DEPARTMENT_OPTIONS, Complaint, canAssignTicket, canOpenTicketType, ComplaintTab, isInactiveEmployee, isUnengagedStatus, ticketSubjectLabelKey } from '../../interfaces/complaint.model';
+import { ASSIGN_DELAY_THRESHOLD_HOURS, AssignableEmployee, CLIENT_TICKET_DEPARTMENT_OPTIONS, Complaint, canAssignTicket, canOpenTicketType, ComplaintTab, clientPhoneUnlessName, isInactiveEmployee, isUnengagedStatus, ticketSubjectLabelKey } from '../../interfaces/complaint.model';
 import { LoginService } from '../../../../services/login/login.service';
 import { ComplaintService } from '../../services/complaint.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
@@ -388,6 +388,13 @@ export class ComplaintsTableComponent implements OnChanges {
     return ['/', lang, 'd3', 'clients', complaint.clientUserId];
   }
 
+  /** BUG-4107: the phone to show under the name — null when there is none, or when the name shown
+   * already is that phone (a client with no name: the API sends the phone as the name). */
+  clientPhoneLine(complaint: Complaint): string | null {
+    if (complaint.type !== 'customer') return null;
+    return clientPhoneUnlessName(this.displayClientName(complaint), complaint.clientPhone);
+  }
+
   displayPropertyName(complaint: Complaint): string {
     // A captain's ticket has no building: "-" like any ticket without one. The captain badge
     // under the opener's name already says who opened it.
@@ -412,9 +419,8 @@ export class ComplaintsTableComponent implements OnChanges {
 
   get searchPlaceholder(): string {
     if (this.resolvedMode) {
-      return this.currentDir === 'rtl'
-        ? 'بحث باسم المستخدم، رقم التذكرة، أو الموضوع...'
-        : 'Search by user, ticket number, or subject...';
+      // BUG-4107: the resolved search also matches a client's phone.
+      return this.translate.instant('d3.complaints.table.resolvedSearchPlaceholder');
     }
     // BUG-4107: the client-tickets search also matches the client's phone.
     if (this.activeTab === 'customers') {

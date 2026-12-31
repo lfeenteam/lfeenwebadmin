@@ -7,7 +7,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subscription, finalize } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
-import { CLIENT_TICKET_STATUS, ChatMessage, ClientChatMessage, Complaint, isClosedTicketStatus, ticketActions } from '../../interfaces/complaint.model';
+import { CLIENT_TICKET_STATUS, ChatMessage, ClientChatMessage, Complaint, clientPhoneUnlessName, isClosedTicketStatus, ticketActions } from '../../interfaces/complaint.model';
 import { ComplaintService } from '../../services/complaint.service';
 import { ClientSupportHubService, NewMessageEvent } from '../../../../services/client-support-hub.service';
 import { LoginService } from '../../../../services/login/login.service';
@@ -580,6 +580,11 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
     return this.translate.currentLang === 'en'
       ? this.complaint.clientNameEn ?? this.complaint.clientName
       : this.complaint.clientName;
+  }
+
+  /** BUG-4107: the phone under the ticket number — hidden when the name shown already is it. */
+  get clientPhoneLine(): string | null {
+    return clientPhoneUnlessName(this.displayClientName, this.complaint?.clientPhone);
   }
 
   /** BUG-4107: router commands to the client's profile, or null when unknown / not permitted. */

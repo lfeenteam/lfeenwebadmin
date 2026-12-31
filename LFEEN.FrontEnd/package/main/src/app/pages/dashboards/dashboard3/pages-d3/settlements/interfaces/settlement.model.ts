@@ -91,6 +91,10 @@ export interface SettlementEntry {
   currencyCode: string;
   /** The booking was refunded after its payout was settled — the line claws that amount back (BUG-1482). */
   isRefundAfterSettlement?: boolean;
+  /** BUG-4114: a booking-extension payment — `bookingNumber` is already the original booking's. */
+  isExtension?: boolean;
+  /** BUG-4114: a payment shared by a group — every booking number of it (`bookingNumber` = the first). */
+  groupBookingNumbers?: string[] | null;
 }
 
 /**
@@ -303,6 +307,9 @@ export interface MerchantDebtLine {
   description?: string | null;
   createdAtUtc?: string | null;
   occurredAtUtc?: string | null;
+  /** BUG-4114: same meaning as on SettlementEntry. */
+  isExtension?: boolean | null;
+  groupBookingNumbers?: string[] | null;
   [key: string]: unknown;
 }
 

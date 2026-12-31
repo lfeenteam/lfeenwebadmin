@@ -156,7 +156,9 @@ export class RideSafetyLocalService extends RideSafetyApi {
       events: [
         { kind: 'reported', actor: 'rider', note: null, occurredAtUtc: ago(141) },
         { kind: 'acknowledged', actor: 'admin', note: 'سارة المطيري', occurredAtUtc: ago(140) },
-        { kind: 'resolved', actor: 'admin', note: 'false_alarm', occurredAtUtc: ago(131) },
+        { kind: 'reporter_safe', actor: 'rider', note: null, occurredAtUtc: ago(135) },
+        // As the core writes it: the close note on the event, the outcome on the report.
+        { kind: 'resolved', actor: 'admin', note: 'ضغطت الراكبة الزر بالخطأ، وتأكد الفريق منها هاتفيًا.', occurredAtUtc: ago(131) },
       ],
       resolutionNote: 'ضغطت الراكبة الزر بالخطأ، وتأكد الفريق منها هاتفيًا.', rider: 'ريم الحربي', driver: 'بندر السبيعي',
     },
@@ -218,7 +220,7 @@ export class RideSafetyLocalService extends RideSafetyApi {
       const now = new Date().toISOString();
       r.incident = { ...r.incident, statusKey: 'resolved', resolvedAtUtc: now, resolvedBy: 'Super Admin', outcome };
       r.resolutionNote = text;
-      r.events = [...r.events, { kind: 'resolved', actor: 'admin', note: outcome, occurredAtUtc: now }];
+      r.events = [...r.events, { kind: 'resolved', actor: 'admin', note: text, occurredAtUtc: now }];
       return of(undefined);
     });
   }

@@ -17,7 +17,7 @@ import { RideMoneyLimitsComponent } from './limits/ride-money-limits.component';
 const debt = (o: Partial<RideRiderDebt> = {}): RideRiderDebt => ({
   debtId: 'r1', riderName: null, tripId: 't1', statusKey: 'disputed', statusText: 'قيد المراجعة', reasonKey: 'cancellation_fee', reasonText: 'رسم إلغاء',
   amountHalalas: 1000, paidHalalas: 400, remainingHalalas: 600, tripFareHalalas: null, cashCollectedHalalas: null,
-  pickupAddress: 'أ', dropoffAddress: 'ب', tripEndedAtUtc: null, disputeReasonKey: 'driver_late', createdAtUtc: '2026-12-18T07:12:00Z',
+  pickupAddress: 'أ', dropoffAddress: 'ب', tripEndedAtUtc: null, disputeReasonKey: 'already_paid', createdAtUtc: '2026-12-18T07:12:00Z',
   settledAtUtc: null, disputeNote: null, decision: null, payments: [], ...o,
 });
 const list = (d: RideRiderDebt): RideRiderDebtList => ({
@@ -162,6 +162,28 @@ describe('RideMoneyDebtsComponent (TAS-3709): payment and decision', () => {
     // A key the admin has no label for still shows the server's text, then the key itself.
     expect(fixture.componentInstance.statusText(debt({ statusKey: 'new_status', statusText: 'نص الخادم' }))).toBe('نص الخادم');
     expect(fixture.componentInstance.statusText(debt({ statusKey: 'new_status', statusText: null }))).toBe('new_status');
+  });
+
+  it('BUG-5287: the three dispute reasons the core accepts (already_paid, wrong_amount, other) read their labels, not the raw key', () => {
+    setup(undefined, debt({ disputeReasonKey: 'other' }));
+    const t = TestBed.inject(TranslateService);
+    // As in src/assets/i18n/ar.json and en.json.
+    t.setTranslation('ar', { d3: { ride: { money: { debts: { dispute: 'اعتراض الراكب' }, disputeReason: { already_paid: 'دفعتُ الأجرة بالفعل', wrong_amount: 'المبلغ غير صحيح', other: 'سبب آخر' } } } } });
+    t.setTranslation('en', { d3: { ride: { money: { debts: { dispute: "Rider's dispute" }, disputeReason: { already_paid: 'Already paid', wrong_amount: 'Wrong amount', other: 'Other' } } } } });
+    const c = fixture.componentInstance;
+    t.use('ar');
+    expect(c.disputeReason('already_paid')).toBe('دفعتُ الأجرة بالفعل');
+    expect(c.disputeReason('wrong_amount')).toBe('المبلغ غير صحيح');
+    expect(c.disputeReason('other')).toBe('سبب آخر');
+    fixture.detectChanges();
+    expect(el().querySelector('.rmd-detail')!.textContent).toContain('اعتراض الراكب: سبب آخر');
+    t.use('en');
+    expect(c.disputeReason('already_paid')).toBe('Already paid');
+    expect(c.disputeReason('wrong_amount')).toBe('Wrong amount');
+    expect(c.disputeReason('other')).toBe('Other');
+    // A reason the admin has no label for yet still shows its key; none shows a dash.
+    expect(c.disputeReason('new_reason')).toBe('new_reason');
+    expect(c.disputeReason(null)).toBe('—');
   });
 });
 

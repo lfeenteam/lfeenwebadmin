@@ -53,28 +53,39 @@
   pointer-events: none;
 }
 
+// The question with the expand chevron box beside it (its start side); .expand-icon comes from the
+// client FAQ page styles, so both tabs open an answer the same way.
 .hfq-question-btn {
   all: unset;
+  box-sizing: border-box;
   display: inline-flex;
-  align-items: flex-start;
-  gap: 6px;
+  align-items: center;
+  gap: 12px;
   max-width: 100%;
   cursor: pointer;
 
-  i-tabler { flex-shrink: 0; margin-top: 2px; color: var(--d3-ink-500); }
-  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; border-radius: 4px; }
-}
+  .row-title { min-width: 0; }
+  &:hover .row-title { text-decoration: underline; text-decoration-color: var(--d3-stone-300); text-underline-offset: 4px; }
 
-.hfq-subtitle {
-  display: block;
-  padding-inline-start: 22px;
+  &:hover .expand-icon,
+  &.is-open .expand-icon {
+    background: var(--faq-ink);
+    border-color: var(--faq-ink);
+    color: var(--d3-ink-0);
+  }
+  &.is-open .expand-icon { transform: rotate(180deg); }
+
+  // A mouse click leaves no ring; the keyboard still gets one.
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 4px; border-radius: 8px; }
 }
 
 // The answer is plain text with line breaks — shown as typed.
 .hfq-answer {
   margin: 8px 0 0;
   padding: 10px 12px;
-  margin-inline-start: 22px;
+  // Lines up under the question text, past the 28px chevron box and its 12px gap.
+  margin-inline-start: 40px;
   border-radius: 10px;
   background: var(--d3-ink-25);
   font-size: 13px;

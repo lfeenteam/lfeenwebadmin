@@ -685,12 +685,15 @@ export class ComplaintService {
     // BUG-5236: a worker's ticket (ServiceApp) is also "Merchant" — the API marks it by source only.
     const isFromWorker = item.ticketType !== 'Client' && !isFromDriver
       && (item.source === 'ServiceApp' || item.isFromWorker === true);
+    // BUG-4107: client rows carry the client's id/phone (same as the open-tickets tab); host rows don't.
+    const client = item.ticketType === 'Client' ? ticketClient(item) : null;
     return {
       id: item.externalId,
       ticketId: item.ticketNumber,
       clientName,
       clientInitials: this.getInitials(clientName),
-      clientCode: '-',
+      clientCode: client?.clientPhone ?? '-',
+      ...(client ?? {}),
       status: 'resolved',
       date: new Date(item.createdAt).toLocaleDateString(AR_DATE_LOCALE, { year: 'numeric', month: 'short', day: 'numeric' }),
       dateEn: new Date(item.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),

@@ -19,12 +19,12 @@
             <span class="client-ticket">{{ complaint.ticketId }}</span>
           }
           <!-- BUG-4107: the client's phone and a link to their profile (same-name clients) -->
-          @if (complaint.clientPhone || clientLink) {
+          @if (clientPhoneLine || clientLink) {
             <span class="client-identity">
-              @if (complaint.clientPhone) {
+              @if (clientPhoneLine; as phone) {
                 <span class="client-phone" dir="ltr">
                   <i-tabler name="phone" class="icon-14"></i-tabler>
-                  {{ complaint.clientPhone }}
+                  {{ phone }}
                 </span>
               }
               @if (clientLink; as link) {

@@ -208,6 +208,8 @@
   padding: 20px;
   font-family: 'Cairo', sans-serif;
   direction: rtl;
+  // «عرض المخفي» / «عرض الموقوف» switches take the Material theme font otherwise (no Arabic glyphs).
+  --mat-switch-label-text-font: 'Cairo', sans-serif;
 }
 
 // ── Hero header ───────────────────────────────────────────────────────────

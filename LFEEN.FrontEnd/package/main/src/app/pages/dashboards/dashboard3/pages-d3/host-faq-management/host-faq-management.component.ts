@@ -17,7 +17,7 @@ import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-manag
 import { saveBlob } from '../demo-accounts/demo-accounts.util';
 import { HostFaqDialogComponent, HostFaqDialogData } from './components/host-faq-dialog/host-faq-dialog.component';
 import { HostFaqBulkDialogComponent, HostFaqBulkDialogData, HostFaqBulkDialogResult } from './components/host-faq-bulk-dialog/host-faq-bulk-dialog.component';
-import { HOST_FAQ_ORDER_MAX, HOST_FAQ_ORDER_MIN, HOST_FAQ_PAGE_SIZE, HostFaqDto } from './interfaces/host-faq.model';
+import { HOST_FAQ_ORDER_MAX, HOST_FAQ_ORDER_MIN, HOST_FAQ_PAGE_SIZE, HOST_FAQ_PERMISSIONS, HostFaqDto } from './interfaces/host-faq.model';
 import { parseHostFaqError } from './interfaces/host-faq-error.util';
 import { exportFileName, exportVersion } from './interfaces/host-faq-bulk.util';
 import { HostFaqService } from './services/host-faq.service';
@@ -51,22 +51,15 @@ export class HostFaqManagementComponent implements OnInit {
   private perms = inject(PermissionService);
 
   /**
-   * The relay's permissions are Alaa's call (TAS-4121 stage 1): the service app tab's ClientFaq.*
-   * per action, or new MerchantFaqs.Manage. Either one shows the buttons; the server still decides.
+   * The relay checks MerchantFaqs.Manage on every write (add, edit, show/hide, delete, bulk) and
+   * MerchantFaqs.View on the list and the export (TAS-4121 stage 1). ClientFaq.* doesn't count here.
    */
   readonly can = computed<ModuleActions>(() => {
-    const client = this.perms.actions('clientfaq');
-    const manage = this.perms.has('merchantfaqs.manage');
-    return {
-      create: client.create || manage,
-      update: client.update || manage,
-      delete: client.delete || manage,
-      activate: client.activate || manage,
-      deactivate: client.deactivate || manage,
-    };
+    const manage = this.perms.has(HOST_FAQ_PERMISSIONS.manage);
+    return { create: manage, update: manage, delete: manage, activate: manage, deactivate: manage };
   });
-  /** A bulk upload can add, edit and (replace / deleteIds) delete — so it needs all three. */
-  readonly canBulk = computed(() => this.can().create && this.can().update && this.can().delete);
+  readonly canBulk = computed(() => this.perms.has(HOST_FAQ_PERMISSIONS.manage));
+  readonly canExport = computed(() => this.perms.hasAny(HOST_FAQ_PERMISSIONS.view, HOST_FAQ_PERMISSIONS.manage));
 
   canToggle(faq: HostFaqDto): boolean {
     return canToggleActive(this.can(), faq.isActive);
@@ -199,11 +192,6 @@ export class HostFaqManagementComponent implements OnInit {
     return (this.isEn() ? f.questionEn || f.questionAr : f.questionAr || f.questionEn) ?? '';
   }
 
-  /** The other language under the main one, so the admin sees both at a glance. */
-  secondaryQuestion(f: HostFaqDto): string {
-    return (this.isEn() ? f.questionAr : f.questionEn) ?? '';
-  }
-
   lastUpdated(f: HostFaqDto): string {
     const value = f.updatedAtUtc || f.createdAtUtc;
     const date = value ? new Date(value) : null;
@@ -319,7 +307,7 @@ export class HostFaqManagementComponent implements OnInit {
 
   /** Downloads the export as the server sent it — the backup to go back to (upload it with replace). */
   exportFaqs(): void {
-    if (this.exporting()) return;
+    if (this.exporting() || !this.canExport()) return;
     this.exporting.set(true);
     this.downloadExport().subscribe({
       next: version => {
@@ -340,7 +328,9 @@ export class HostFaqManagementComponent implements OnInit {
       exportNow: () => this.downloadExport(),
     };
     const ref = this.dialog.open<HostFaqBulkDialogComponent, HostFaqBulkDialogData, HostFaqBulkDialogResult>(
-      HostFaqBulkDialogComponent, { width: '760px', maxWidth: '95vw', data });
+      // autoFocus 'dialog': focus the dialog itself, not its first button — no focus ring flashing
+      // on a control the admin didn't touch.
+      HostFaqBulkDialogComponent, { width: '760px', maxWidth: '95vw', data, autoFocus: 'dialog' });
     ref.afterClosed().subscribe(result => {
       if (!result) return;
       // The questions changed: an older export no longer matches, take a new one before the next upload.

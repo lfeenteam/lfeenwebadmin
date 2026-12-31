@@ -35,12 +35,17 @@ export function rideSafetyWindow(fromUtc: string | null, nowMs: number): { pct: 
   return { pct: Math.min(100, (ms / LIMIT_MS) * 100), over: ms >= LIMIT_MS };
 }
 
-/** The last alert's error in words (codes such as WEBHOOK_NOT_SET); a generic line for unknown ones. */
-export function rideSafetyAlertError(translate: TranslateService, code: string | null): string {
+/**
+ * The last alert's error in words (codes such as WEBHOOK_NOT_SET); a generic line for unknown ones.
+ * BUG-5286: once the alerts stopped (acknowledged or closed, no next alert) the generic line no
+ * longer promises an automatic retry.
+ */
+export function rideSafetyAlertError(translate: TranslateService, code: string | null, stopped = false): string {
   if (!code) return '';
   const id = `d3.ride.safety.alertError.${code}`;
   const t = translate.instant(id);
-  return t !== id ? t : translate.instant('d3.ride.safety.alertError.default');
+  if (t !== id) return t;
+  return translate.instant(stopped ? 'd3.ride.safety.alertError.stopped' : 'd3.ride.safety.alertError.default');
 }
 
 /** First letters of a name (two words at most), for the reporter's avatar. */

@@ -2298,7 +2298,9 @@
           "approved": "Approved",
           "rejected": "Needs correction",
           "suspended": "Suspended",
-          "closed": "Account deleted"
+          "closed": "Account deleted",
+          "account_inactive": "Account blocked",
+          "account_deleted": "Account deleted"
         },
         "list": {
           "filterLabel": "Captain status",
@@ -2430,6 +2432,8 @@
           "categoryMissing": "The vehicle category isn't set",
           "categoryNow": "Set it now",
           "canTakeTrips": "Can take trips",
+          "accountBlockedNote": "Gets no trips: their Lfeen account is blocked",
+          "accountDeletedNote": "Gets no trips: their Lfeen account is deleted",
           "approvedOn": "Approved on {{date}}",
           "changedOn": "Status changed on {{date}}",
           "oneCar": "1 car registered",
@@ -2506,7 +2510,8 @@
         },
         "steps": {
           "identity": "Identity (Nafath)",
-          "vehicle": "Vehicle details"
+          "vehicle": "Vehicle details",
+          "terms": "Service terms accepted"
         },
         "problems": {
           "missing": "Missing",
@@ -3534,7 +3539,8 @@
         },
         "alertError": {
           "WEBHOOK_NOT_SET": "The operations chat link isn't set, so the alert didn't reach the chat. The report is saved and shows here.",
-          "default": "The last alert couldn't be sent to the operations chat. It is retried automatically."
+          "default": "The last alert couldn't be sent to the operations chat. It is retried automatically.",
+          "stopped": "The last alert couldn't be sent to the operations chat. Alerts for this report have stopped."
         },
         "blocker": {
           "forbidden": {
@@ -3599,6 +3605,10 @@
             "resolved": "Report closed",
             "information_added": "The {{actor}} added information",
             "trip_ended_by_driver": "The captain ended the trip for an emergency",
+            "crash_detected": "A crash was detected automatically",
+            "reporter_safe": "The reporter confirmed they are safe",
+            "reopened": "Report reopened",
+            "alerts_closed": "Alerts stopped",
             "unknown": "{{kind}}"
           },
           "eventReason": "Reason: {{reason}}",
@@ -4555,10 +4565,9 @@
           "trip_fare": "Card trip fare"
         },
         "disputeReason": {
-          "paid_in_full": "Paid the full fare",
+          "already_paid": "Already paid",
           "wrong_amount": "Wrong amount",
-          "driver_late": "Captain was late",
-          "app_issue": "App problem"
+          "other": "Other"
         },
         "decisionDone": {
           "uphold": "Debt upheld",
@@ -11116,6 +11125,7 @@
       "table": {
         "searchPlaceholder": "Search by name, complaint ID...",
         "customerSearchPlaceholder": "Search by client name, phone or complaint ID...",
+        "resolvedSearchPlaceholder": "Search by user, client phone, ticket number, or subject...",
         "viewClientProfile": "View client profile",
         "ticket": "Ticket #",
         "client": "Client",
@@ -11810,6 +11820,7 @@
           },
           "baseRent": "Base Rent",
           "additionalFees": "Additional Fees",
+          "otherAdjustments": "Other Adjustments",
           "totalAmount": "Total Amount",
           "breakdown": {
             "rent": "Rent {{amount}}",
@@ -11818,7 +11829,8 @@
             "noShow": "{{amount}} waived for no-show",
             "expiry": "{{amount}} waived on expiry",
             "earlyCheckout": "{{amount}} waived on early checkout",
-            "fees": "fees {{amount}}"
+            "fees": "fees {{amount}}",
+            "otherAdjustments": "other adjustments {{amount}}"
           },
           "reduction": {
             "discount": "Discount",
@@ -12993,6 +13005,9 @@
         "entryGross": "Gross",
         "entryFee": "Fee",
         "entryNet": "Net",
+        "extensionTag": "Extension",
+        "groupPayment": "Group payment:",
+        "groupSeparator": ",",
         "acceptBtn": "Accept & Transfer Amount",
         "rejectBtn": "Reject Request",
         "ibanCopied": "IBAN number copied",
@@ -14751,6 +14766,7 @@
       "filter": {
         "searchPlaceholder": "Search questions and answers...",
         "showHidden": "Show hidden",
+        "showHiddenHint": "On: the table also lists the questions hidden from hosts. Off: only what hosts see",
         "clear": "Clear search"
       },
       "table": {
@@ -14868,7 +14884,19 @@
           "noVersion": "The file has no questions version. Export the questions first, then upload the file."
         },
         "invalid": {
-          "title": "The file has errors; nothing was saved"
+          "title": "The file has errors; nothing was saved",
+          "numbering": "Questions are numbered by their order in the file."
+        },
+        "errorItem": "Question {{n}}",
+        "errorCodes": {
+          "required": "Required",
+          "tooLong": "Too long",
+          "tooLongMax": "Too long (max {{max}} characters)",
+          "outOfRange": "Out of the allowed range",
+          "outOfRangeDetail": "Out of the allowed range ({{range}})",
+          "sameAs": "Same as question {{n}} in the file",
+          "sameAsOther": "Same as another question in the file",
+          "duplicateOfExisting": "Matches a question that already exists"
         },
         "stale": {
           "title": "The questions changed after the last export",

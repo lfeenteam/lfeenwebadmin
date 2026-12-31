@@ -198,6 +198,11 @@ export interface RideDriverDetail {
   /** Identity confirmed through Nafath (Core). null = not given. */
   isVerified: boolean | null;
   statusKey: string;
+  /**
+   * BUG-5289: the captain's Lfeen account state in Core ("Active" | "Blocked" | "Deleted"); null /
+   * absent = not given. A Blocked / Deleted account turns statusKey into `account_inactive`.
+   */
+  accountStatus?: string | null;
   nextStep: string | null;
   /** registration.status.canTakeTrips: allowed to take trips (not "online now"). null = not given. */
   canTakeTrips: boolean | null;
@@ -232,6 +237,8 @@ export interface RideDriverListItem {
   /** Identity confirmed through Nafath (relay: identityVerified). null = not given. */
   identityVerified: boolean | null;
   statusKey: string;
+  /** BUG-5289: Core's account state when the list sends it (see RideDriverDetail.accountStatus). */
+  accountStatus?: string | null;
   plateNumber: string | null;
   vehicleLabel: string | null;
   /** When the row was submitted / last changed, if the list gives it. */

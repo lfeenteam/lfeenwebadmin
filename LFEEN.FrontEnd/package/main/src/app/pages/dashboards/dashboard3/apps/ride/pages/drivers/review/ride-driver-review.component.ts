@@ -18,7 +18,7 @@ import { RIDE_MISMATCH_RULES, RIDE_MISMATCH_SYSTEM_REVIEWER } from '../../../int
 import { RIDE_DRIVERS_LOCAL_DATA, RideDriversApi, RideDriversQueue } from '../../../services/ride-drivers.service';
 import { RideApprovalsBadgeService } from '../../../services/ride-approvals-badge.service';
 import { parseRideDriversError, readBlobError } from '../../../utils/ride-drivers-errors';
-import { vehicleLabel } from '../../../utils/ride-drivers-normalize';
+import { driverStatusDisplayKey, vehicleLabel } from '../../../utils/ride-drivers-normalize';
 
 type PageStatus = 'loading' | 'ready' | 'unavailable' | 'forbidden' | 'notFound' | 'error';
 export type ReasonAction = 'reject' | 'rejectDocument' | 'rejectRenewal' | 'suspend' | 'rejectVehicleChange';
@@ -79,6 +79,12 @@ interface Success {
   params: Record<string, string>;
   next: string | null;
 }
+
+/**
+ * Registration steps that are not documents: Nafath identity, the vehicle details and (BUG-5288) the
+ * accepted terms of service. They stay in the steps list but never count as a missing document.
+ */
+const NON_DOC_STEPS = new Set(['identity', 'vehicle', 'terms']);
 
 /** How many decisions the log shows before "Show all". */
 const LOG_PREVIEW = 4;
@@ -143,6 +149,13 @@ export class RideDriverReviewComponent implements OnInit {
 
   readonly canReview = computed(() => this.localData || hasPermission(this.login.permissions(), 'RideDrivers.Review'));
   readonly statusKey = computed(() => this.detail()?.statusKey ?? '');
+  /**
+   * BUG-5289: the status the header names. `account_inactive` (the Lfeen account is Blocked or
+   * Deleted in Core, so dispatch sends no trips) reads as blocked, or deleted by accountStatus.
+   * No decision (approve / suspend / reinstate) applies to it, as statusKey is none of theirs.
+   */
+  readonly statusDisplayKey = computed(() => driverStatusDisplayKey(this.statusKey(), this.detail()?.accountStatus));
+  readonly accountInactive = computed(() => this.statusKey() === 'account_inactive');
   readonly canApprove = computed(() => this.canReview() && this.statusKey() === 'pending_review');
   readonly canReject = this.canApprove;
   readonly canSuspend = computed(() => this.canReview() && this.statusKey() === 'approved');
@@ -379,7 +392,7 @@ export class RideDriverReviewComponent implements OnInit {
     const d = this.detail();
     const uploaded = new Set((d?.documents ?? []).map((x) => x.type));
     return (d?.steps ?? [])
-      .filter((s) => s.problem === 'missing' && s.key !== 'identity' && s.key !== 'vehicle' && !uploaded.has(s.key))
+      .filter((s) => s.problem === 'missing' && !NON_DOC_STEPS.has(s.key) && !uploaded.has(s.key))
       .map((s) => s.key);
   });
 
@@ -418,7 +431,7 @@ export class RideDriverReviewComponent implements OnInit {
     const vehicleData = step('vehicle') ? clean('vehicle') : !!d?.vehicle;
     const noCategory = vehicleData && this.categoryMissing();
     const vehicle = vehicleData && !noCategory;
-    const docSteps = steps.filter((s) => s.key !== 'identity' && s.key !== 'vehicle');
+    const docSteps = steps.filter((s) => !NON_DOC_STEPS.has(s.key));
     const docsDone = docSteps.filter((s) => s.done && !s.problem).length;
     const documents = !!docSteps.length && docsDone === docSteps.length && !this.expiredDocs().length;
     const status = d?.statusKey ?? '';
@@ -1427,7 +1440,7 @@ export class RideDriverReviewComponent implements OnInit {
   statusTone(key: string): string {
     switch (key) {
       case 'approved': return 'is-ok';
-      case 'rejected': case 'suspended': return 'is-bad';
+      case 'rejected': case 'suspended': case 'account_inactive': case 'account_deleted': return 'is-bad';
       case 'pending_review': return 'is-info';
       default: return '';
     }

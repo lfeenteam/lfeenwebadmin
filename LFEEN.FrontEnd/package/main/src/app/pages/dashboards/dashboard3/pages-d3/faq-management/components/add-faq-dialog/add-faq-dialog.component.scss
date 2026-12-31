@@ -2,6 +2,12 @@
   background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
   padding: 4px;
+  // mat-dialog-content, mat-checkbox and mat-slide-toggle take their font from the Material theme
+  // (Plus Jakarta Sans — no Arabic glyphs, so Arabic fell back to the system font). Cairo, like the page.
+  --mdc-dialog-supporting-text-font: 'Cairo', sans-serif;
+  --mdc-dialog-supporting-text-tracking: normal;
+  --mat-checkbox-label-text-font: 'Cairo', sans-serif;
+  --mat-switch-label-text-font: 'Cairo', sans-serif;
 }
 
 // ── Header ────────────────────────────────────────────────────────────────

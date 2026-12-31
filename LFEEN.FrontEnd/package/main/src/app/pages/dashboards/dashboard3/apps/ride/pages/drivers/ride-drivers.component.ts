@@ -18,6 +18,7 @@ import { RideZonesApi } from '../../services/ride-zones.service';
 import { RIDE_DRIVERS_LOCAL_DATA, RideDriversApi, RideDriversQueue } from '../../services/ride-drivers.service';
 import { RideApprovalsBadgeService } from '../../services/ride-approvals-badge.service';
 import { parseRideDriversError } from '../../utils/ride-drivers-errors';
+import { driverStatusDisplayKey } from '../../utils/ride-drivers-normalize';
 
 type PageStatus = 'loading' | 'ready' | 'unavailable' | 'forbidden' | 'error';
 
@@ -654,14 +655,15 @@ export class RideDriversComponent implements OnInit {
   statusTone(statusKey: string): string {
     switch (statusKey) {
       case 'approved': return 'is-ok';
-      case 'rejected': case 'suspended': return 'is-bad';
+      case 'rejected': case 'suspended': case 'account_inactive': return 'is-bad';
       case 'pending_review': return 'is-info';
       default: return '';
     }
   }
 
-  statusLabel(statusKey: string): string {
-    const key = `d3.ride.drivers.status.${statusKey}`;
+  /** BUG-5289: `account_inactive` reads "account blocked", or "account deleted" when Core says Deleted. */
+  statusLabel(statusKey: string, accountStatus?: string | null): string {
+    const key = `d3.ride.drivers.status.${driverStatusDisplayKey(statusKey, accountStatus)}`;
     const text = this.translate.instant(key);
     return text === key ? statusKey : text;
   }

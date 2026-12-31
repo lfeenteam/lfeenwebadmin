@@ -129,10 +129,16 @@ describe('RidePriceSimulationComponent (TAS-3728)', () => {
   describe('BUG-5250: brings the result into view when the columns stack', () => {
     let scroll: jasmine.Spy;
     let top: number;
+    /** Whether the (first, smooth) scroll gets there, or a late layout change stops it midway. */
+    let smoothArrives: boolean;
 
     beforeEach(() => {
-      scroll = spyOn(HTMLElement.prototype, 'scrollIntoView');
       top = window.innerHeight + 400; // under the form and the map, as at 390px wide
+      smoothArrives = true;
+      scroll = spyOn(HTMLElement.prototype, 'scrollIntoView').and.callFake((o?: boolean | ScrollIntoViewOptions) => {
+        if (typeof o === 'object' && o.behavior === 'smooth' && !smoothArrives) top = window.innerHeight - 55;
+        else top = 96;
+      });
       const real = HTMLElement.prototype.getBoundingClientRect;
       spyOn(HTMLElement.prototype, 'getBoundingClientRect').and.callFake(function (this: HTMLElement) {
         return this.classList.contains('rps-result') ? ({ top } as DOMRect) : real.call(this);
@@ -143,15 +149,39 @@ describe('RidePriceSimulationComponent (TAS-3728)', () => {
       setup();
       cmp().useSample();
       cmp().calculate();
-      fixture.detectChanges();
-      tick();
+      fixture.detectChanges(); // the render afterNextRender waits for
     }
 
-    it('scrolls to the fare after a price', fakeAsync(() => {
-      run();
+    it('scrolls to the fare after the render, not before it', fakeAsync(() => {
+      setup();
+      cmp().useSample();
+      cmp().calculate();
+      tick(); // a bare timer: the result isn't rendered yet, so nothing is measured
+      expect(scroll).not.toHaveBeenCalled();
+      fixture.detectChanges();
       expect(scroll).toHaveBeenCalledTimes(1);
       expect((scroll.calls.mostRecent().object as HTMLElement).classList).toContain('rps-result');
       expect(scroll.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ block: 'start' }));
+      tick(1000);
+      expect(scroll).toHaveBeenCalledTimes(1); // it got there: no second scroll
+    }));
+
+    it('finishes a smooth scroll that a late layout change stopped midway (re-test: 0 → 409, then stuck)', fakeAsync(() => {
+      smoothArrives = false;
+      run();
+      expect(scroll).toHaveBeenCalledTimes(1);
+      tick(1000);
+      expect(scroll).toHaveBeenCalledTimes(2);
+      expect(scroll.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ block: 'start', behavior: 'auto' }));
+      expect(top).toBe(96);
+    }));
+
+    it('leaves the page alone if the admin scrolls on their own meanwhile', fakeAsync(() => {
+      smoothArrives = false;
+      run();
+      window.dispatchEvent(new Event('wheel'));
+      tick(1000);
+      expect(scroll).toHaveBeenCalledTimes(1);
     }));
 
     it('scrolls to the refusal too (FARE_NOT_AVAILABLE)', fakeAsync(() => {
@@ -159,11 +189,13 @@ describe('RidePriceSimulationComponent (TAS-3728)', () => {
       run();
       expect(cmp().failure()).toBe('fare');
       expect(scroll).toHaveBeenCalledTimes(1);
+      tick(1000);
     }));
 
     it('does not move the page when the result is already in view (wide screen)', fakeAsync(() => {
       top = 200;
       run();
+      tick(1000);
       expect(scroll).not.toHaveBeenCalled();
     }));
 

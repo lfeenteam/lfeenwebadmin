@@ -1,7 +1,7 @@
 import {
   TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES, TicketDetail,
   findTicketAttachment, isAllowedTicketAttachment, ticketAttachmentRejection, messageAttachments,
-  normalizeComplaintReason, isClosedTicketStatus,
+  normalizeComplaintReason, isClosedTicketStatus, clientPhoneUnlessName,
   CLIENT_TICKET_STATUS_OPTIONS, clientTicketStatusesFor, HOST_TICKET_STATUS_OPTIONS, hostTicketsIsOpen,
   visibleComplaintTabs, initialComplaintTab, ComplaintTab,
 } from './complaint.model';
@@ -262,5 +262,26 @@ describe('ticket reply attachments (BUG-2409)', () => {
       expect(findTicketAttachment(ticket, 'i3')?.fileUrl).toBe('https://r2/i3');
       expect(findTicketAttachment(ticket, 'r2')?.fileUrl).toBe('https://r2/r2');
     });
+  });
+});
+
+// BUG-4107: a client with no name comes back with the phone as the name — don't repeat it under it.
+describe('clientPhoneUnlessName (BUG-4107)', () => {
+  it('shows the phone under a real name', () => {
+    expect(clientPhoneUnlessName('محمد علاء الدين', '+966599999999')).toBe('+966599999999');
+    expect(clientPhoneUnlessName('Client 0500071101', '+966500071101')).toBe('+966500071101');
+  });
+
+  it('hides it when the name is that same number, in any form', () => {
+    for (const name of ['+966500071101', '966500071101', '0500071101', '00966500071101', ' +966 50 007 1101 ']) {
+      expect(clientPhoneUnlessName(name, '+966500071101')).withContext(name).toBeNull();
+    }
+  });
+
+  it('keeps a different number, and returns null without a phone', () => {
+    expect(clientPhoneUnlessName('+966500071102', '+966500071101')).toBe('+966500071101');
+    expect(clientPhoneUnlessName('-', '+966500071101')).toBe('+966500071101');
+    expect(clientPhoneUnlessName('محمد', null)).toBeNull();
+    expect(clientPhoneUnlessName('محمد', '  ')).toBeNull();
   });
 });

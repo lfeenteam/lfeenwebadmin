@@ -202,7 +202,16 @@ export interface BookingFinancialSummary {
    * total = base − discount + fees − earlyCheckoutReductionAmount.
    */
   earlyCheckoutReductionAmount?: number | null;
-  /** Total amount due: baseRentAmount − discountAmount + additionalFeesAmount (− early checkout since REL-0925). */
+  /**
+   * BUG-4648: what is left of the total once the known lines are taken out (e.g. an extension at
+   * another rate, or a charge not kept as a stay-service item). Positive or negative; null when
+   * under 0.01. The API does not say where it comes from, so it is shown with a neutral label.
+   */
+  otherAdjustmentsAmount?: number | null;
+  /**
+   * Total amount due: baseRentAmount − discountAmount + additionalFeesAmount
+   * (− earlyCheckoutReductionAmount since REL-0925) (+ otherAdjustmentsAmount since BUG-4648).
+   */
   totalRentAmount: number;
   paidRentAmount: number;
   /** Still owed by the guest. Never negative on an up-to-date API (an older one can send < 0). */

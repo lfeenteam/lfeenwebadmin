@@ -10,7 +10,7 @@ import { Subscription } from 'rxjs';
 import { distinctUntilChanged, map } from 'rxjs/operators';
 import { hasPermission } from 'src/app/guards/page-access';
 import { LoginService } from '../../../../../services/login/login.service';
-import { RIDE_SAFETY_RULES, RideSafetyDetail, RideSafetyEvent } from '../../../interfaces/ride-safety.model';
+import { RIDE_SAFETY_OUTCOMES, RIDE_SAFETY_RULES, RideSafetyDetail, RideSafetyEvent } from '../../../interfaces/ride-safety.model';
 import { RIDE_TRIP_LIVE_STATUSES, RIDE_TRIPS_RULES } from '../../../interfaces/ride-trips.model';
 import { RIDE_SAFETY_LOCAL_DATA, RideSafetyApi, RideSafetyListMemory } from '../../../services/ride-safety.service';
 import { RideSosAlertService } from '../../../services/ride-sos-alert.service';
@@ -119,6 +119,12 @@ export class RideSafetyDetailComponent implements OnInit {
     return i && i.latitude !== null && i.longitude !== null ? `https://www.google.com/maps?q=${i.latitude},${i.longitude}` : null;
   });
 
+  /** No more alerts go out: the report was acknowledged or closed, or no next alert is planned. */
+  readonly alertsStopped = computed(() => {
+    const i = this.incident();
+    return !i || i.statusKey !== 'open' || !i.nextAlertAtUtc;
+  });
+
   readonly nextAlert = computed(() => {
     const i = this.incident();
     if (!i || i.statusKey !== 'open' || !i.nextAlertAtUtc) return this.translate.instant('d3.ride.safety.detail.nextStopped');
@@ -128,7 +134,13 @@ export class RideSafetyDetailComponent implements OnInit {
     return this.translate.instant('d3.ride.safety.detail.nextIn', { n: Math.ceil(ms / 1000) });
   });
 
-  readonly timeline = computed<EventView[]>(() => (this.detail()?.events ?? []).map((e) => this.eventView(e)));
+  readonly timeline = computed<EventView[]>(() => {
+    const events = this.detail()?.events ?? [];
+    // A reopened report can be closed more than once; the report's outcome belongs to the last close.
+    let lastResolved = -1;
+    events.forEach((e, n) => { if (e.kind === 'resolved') lastResolved = n; });
+    return events.map((e, n) => this.eventView(e, n === lastResolved));
+  });
 
   readonly vehicleText = computed(() => {
     const v = this.trip()?.trip.vehicle;
@@ -407,8 +419,8 @@ export class RideSafetyDetailComponent implements OnInit {
     return rideSafetyWait(this.translate, fromUtc, Number.isNaN(to) ? this.now() : to);
   }
 
-  alertError(code: string | null): string {
-    return rideSafetyAlertError(this.translate, code);
+  alertError(code: string | null, stopped = false): string {
+    return rideSafetyAlertError(this.translate, code, stopped);
   }
 
   initials(name: string | null | undefined): string {
@@ -430,7 +442,30 @@ export class RideSafetyDetailComponent implements OnInit {
     return this.time(utc).full;
   }
 
-  private eventView(e: RideSafetyEvent): EventView {
+  /** An emergency reason key (vehicle_breakdown…) as "Reason: …"; any other note as sent. */
+  private reasonLine(note: string | null): string | null {
+    if (!note) return null;
+    const id = `d3.ride.safety.driverReason.${note}`;
+    return this.translate.instant(id) !== id
+      ? this.translate.instant('d3.ride.safety.detail.eventReason', { reason: rideSafetyText(this.translate, 'driverReason', note) })
+      : note;
+  }
+
+  /**
+   * BUG-5286: the core writes the close note (free text) on "resolved", and the outcome lives on the
+   * report. A note that is itself an outcome key (older data) still reads as the outcome.
+   */
+  private resolvedView(e: RideSafetyEvent, isLast: boolean): { detail: string | null; quote: string | null } {
+    const note = e.note?.trim() || null;
+    const noteIsOutcome = !!note && (RIDE_SAFETY_OUTCOMES as readonly string[]).includes(note);
+    const outcome = noteIsOutcome ? note : isLast ? this.incident()?.outcome ?? null : null;
+    return {
+      detail: outcome ? this.translate.instant('d3.ride.safety.detail.eventOutcome', { outcome: this.text('outcome', outcome) }) : null,
+      quote: noteIsOutcome ? null : note,
+    };
+  }
+
+  private eventView(e: RideSafetyEvent, isLastResolved = false): EventView {
     const actorName = this.text('detail.actor', e.actor);
     const title = (key: string, params: Record<string, string> = {}) => {
       const id = `d3.ride.safety.detail.event.${key}`;
@@ -447,15 +482,17 @@ export class RideSafetyDetailComponent implements OnInit {
       case 'escalated': return { ...base, title: title('escalated'), icon: 'bell-ringing', tone: 'amber' };
       case 'alert_failed': return { ...base, title: title('alert_failed'), icon: 'alert-triangle', tone: 'amber', detail: e.note ? this.alertError(e.note) : null };
       case 'acknowledged': return { ...base, title: title('acknowledged'), icon: 'checks', tone: 'green', detail: e.note };
-      case 'resolved': return {
-        ...base, title: title('resolved'), icon: 'circle-check', tone: 'green',
-        detail: e.note ? this.translate.instant('d3.ride.safety.detail.eventOutcome', { outcome: this.text('outcome', e.note) }) : null,
-      };
+      case 'resolved': return { ...base, title: title('resolved'), icon: 'circle-check', tone: 'green', ...this.resolvedView(e, isLastResolved) };
       case 'information_added': return { ...base, title: title('information_added'), icon: 'message-2', tone: 'blue', quote: e.note };
       case 'trip_ended_by_driver': return {
         ...base, title: title('trip_ended_by_driver'), icon: 'player-stop', tone: 'red',
         detail: e.note ? this.translate.instant('d3.ride.safety.detail.eventReason', { reason: rideSafetyText(this.translate, 'driverReason', e.note) }) : null,
       };
+      // BUG-5286: kinds the core records since TAS-4047 / TAS-4109 / BUG-4704.
+      case 'crash_detected': return { ...base, title: title('crash_detected'), icon: 'car', tone: 'red', detail: this.reasonLine(e.note) };
+      case 'reporter_safe': return { ...base, title: title('reporter_safe'), icon: 'shield-check', tone: 'green', detail: this.reasonLine(e.note) };
+      case 'reopened': return { ...base, title: title('reopened'), icon: 'refresh', tone: 'red', detail: this.reasonLine(e.note) };
+      case 'alerts_closed': return { ...base, title: title('alerts_closed'), icon: 'bell-off', tone: 'plain', detail: this.reasonLine(e.note) };
       default: return { ...base, title: title('unknown', { kind: e.kind }), icon: 'info-circle', tone: 'plain', detail: e.note };
     }
   }

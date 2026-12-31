@@ -97,7 +97,7 @@ describe('ride-money-normalize (TAS-3709)', () => {
   describe('BUG-5056: the relay\'s real answers (REL-0923)', () => {
     const debtRow = {
       debt: { debtId: '1dfb9b83-0000-4000-8000-000000000001', statusKey: 'disputed', statusText: 'اعتراضك قيد المراجعة', reasonKey: 'trip_balance',
-        amountHalalas: 1287, remainingHalalas: 1287, disputeReasonKey: 'paid_in_full' },
+        amountHalalas: 1287, remainingHalalas: 1287, disputeReasonKey: 'already_paid' },
       riderName: 'راكبة لفين التجريبية',
     };
 

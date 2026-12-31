@@ -184,7 +184,7 @@
               }
             </dl>
             @if (i.lastAlertError) {
-              <p class="rd-alert is-warn"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ alertError(i.lastAlertError) }}</p>
+              <p class="rd-alert is-warn"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ alertError(i.lastAlertError, alertsStopped()) }}</p>
             }
             @if (d.resolutionNote) {
               <div class="rsd-note">

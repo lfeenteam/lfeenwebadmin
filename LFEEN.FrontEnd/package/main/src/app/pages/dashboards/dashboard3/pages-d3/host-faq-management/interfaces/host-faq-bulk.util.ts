@@ -200,6 +200,41 @@ function errorLines(raw: unknown): string[] {
   return [];
 }
 
+/** One BULK_FAQ_INVALID line, split so the screen can say it in the UI language. */
+export interface BulkErrorLine {
+  /** 1-based position of the question in the file (items[3] → 4), or null for a file-level problem. */
+  item: number | null;
+  /** The field the problem is on (questionAr, displayOrder…), or a top-level name (version, items). */
+  field: string | null;
+  /** The server's code (REQUIRED, OUT_OF_RANGE, TOO_LONG, SAME_QUESTION_AS, DUPLICATE_OF_EXISTING…). */
+  code: string | null;
+  /** What follows the code, parentheses dropped ("1-100000", "max 4000", "items[4]", an id). */
+  detail: string | null;
+  /** SAME_QUESTION_AS items[4] → 5: the other question in the file. */
+  otherItem: number | null;
+  /** The line exactly as the server wrote it. */
+  raw: string;
+}
+
+/**
+ * "items[1].questionAr: REQUIRED" · "items[3].displayOrder: OUT_OF_RANGE (1-100000)" ·
+ * "items[2].answerEn: TOO_LONG (max 4000)" · "items[5].questionAr: SAME_QUESTION_AS items[4]" ·
+ * "items[6].questionAr: DUPLICATE_OF_EXISTING (ce7b2413-…)" · "version: REQUIRED".
+ * A line in another shape keeps only `raw` (the screen then shows it as is).
+ */
+export function describeBulkErrorLine(raw: string): BulkErrorLine {
+  const empty: BulkErrorLine = { item: null, field: null, code: null, detail: null, otherItem: null, raw };
+  const m = /^\s*(?:items\[(\d+)\](?:\.([\w$]+))?|([\w$.]+))\s*:\s*(.+?)\s*$/.exec(raw);
+  if (!m) return empty;
+  const item = m[1] !== undefined ? Number(m[1]) + 1 : null;
+  const field = m[2] ?? m[3] ?? null;
+  const c = /^([A-Z][A-Z0-9_]+)\b\s*(.*)$/.exec(m[4]);
+  if (!c) return { ...empty, item, field };
+  const detail = c[2].replace(/^\((.*)\)$/, '$1').trim() || null;
+  const other = detail ? /items\[(\d+)\]/.exec(detail) : null;
+  return { item, field, code: c[1], detail, otherItem: other ? Number(other[1]) + 1 : null, raw };
+}
+
 export function parseBulkError(err: unknown): BulkError {
   const status = (err as HttpErrorResponse)?.status ?? 0;
   const body = errorBody(err);

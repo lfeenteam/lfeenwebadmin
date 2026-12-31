@@ -774,6 +774,10 @@ export interface TicketsOverviewItem {
   /** BUG-4108: the ticket's own account (st.AccountId) — host tickets only. */
   accountId?: string | null;
   accountName?: string | null;
+  /** BUG-4107: client tickets only — the client's user id (profile link) and phone.
+   * Null on host rows; absent on older API responses. */
+  clientUserId?: string | null;
+  clientPhone?: string | null;
   subject: string;
   /** English label of a known topic (null for free text) — BUG-2525. */
   subjectEn?: string | null;
@@ -878,6 +882,18 @@ export function ticketClient(
   const clientUserId = src?.clientUserId?.trim() || fallback?.clientUserId?.trim() || null;
   const clientPhone = src?.clientPhone?.trim() || fallback?.clientPhone?.trim() || null;
   return { clientUserId, clientPhone };
+}
+
+/** BUG-4107: the phone to show under a client's name — null when there is none, or when the name
+ * already is that same number (a client with no name: the API sends the phone as the name).
+ * Compares the digits, so 05… / +966… / 00966… forms of one number count as equal. */
+export function clientPhoneUnlessName(name: string | null | undefined, phone: string | null | undefined): string | null {
+  const p = phone?.trim();
+  if (!p) return null;
+  const n = name?.trim() ?? '';
+  const digits = (v: string) => v.replace(/\D/g, '').replace(/^(00)?966|^0/, '');
+  const nameIsSamePhone = /^[\s+\d()-]+$/.test(n) && digits(n) !== '' && digits(n) === digits(p);
+  return nameIsSamePhone ? null : p;
 }
 
 /** BUG-4108: a ticket's account as sent by the API, trimmed — blank strings count as missing. */

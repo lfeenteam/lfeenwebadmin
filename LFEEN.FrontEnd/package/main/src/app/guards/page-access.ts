@@ -163,6 +163,35 @@ export const REVIEW_PERMISSION = {
   account: 'accounts.review',
 } as const;
 
+/**
+ * BUG-4163: GET api/{accounts|properties|units}/additional-conditions accepts the level's own
+ * view permission OR AdditionalConditions.View (which reads all three). Other permissions of
+ * the module (Accounts.Review, Units.Ban…) don't list them: the API answers 403.
+ */
+export const ADDITIONAL_CONDITIONS_VIEW_PERMISSION = 'additionalconditions.view';
+
+export const ADDITIONAL_CONDITIONS_SCOPE_VIEW = {
+  account: 'accounts.view',
+  property: 'properties.view',
+  unit: 'units.view',
+} as const;
+
+export type ConditionsScope = keyof typeof ADDITIONAL_CONDITIONS_SCOPE_VIEW;
+
+export function canReadConditionsScope(
+  permissions: readonly string[] | null | undefined,
+  scope: ConditionsScope,
+): boolean {
+  const perms = permissions as string[] | null | undefined;
+  return hasPermission(perms, ADDITIONAL_CONDITIONS_VIEW_PERMISSION)
+    || hasPermission(perms, ADDITIONAL_CONDITIONS_SCOPE_VIEW[scope]);
+}
+
+/** The levels the admin can list, in display order (account → property → unit). */
+export function readableConditionScopes(permissions: readonly string[] | null | undefined): ConditionsScope[] {
+  return (['account', 'property', 'unit'] as const).filter(s => canReadConditionsScope(permissions, s));
+}
+
 /** Cancelling a booking: POST bookings/{id}/cancel (change-unit is Bookings.Update) (BUG-4116). */
 export const BOOKING_CANCEL_PERMISSION = 'bookings.cancel';
 
@@ -261,13 +290,35 @@ export function canManageDemoLeads(permissions: readonly string[] | null | undef
  * Departments.View — or Admins.View, which the API accepts for those reads (BUG-4286).
  * An admin holding only OperationAudits.View reaches the page for its log tab: for them
  * those tabs are hidden and nothing of theirs is requested (BUG-3704).
- * An admin with neither permission keeps the page as it was.
+ * An admin holding only their own department's IT.View / CS.View / Ops.View reads that one
+ * department (departments/{id}) and nothing more: the tabs are hidden for them too (BUG-4166).
+ * An admin with none of these permissions keeps the page as it was.
  */
 export function canViewTeamDepartments(permissions: readonly string[] | null | undefined): boolean {
   const perms = permissions as string[] | null | undefined;
-  return hasPermission(perms, 'departments.view')
-    || hasPermission(perms, 'admins.view')
-    || !hasPermission(perms, 'operationaudits.view');
+  if (hasPermission(perms, 'departments.view') || hasPermission(perms, 'admins.view')) return true;
+  return !hasPermission(perms, 'operationaudits.view') && !holdsOwnDepartmentView(perms);
+}
+
+/**
+ * BUG-4166: a department's own view permission (department code → permission). Without
+ * Departments.View / Admins.View, the API answers GET departments, departments/{id},
+ * /{id}/roles and /{id}/employees for the matching department only (another one = 403),
+ * and departments/employees not at all.
+ */
+export const OWN_DEPARTMENT_VIEW_PERMISSIONS = ['it.view', 'cs.view', 'ops.view'] as const;
+
+function holdsOwnDepartmentView(perms: string[] | null | undefined): boolean {
+  return OWN_DEPARTMENT_VIEW_PERMISSIONS.some(p => hasPermission(perms, p));
+}
+
+/**
+ * The admin sees only their own department's page (team-management/:id), not the
+ * department structure nor the all-employees list (BUG-4166).
+ */
+export function canViewOwnDepartmentOnly(permissions: readonly string[] | null | undefined): boolean {
+  const perms = permissions as string[] | null | undefined;
+  return !canViewTeamDepartments(perms) && holdsOwnDepartmentView(perms);
 }
 
 /** Downloading the operation log as CSV: GET operation-audits/export (BUG-4286). */

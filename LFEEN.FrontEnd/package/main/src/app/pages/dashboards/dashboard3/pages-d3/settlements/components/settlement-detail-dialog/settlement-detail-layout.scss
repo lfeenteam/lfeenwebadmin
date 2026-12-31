@@ -379,6 +379,31 @@ $pad: 20px;
   color: var(--d3-amber-800);
   font-size: 10px;
   font-weight: 800;
+
+  // BUG-4114: information, not a warning — neutral, unlike the amber refund tag.
+  &--ext { border-color: var(--d3-ink-300); color: var(--d3-ink-700); }
+}
+
+// BUG-4114: the bookings of a group payment, under the line's own number.
+.sd-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 4px;
+  color: var(--d3-ink-500);
+  font-size: 11px;
+  font-weight: 600;
+
+  &__label { font-weight: 700; }
+  &__no { color: var(--d3-ink-700); }
+  &__link {
+    color: var(--d3-ink-900);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+
+    &:hover { color: var(--d3-ink-700); }
+    &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; border-radius: 2px; }
+  }
 }
 
 // Chargebacks (BUG-1485)

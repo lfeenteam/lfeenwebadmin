@@ -110,6 +110,15 @@
         </span>
       </div>
     }
+    @if (otherAdjustments !== 0) {
+      <div class="fn-row" data-testid="finance-other-adjustments-row">
+        <span class="fn-row-label">{{ 'd3.bookings.detail.financeTab.otherAdjustments' | translate }}</span>
+        <span class="finance-amount" [class.finance-amount--green]="otherAdjustments < 0">
+          <span class="finance-amount-value">{{ otherAdjustments < 0 ? '−' : '' }}{{ formatAmount(otherAdjustmentsAbs) }}</span>
+          <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
+        </span>
+      </div>
+    }
   </div>
 </section>
 

@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  describeBulkErrorLine,
   exportFileName,
   exportVersion,
   isEmptyPreview,
@@ -101,6 +102,28 @@ describe('host FAQ bulk helpers (TAS-4096)', () => {
 
     it('a deleted id sent as a bare string keeps the id', () => {
       expect(parseBulkPreview({ deleted: ['id-9'] }).deleted[0].id).toBe('id-9');
+    });
+  });
+
+  describe('describeBulkErrorLine (Noor AI note, 31/12)', () => {
+    it('splits the lines the server sends', () => {
+      expect(describeBulkErrorLine('items[1].questionAr: REQUIRED')).toEqual(jasmine.objectContaining(
+        { item: 2, field: 'questionAr', code: 'REQUIRED', detail: null, otherItem: null }));
+      expect(describeBulkErrorLine('items[3].displayOrder: OUT_OF_RANGE (1-100000)')).toEqual(jasmine.objectContaining(
+        { item: 4, field: 'displayOrder', code: 'OUT_OF_RANGE', detail: '1-100000' }));
+      expect(describeBulkErrorLine('items[2].answerEn: TOO_LONG (max 4000)')).toEqual(jasmine.objectContaining(
+        { item: 3, code: 'TOO_LONG', detail: 'max 4000' }));
+      expect(describeBulkErrorLine('items[5].questionAr: SAME_QUESTION_AS items[4]')).toEqual(jasmine.objectContaining(
+        { item: 6, code: 'SAME_QUESTION_AS', otherItem: 5 }));
+      expect(describeBulkErrorLine('items[6].questionAr: DUPLICATE_OF_EXISTING (ce7b2413-aa)')).toEqual(jasmine.objectContaining(
+        { code: 'DUPLICATE_OF_EXISTING', detail: 'ce7b2413-aa' }));
+      expect(describeBulkErrorLine('version: REQUIRED')).toEqual(jasmine.objectContaining(
+        { item: null, field: 'version', code: 'REQUIRED' }));
+    });
+
+    it('keeps a line in another shape as raw only', () => {
+      const line = describeBulkErrorLine('Something went wrong');
+      expect(line).toEqual({ item: null, field: null, code: null, detail: null, otherItem: null, raw: 'Something went wrong' });
     });
   });
 

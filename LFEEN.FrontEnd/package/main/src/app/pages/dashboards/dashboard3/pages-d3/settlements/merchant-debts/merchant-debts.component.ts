@@ -14,6 +14,8 @@ import { MerchantDebt, MerchantDebtLine } from '../interfaces/settlement.model';
 import { resolveSettlementError } from '../interfaces/settlement-error.util';
 import { DEBT_LINE_KIND_KEY, adjustmentKindKey, paymentMethodKey } from '../interfaces/settlement-labels.util';
 import { SettlementsService } from '../services/settlements.service';
+import { BookingNumberLinksService } from '../services/booking-number-links.service';
+import { groupBookingNumbersOf } from '../interfaces/booking-group.util';
 import { normalizeSearchText } from '../../../utils/search-text.util';
 
 interface DebtLineRow {
@@ -29,6 +31,10 @@ interface DebtLineRow {
   fee: number | null;
   net: number | null;
   date: string;
+  /** BUG-4114: a booking-extension payment — the number is the original booking's. */
+  isExtension: boolean;
+  /** BUG-4114: every booking of a group payment (2+); null = ordinary line. */
+  groupBookingNumbers: string[] | null;
 }
 
 interface DebtRow {
@@ -72,6 +78,10 @@ export class MerchantDebtsComponent implements OnInit {
   private service = inject(SettlementsService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private bookingLinks = inject(BookingNumberLinksService);
+
+  /** BUG-4114: group-payment booking number → its booking's details (new tab); no entry = plain text. */
+  groupLinks: Record<string, string> = {};
 
   /** Number of merchants listed, for the tab's count; emitted after each successful load. */
   @Output() readonly loaded = new EventEmitter<number>();
@@ -151,6 +161,7 @@ export class MerchantDebtsComponent implements OnInit {
         this.loading = false;
         this.applyFilters();
         this.loaded.emit(debts.length);
+        this.resolveGroupLinks();
       },
       error: err => {
         this.raw = [];
@@ -159,6 +170,15 @@ export class MerchantDebtsComponent implements OnInit {
         this.loadError = resolveSettlementError(err, this.translate);
         this.applyFilters();
       },
+    });
+  }
+
+  /** BUG-4114: only lines of a group payment ask anything — a list without one sends no request. */
+  private resolveGroupLinks(): void {
+    const numbers = this.rows.flatMap(r => r.lines.flatMap(l => l.groupBookingNumbers ?? []));
+    if (!numbers.length) return;
+    this.bookingLinks.resolve(numbers).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(links => {
+      this.groupLinks = links;
     });
   }
 
@@ -248,8 +268,8 @@ export class MerchantDebtsComponent implements OnInit {
     // No name → "—", never the account id (it's still searchable by it).
     const merchant = text(d.merchantName) || text(d.tradeName) || NO_NAME;
     const lines = (d.lines ?? []).map(l => this.toLine(l));
-    // The booking cell also carries the line's description, so it stays when either is present.
-    const showBooking = lines.some(l => l.bookingNumber !== EMPTY || !!l.description);
+    // The booking cell also carries the line's description and group bookings, so it stays when any is present.
+    const showBooking = lines.some(l => l.bookingNumber !== EMPTY || !!l.description || !!l.groupBookingNumbers);
     const showPayoutRef = lines.some(l => l.payoutReference !== EMPTY);
     const lineColumns = [showBooking && '1.4fr', showPayoutRef && '1.3fr', '1fr', '0.9fr', '0.9fr', '0.9fr', '1fr']
       .filter(Boolean)
@@ -286,6 +306,8 @@ export class MerchantDebtsComponent implements OnInit {
       fee: num(l.feeAmount),
       net: num(l.netAmount) ?? num(l.amount),
       date: this.fmtDate(text(l.refundedAtUtc) || text(l.occurredAtUtc) || text(l.createdAtUtc) || null),
+      isExtension: l.isExtension === true,
+      groupBookingNumbers: groupBookingNumbersOf(l.groupBookingNumbers),
     };
   }
 

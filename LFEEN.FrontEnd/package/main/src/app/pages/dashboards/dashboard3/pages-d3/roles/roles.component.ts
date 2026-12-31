@@ -2,7 +2,7 @@ import { Component, DestroyRef, OnInit, OnDestroy, computed, inject } from '@ang
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CrossTabSyncService } from 'src/app/services/cross-tab-sync.service';
 import { isForbiddenError } from '../../utils/transport-error.util';
-import { Subscription, forkJoin } from 'rxjs';
+import { Observable, Subscription, catchError, forkJoin, of } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -207,7 +207,7 @@ export class RolesComponent implements OnInit, OnDestroy {
     if (this.isLoading || this.loadError) return;
     forkJoin({
       roles: this.departmentService.getAllRolesForDropdown(),
-      departments: this.departmentService.getAllDepartmentsForDropdown()
+      departments: this.optionalDepartments()
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -231,7 +231,7 @@ export class RolesComponent implements OnInit, OnDestroy {
     this.loadForbidden = false;
     forkJoin({
       roles: this.departmentService.getAllRolesForDropdown(),
-      departments: this.departmentService.getAllDepartmentsForDropdown()
+      departments: this.optionalDepartments()
     }).subscribe({
       next: ({ roles, departments }) => {
         this.departments = departments;
@@ -248,6 +248,15 @@ export class RolesComponent implements OnInit, OnDestroy {
         this.loadError = true;
       }
     });
+  }
+
+  /**
+   * BUG-4166: Roles.View doesn't include reading departments (403 without Departments.View).
+   * The list doesn't depend on them — each role carries its department's name — so a refused
+   * or failed departments read gives an empty list instead of failing the roles with it.
+   */
+  private optionalDepartments(): Observable<Department[]> {
+    return this.departmentService.getAllDepartmentsForDropdown().pipe(catchError(() => of([] as Department[])));
   }
 
   private toRow(role: DepartmentRole): RoleRow {

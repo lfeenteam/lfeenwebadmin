@@ -19,7 +19,8 @@
       </div>
 
       <div class="hfq-hero-actions">
-        <!-- TAS-4096: export = backup of every question (visible and hidden) -->
+        <!-- TAS-4096: export = backup of every question (visible and hidden); MerchantFaqs.View -->
+        @if (canExport()) {
         <button class="hfq-ghost-btn" type="button" [disabled]="exporting()" (click)="exportFaqs()"
           [matTooltip]="'d3.hostFaq.exportHint' | translate">
           @if (exporting()) {
@@ -29,6 +30,7 @@
           }
           {{ 'd3.hostFaq.export' | translate }}
         </button>
+        }
         @if (canBulk()) {
           <button class="hfq-ghost-btn" type="button" (click)="openBulkDialog()">
             <i-tabler name="upload" class="icon-16"></i-tabler>
@@ -90,6 +92,7 @@
         </div>
 
         <mat-slide-toggle class="sfq-inactive-toggle" color="primary"
+          [matTooltip]="'d3.hostFaq.filter.showHiddenHint' | translate"
           [checked]="includeInactive()" (change)="onIncludeInactiveChange($event.checked)">
           {{ 'd3.hostFaq.filter.showHidden' | translate }}
         </mat-slide-toggle>
@@ -123,14 +126,14 @@
             </div>
 
             <div class="col-title" role="cell">
-              <button class="hfq-question-btn" type="button" [attr.aria-expanded]="isExpanded(f.id)"
-                [attr.aria-controls]="'hfq-answer-' + f.id" (click)="toggleAnswer(f.id)">
-                <i-tabler [name]="isExpanded(f.id) ? 'chevron-down' : (rtl() ? 'chevron-left' : 'chevron-right')" class="icon-16"></i-tabler>
+              <!-- The question in the UI language only, with the chevron box beside it — same as the client tab -->
+              <button class="hfq-question-btn" type="button" [class.is-open]="isExpanded(f.id)"
+                [attr.aria-expanded]="isExpanded(f.id)" [attr.aria-controls]="'hfq-answer-' + f.id"
+                [attr.title]="(isExpanded(f.id) ? 'd3.faq.table.hideAnswer' : 'd3.faq.table.showAnswer') | translate"
+                (click)="toggleAnswer(f.id)">
+                <span class="expand-icon" aria-hidden="true"><i-tabler name="chevron-down" class="icon-16"></i-tabler></span>
                 <span class="row-title sfq-question" dir="auto">{{ question(f) }}</span>
               </button>
-              @if (secondaryQuestion(f)) {
-                <span class="row-subtitle hfq-subtitle" dir="auto">{{ secondaryQuestion(f) }}</span>
-              }
               @if (isExpanded(f.id)) {
                 <p class="hfq-answer" [id]="'hfq-answer-' + f.id" dir="auto">{{ answer(f) }}</p>
               }

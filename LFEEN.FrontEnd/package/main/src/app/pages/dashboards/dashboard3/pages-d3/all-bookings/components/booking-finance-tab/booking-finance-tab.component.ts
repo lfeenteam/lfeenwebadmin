@@ -34,6 +34,8 @@ interface FinanceSummaryView {
   /** Part of reduction waived by an early checkout (unused nights); 0 when none. */
   earlyCheckoutReduction: number;
   additionalFees: number;
+  /** BUG-4648: rest of the total not covered by the lines above, as the API sends it (+/−; 0 when none). */
+  otherAdjustments: number;
   totalRent: number;
   /** Still owed by the guest (never negative). */
   remainingAmount: number;
@@ -125,8 +127,11 @@ export class BookingFinanceTabComponent implements OnChanges {
     // the split is treated as rent only, as before.
     const baseRent = item.baseRentAmount ?? totalRent;
     const additionalFees = item.additionalFeesAmount ?? 0;
+    // BUG-4648: the API sends null under 0.01; a rounding leftover is not shown either.
+    const sentOther = roundMoney(item.otherAdjustmentsAmount ?? 0);
+    const otherAdjustments = Math.abs(sentOther) < 0.01 ? 0 : sentOther;
     // An API without discountAmount still lets us close the sum ourselves.
-    const discount = item.discountAmount ?? Math.max(0, roundMoney(baseRent + additionalFees - totalRent));
+    const discount = item.discountAmount ?? Math.max(0, roundMoney(baseRent + additionalFees + otherAdjustments - totalRent));
     const sentEarlyCheckout = Math.max(0, item.earlyCheckoutReductionAmount ?? 0);
     let reduction = discount;
     let earlyCheckoutReduction = 0;
@@ -135,9 +140,9 @@ export class BookingFinanceTabComponent implements OnChanges {
       // Capped at the reduction so the rest never goes negative.
       earlyCheckoutReduction = Math.min(discount, item.earlyCheckoutReductionAmount == null ? discount : sentEarlyCheckout);
     } else if (sentEarlyCheckout > 0
-      && Math.abs(roundMoney(baseRent - discount + additionalFees - sentEarlyCheckout - totalRent)) < 0.01) {
+      && Math.abs(roundMoney(baseRent - discount + additionalFees - sentEarlyCheckout + otherAdjustments - totalRent)) < 0.01) {
       // Since REL-0925 (BUG-4648) discountReason is always null and the early checkout is sent on
-      // its own, next to the real discount: base − discount + fees − early checkout = total.
+      // its own, next to the real discount: base − discount + fees − early checkout + other = total.
       // Shown only when the sum closes that way, so an amount the total does not include is ignored.
       earlyCheckoutReduction = sentEarlyCheckout;
       reduction = roundMoney(discount + sentEarlyCheckout);
@@ -149,6 +154,7 @@ export class BookingFinanceTabComponent implements OnChanges {
       reduction,
       earlyCheckoutReduction,
       additionalFees,
+      otherAdjustments,
       totalRent,
       paidAmount: item.paidRentAmount ?? 0,
       // An older API sends a negative remainder when the guest paid more than is due.
@@ -233,9 +239,24 @@ export class BookingFinanceTabComponent implements OnChanges {
     return Math.max(0, roundMoney(this.finance.reduction - this.earlyCheckoutReduction));
   }
 
+  /**
+   * BUG-4648: rest of the total not covered by the other lines (+/−). Not shown when the whole
+   * rent was waived (cancelled / no-show / expired with total 0): that note explains the total.
+   */
+  get otherAdjustments(): number {
+    if (!this.finance || this.isWaivedEntirely) return 0;
+    return this.finance.otherAdjustments;
+  }
+
+  /** otherAdjustments without its sign; the row shows the sign itself. */
+  get otherAdjustmentsAbs(): number {
+    return Math.abs(this.otherAdjustments);
+  }
+
   /** The total differs from nights × rate, so the breakdown rows are needed to explain it. */
   get hasAdjustments(): boolean {
-    return !!this.finance && (this.finance.reduction > 0 || this.finance.additionalFees > 0);
+    return !!this.finance
+      && (this.finance.reduction > 0 || this.finance.additionalFees > 0 || this.finance.otherAdjustments !== 0);
   }
 
   /** Cancelled / no-show / expired booking with nothing left to charge: say so instead of showing a sum. */
@@ -266,6 +287,10 @@ export class BookingFinanceTabComponent implements OnChanges {
     }
     if (f.additionalFees > 0) {
       text += ' + ' + t('breakdown.fees', { amount: this.formatAmount(f.additionalFees) });
+    }
+    const other = this.otherAdjustments;
+    if (other !== 0) {
+      text += (other > 0 ? ' + ' : ' − ') + t('breakdown.otherAdjustments', { amount: this.formatAmount(this.otherAdjustmentsAbs) });
     }
     return text;
   }

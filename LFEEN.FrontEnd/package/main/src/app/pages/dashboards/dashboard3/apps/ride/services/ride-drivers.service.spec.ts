@@ -4,7 +4,9 @@ import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../../../../environments/environment';
 import { RideDriverDetail, RideDriverPage } from '../interfaces/ride-drivers.model';
-import { toDriverDetail, toDriverPage, toDriversSummary, toServiceStatus } from '../utils/ride-drivers-normalize';
+import {
+  accountAwareStatusKey, driverStatusDisplayKey, toDriverDetail, toDriverPage, toDriversSummary, toServiceStatus,
+} from '../utils/ride-drivers-normalize';
 import { RideDriversHttpService, RideDriversLocalService, RideDriversQueue } from './ride-drivers.service';
 
 describe('Ride drivers data (TAS-3518)', () => {
@@ -280,6 +282,54 @@ describe('Ride drivers data (TAS-3518)', () => {
       expect(d.documents[1].renewal).toBeNull();
       expect(d.vehicle).toEqual(jasmine.objectContaining({ plateNumber: 'HHH 55555', year: 2022, categoryKey: 'economy' }));
       expect(d.decisions.map((x) => x.action)).toEqual(['set_vehicle_category', 'approve']);
+      // BUG-5289: an Active account keeps the review status as it is.
+      expect(d.accountStatus).toBe('Active');
+      expect(d.canTakeTrips).toBeTrue();
+    });
+
+    describe('BUG-5289: a Blocked / Deleted Lfeen account', () => {
+      const detailOf = (accountStatus: unknown, status: Record<string, unknown>) =>
+        toDriverDetail({ driverId: 'd1', accountStatus, suspensionReason: null, registration: { status } }, 'd1');
+
+      it('reads the fixed backend answer (account_inactive, canTakeTrips false) and keeps accountStatus', () => {
+        const d = detailOf('Blocked', { statusKey: 'account_inactive', nextStep: 'go_online', canTakeTrips: false });
+        expect(d.statusKey).toBe('account_inactive');
+        expect(d.accountStatus).toBe('Blocked');
+        expect(d.canTakeTrips).toBeFalse();
+      });
+
+      it('reads an older answer that still says approved / canTakeTrips true as account_inactive', () => {
+        const d = detailOf('Blocked', { statusKey: 'approved', canTakeTrips: true });
+        expect(d.statusKey).toBe('account_inactive');
+        expect(d.canTakeTrips).toBeFalse();
+        expect(detailOf('deleted', { statusKey: 'suspended', canTakeTrips: false }).statusKey).toBe('account_inactive');
+      });
+
+      it('leaves Active, missing or unknown account states and a closed profile as they are', () => {
+        expect(detailOf('Active', { statusKey: 'approved', canTakeTrips: true })).toEqual(jasmine.objectContaining({ statusKey: 'approved', canTakeTrips: true }));
+        expect(detailOf(undefined, { statusKey: 'approved', canTakeTrips: true })).toEqual(jasmine.objectContaining({ statusKey: 'approved', canTakeTrips: true, accountStatus: null }));
+        expect(detailOf('Pending', { statusKey: 'onboarding', canTakeTrips: false }).statusKey).toBe('onboarding');
+        expect(detailOf('Deleted', { statusKey: 'closed', canTakeTrips: false }).statusKey).toBe('closed');
+      });
+
+      it('names account_inactive as blocked, or deleted when Core says Deleted; other keys pass through', () => {
+        expect(driverStatusDisplayKey('account_inactive', 'Blocked')).toBe('account_inactive');
+        expect(driverStatusDisplayKey('account_inactive', null)).toBe('account_inactive');
+        expect(driverStatusDisplayKey('account_inactive', 'Deleted')).toBe('account_deleted');
+        expect(driverStatusDisplayKey('approved', 'Deleted')).toBe('approved');
+        expect(accountAwareStatusKey('pending_review', ' BLOCKED ')).toBe('account_inactive');
+      });
+
+      it('applies the same rule to a list row that sends accountStatus', () => {
+        const [blocked, active, older] = toDriverPage({ items: [
+          { driverId: 'b', statusKey: 'approved', accountStatus: 'Blocked' },
+          { driverId: 'a', statusKey: 'approved', accountStatus: 'Active' },
+          { driverId: 'o', statusKey: 'approved' },
+        ] }, 1, 20).items;
+        expect(blocked).toEqual(jasmine.objectContaining({ statusKey: 'account_inactive', accountStatus: 'Blocked' }));
+        expect(active).toEqual(jasmine.objectContaining({ statusKey: 'approved', accountStatus: 'Active' }));
+        expect(older).toEqual(jasmine.objectContaining({ statusKey: 'approved', accountStatus: null }));
+      });
     });
 
     it('TAS-3560: reads vehicleChange (the app\'s change shape); only pending_review waits for the reviewer', () => {

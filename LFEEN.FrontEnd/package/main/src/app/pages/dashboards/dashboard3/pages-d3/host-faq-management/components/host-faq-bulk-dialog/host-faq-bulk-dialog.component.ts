@@ -21,6 +21,7 @@ import {
   BulkFileProblem,
   BulkPreview,
   BulkPreviewEntry,
+  describeBulkErrorLine,
   isEmptyPreview,
   parseBulkError,
   parseBulkFile,
@@ -238,6 +239,32 @@ export class HostFaqBulkDialogComponent {
     const key = `d3.hostFaq.bulk.fields.${field.charAt(0).toLowerCase()}${field.slice(1)}`;
     const text = this.translate.instant(key);
     return text === key ? field : text;
+  }
+
+  /**
+   * A BULK_FAQ_INVALID line in the UI language: «السؤال 2 · السؤال بالعربية: مطلوب».
+   * An unknown code keeps the server's own text; a line in an unknown shape is shown as is.
+   */
+  errorText(raw: string): string {
+    const line = describeBulkErrorLine(raw);
+    if (!line.code && line.item === null && !line.field) return raw;
+    const t = (key: string, params?: object) => this.translate.instant(`d3.hostFaq.bulk.errorCodes.${key}`, params);
+    const where = [
+      line.item !== null ? this.translate.instant('d3.hostFaq.bulk.errorItem', { n: line.item }) : null,
+      line.field ? this.fieldLabel(line.field) : null,
+    ].filter(Boolean).join(' · ');
+
+    let what: string;
+    const max = line.detail?.match(/\d[\d,]*/)?.[0];
+    switch (line.code) {
+      case 'REQUIRED': what = t('required'); break;
+      case 'TOO_LONG': what = max ? t('tooLongMax', { max }) : t('tooLong'); break;
+      case 'OUT_OF_RANGE': what = line.detail ? t('outOfRangeDetail', { range: line.detail }) : t('outOfRange'); break;
+      case 'SAME_QUESTION_AS': what = line.otherItem ? t('sameAs', { n: line.otherItem }) : t('sameAsOther'); break;
+      case 'DUPLICATE_OF_EXISTING': what = t('duplicateOfExisting'); break;
+      default: what = raw.slice(raw.indexOf(':') + 1).trim() || raw;
+    }
+    return where ? `${where}: ${what}` : what;
   }
 
   problemKey(p: LocalProblem): string {

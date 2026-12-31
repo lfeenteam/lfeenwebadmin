@@ -37,6 +37,7 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
 import {
   canToggleActive,
+  canViewOwnDepartmentOnly,
   canViewTeamDepartments,
   employeeActions,
   hasPermission,
@@ -106,6 +107,11 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
    * with only OperationAudits.View gets the log tab alone (BUG-3704). See canViewTeamDepartments.
    */
   readonly canViewDepartments = computed(() => canViewTeamDepartments(this.loginService.permissions()));
+  /**
+   * IT.View / CS.View / Ops.View without Departments.View: only their own department's page
+   * opens; the structure and all-employees tabs stay hidden (BUG-4166).
+   */
+  readonly canViewOwnDepartment = computed(() => canViewOwnDepartmentOnly(this.loginService.permissions()));
   /** The employees' role filter reads GET /api/roles, which needs Roles.View (BUG-3704). */
   readonly canViewRoles = computed(() => this.perms.has('roles.view'));
 
@@ -115,6 +121,10 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   selectedDepartment: Department | null = null;
   /** /team-management/:id points at a department that doesn't exist (BUG-3638). */
   deptNotFound = false;
+  /** The API refused this department (another department's id for a department-only admin), BUG-4166. */
+  accessDenied = false;
+  /** A department-only admin on the list URL, while their own department is looked up (BUG-4166). */
+  openingOwnDepartment = false;
 
   // Synced from service signals via effect()
   departments: Department[] = [];
@@ -238,14 +248,17 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
       .subscribe(([params, queryParams]) => {
         const nextId = params['id'] || null;
         // A department's page is all DepartmentsController: a log-only admin goes to the log (BUG-3704).
-        if (nextId && !this.canViewDepartments()) {
+        // A department-only admin (IT/CS/Ops.View) opens their own department's page (BUG-4166).
+        if (nextId && !this.canViewDepartments() && !this.canViewOwnDepartment()) {
           this.router.navigate(['/', this.currentLang, 'd3', 'team-management'], { queryParams: { tab: 'logs' }, replaceUrl: true });
           return;
         }
         if (nextId !== this.departmentId) {
           this.deptNotFound = false;
+          this.accessDenied = false;
           this.selectedDepartment = null;
         }
+        this.openingOwnDepartment = false;
         this.departmentId = nextId;
         if (this.departmentId) {
           this.activeTab = 'employees';
@@ -266,6 +279,8 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
             } else if (page !== this.audits.currentPage()) {
               this.audits.setPage(page);
             }
+          } else if (this.canViewOwnDepartment()) {
+            this.openOwnDepartment();
           } else {
             this.activeTab = 'structure';
             this.updateStats();
@@ -276,6 +291,35 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.pageTitleOverride.clear();
+  }
+
+  /**
+   * BUG-4166: a department-only admin has no structure / all-employees list. On the list URL
+   * they go to their own department — the API's department list holds only theirs. With none,
+   * or a refusal, the page says "no permission" instead of an empty structure.
+   */
+  private openOwnDepartment(): void {
+    this.openingOwnDepartment = true;
+    this.accessDenied = false;
+    this.departmentService.getAllDepartmentsForDropdown().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: departments => {
+        if (this.departmentId || !this.openingOwnDepartment) return;
+        const own = departments[0];
+        if (own?.id) {
+          this.router.navigate(['/', this.currentLang, 'd3', 'team-management', own.id], { replaceUrl: true });
+          return;
+        }
+        this.openingOwnDepartment = false;
+        this.accessDenied = true;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        if (this.departmentId || !this.openingOwnDepartment) return;
+        this.openingOwnDepartment = false;
+        this.accessDenied = true;
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   /**
@@ -385,6 +429,12 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
         if (id !== this.departmentId) return;
         if (err?.status === 404 || err?.status === 400) {
           this.deptNotFound = true;
+          this.selectedDepartment = null;
+          this.cdr.markForCheck();
+        } else if (err?.status === 403) {
+          // Another department's page for a department-only admin: "no permission",
+          // not the employees list's retry bar (BUG-4166).
+          this.accessDenied = true;
           this.selectedDepartment = null;
           this.cdr.markForCheck();
         }

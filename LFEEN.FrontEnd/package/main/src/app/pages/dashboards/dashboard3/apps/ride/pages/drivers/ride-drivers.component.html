@@ -308,7 +308,7 @@
                       </td>
                     }
                     @if (showStatus()) {
-                      <td><span class="rd-pill" [class]="statusTone(r.statusKey)">{{ statusLabel(r.statusKey) }}</span></td>
+                      <td><span class="rd-pill" [class]="statusTone(r.statusKey)">{{ statusLabel(r.statusKey, r.accountStatus) }}</span></td>
                     }
                     @if (cols.live) {
                       <td>
@@ -370,7 +370,7 @@
                       {{ displayName(r) }}
                       @if (r.identityVerified === false) { <span class="rd-pill is-warn">{{ 'd3.ride.drivers.review.notVerified' | translate }}</span> }
                       <!-- TAS-4157: the captain's status in grey (green read as "this request is approved"); only a blocked account keeps its colour. -->
-                      @if (showStatus()) { <span class="rd-pill rdl-status" [class.is-bad]="statusTone(r.statusKey) === 'is-bad'">{{ statusLabel(r.statusKey) }}</span> }
+                      @if (showStatus()) { <span class="rd-pill rdl-status" [class.is-bad]="statusTone(r.statusKey) === 'is-bad'">{{ statusLabel(r.statusKey, r.accountStatus) }}</span> }
                     </span>
                     <!-- The plate as on the car (letters | numbers), then city · category, each only when known. -->
                     <span class="rdl-meta">

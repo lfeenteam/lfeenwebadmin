@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import {
   IconAlertCircle, IconAlertTriangle, IconCircleCheck, IconDownload, IconFileCheck, IconFileUpload,
@@ -120,19 +120,53 @@ describe('HostFaqBulkDialogComponent (TAS-4096)', () => {
     expect(c.canApply()).toBeFalse();
   });
 
-  it('400 BULK_FAQ_INVALID lists the errors and closes nothing', async () => {
+  it('400 BULK_FAQ_INVALID lists the errors readably, hides the English summary and closes nothing', async () => {
     setup();
     await pick({ version: 'v1', items: [item(1)] });
     c.runPreview();
     responses[0].error(new HttpErrorResponse({
       status: 400,
-      error: { errorCode: 'BULK_FAQ_INVALID', errors: ['items[3].answerEn: REQUIRED'] },
+      error: {
+        errorCode: 'BULK_FAQ_INVALID',
+        message: 'The upload has 2 problem(s); nothing was saved.',
+        errors: ['items[3].answerEn: REQUIRED', 'items[5].questionAr: SAME_QUESTION_AS items[4]'],
+      },
     }));
     fixture.detectChanges();
     expect(c.serverError()?.kind).toBe('invalid');
-    expect(text()).toContain('items[3].answerEn: REQUIRED');
+    const lines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.hfb-errors li'));
+    expect(lines.length).toBe(2);
+    // The raw server line stays on hover for support; the text itself is the readable one.
+    expect(lines[0].getAttribute('title')).toBe('items[3].answerEn: REQUIRED');
+    expect(lines[0].textContent).not.toContain('REQUIRED');
+    expect(text()).not.toContain('The upload has 2 problem(s)');
     expect(c.preview()).toBeNull();
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('errorText says each line in the UI language', () => {
+    setup();
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('ar', {
+      d3: { hostFaq: { bulk: {
+        errorItem: 'السؤال {{n}}',
+        fields: { questionAr: 'السؤال بالعربية', answerEn: 'الإجابة بالإنجليزية', displayOrder: 'الترتيب' },
+        errorCodes: {
+          required: 'مطلوب', tooLongMax: 'أطول من المسموح (الحد الأقصى {{max}} حرف)',
+          outOfRangeDetail: 'خارج النطاق المسموح ({{range}})', sameAs: 'مكرر مع السؤال {{n}} في الملف',
+          duplicateOfExisting: 'مطابق لسؤال موجود بالفعل',
+        },
+      } } },
+    });
+    translate.use('ar');
+    expect(c.errorText('items[1].questionAr: REQUIRED')).toBe('السؤال 2 · السؤال بالعربية: مطلوب');
+    expect(c.errorText('items[2].answerEn: TOO_LONG (max 4000)')).toBe('السؤال 3 · الإجابة بالإنجليزية: أطول من المسموح (الحد الأقصى 4000 حرف)');
+    expect(c.errorText('items[3].displayOrder: OUT_OF_RANGE (1-100000)')).toBe('السؤال 4 · الترتيب: خارج النطاق المسموح (1-100000)');
+    expect(c.errorText('items[5].questionAr: SAME_QUESTION_AS items[4]')).toBe('السؤال 6 · السؤال بالعربية: مكرر مع السؤال 5 في الملف');
+    expect(c.errorText('items[6].questionAr: DUPLICATE_OF_EXISTING (ce7b)')).toBe('السؤال 7 · السؤال بالعربية: مطابق لسؤال موجود بالفعل');
+    // An unknown code keeps the server's text; an unknown shape is shown as is.
+    expect(c.errorText('items[0].questionEn: NEW_RULE')).toBe('السؤال 1 · questionEn: NEW_RULE');
+    expect(c.errorText('Something else')).toBe('Something else');
   });
 
   it('409 STALE_STATE on apply: shows the stale message and offers a fresh export', async () => {

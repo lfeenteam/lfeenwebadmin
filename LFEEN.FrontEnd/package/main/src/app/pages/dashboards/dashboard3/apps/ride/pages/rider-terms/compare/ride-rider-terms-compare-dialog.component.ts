@@ -7,6 +7,8 @@ import { TermsDiffLine, diffTermsLines } from '../ride-rider-terms-format';
 
 interface DiffSection {
   key: 'ar' | 'en';
+  /** The direction of the terms' own lines in this language. */
+  dir: 'rtl' | 'ltr';
   titleBefore: string;
   titleAfter: string;
   lines: TermsDiffLine[];
@@ -45,20 +47,22 @@ interface DiffSection {
               <strong>{{ 'd3.ride.riderTerms.editor.compare.' + s.key | translate }}</strong>
               <span>{{ 'd3.ride.riderTerms.editor.compare.summary' | translate: { added: s.added, removed: s.removed } }}</span>
             </div>
-            <div class="rrt-diff" [attr.dir]="s.key === 'ar' ? 'rtl' : 'ltr'">
+            <!-- Only the terms' own lines take their language's direction; the labels and "no change"
+                 are the page's own words and keep the page's direction. -->
+            <div class="rrt-diff">
               <!-- The title (only when it changed), then the text, each under its own label. -->
               @if (s.titleBefore !== s.titleAfter) {
                 <div class="rrt-diff-block">
                   <span class="rrt-diff-label">{{ 'd3.ride.riderTerms.editor.compare.titleLabel' | translate }}</span>
-                  @if (s.titleBefore) { <span class="rrt-dl is-del">{{ s.titleBefore }}</span> }
-                  @if (s.titleAfter) { <span class="rrt-dl is-add">{{ s.titleAfter }}</span> }
+                  @if (s.titleBefore) { <span class="rrt-dl is-del" [attr.dir]="s.dir">{{ s.titleBefore }}</span> }
+                  @if (s.titleAfter) { <span class="rrt-dl is-add" [attr.dir]="s.dir">{{ s.titleAfter }}</span> }
                 </div>
               }
               <div class="rrt-diff-block">
                 <span class="rrt-diff-label">{{ 'd3.ride.riderTerms.editor.compare.textLabel' | translate }}</span>
                 @if (s.added || s.removed) {
                   @for (l of s.lines; track $index) {
-                    <span class="rrt-dl" [class.is-add]="l.kind === 'add'" [class.is-del]="l.kind === 'del'" [class.is-same]="l.kind === 'same'">{{ l.text }}</span>
+                    <span class="rrt-dl" [attr.dir]="s.dir" [class.is-add]="l.kind === 'add'" [class.is-del]="l.kind === 'del'" [class.is-same]="l.kind === 'same'">{{ l.text }}</span>
                   }
                 } @else {
                   <span class="rrt-diff-same">{{ 'd3.ride.riderTerms.editor.compare.same' | translate }}</span>
@@ -94,10 +98,11 @@ export class RideRiderTermsCompareDialogComponent {
     if (!b) return [];
     const a = this.after();
     const langs: ('ar' | 'en')[] = this.first() === 'en' ? ['en', 'ar'] : ['ar', 'en'];
-    return langs.map((key) => {
+    return langs.map((key): DiffSection => {
       const lines = diffTermsLines(key === 'ar' ? b.bodyAr : b.bodyEn, key === 'ar' ? a.bodyAr : a.bodyEn);
       return {
         key,
+        dir: key === 'ar' ? 'rtl' : 'ltr',
         titleBefore: (key === 'ar' ? b.titleAr : b.titleEn).trim(),
         titleAfter: (key === 'ar' ? a.titleAr : a.titleEn).trim(),
         lines,

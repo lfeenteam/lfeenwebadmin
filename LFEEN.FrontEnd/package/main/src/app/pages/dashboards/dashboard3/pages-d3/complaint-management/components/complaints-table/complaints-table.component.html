@@ -96,6 +96,8 @@
             </div>
             <div class="client-info">
               <span class="client-name" dir="auto" [title]="displayClientName(c)">{{ displayClientName(c) }}</span>
+              <!-- BUG-4107: client rows — phone + profile link, like the open-tickets tab (nothing when unknown) -->
+              <ng-container *ngTemplateOutlet="clientLine; context: { $implicit: c, dash: false }"></ng-container>
               <ng-container *ngTemplateOutlet="accountLine; context: { $implicit: c }"></ng-container>
             </div>
           </div>
@@ -233,19 +235,7 @@
             </div>
             <div class="client-info">
               <span class="client-name" dir="auto" [title]="displayClientName(c)">{{ displayClientName(c) }}</span>
-              <!-- BUG-4107: the client's phone (links to their profile) — tells apart same-name clients -->
-              @if (clientLink(c); as link) {
-                <a class="client-code client-profile-link" dir="ltr"
-                   [routerLink]="link"
-                   [title]="'d3.complaints.table.viewClientProfile' | translate"
-                   [attr.aria-label]="('d3.complaints.table.viewClientProfile' | translate) + ' — ' + displayClientName(c)"
-                   (click)="$event.stopPropagation()">
-                  <span>{{ c.clientPhone || ('d3.complaints.table.viewClientProfile' | translate) }}</span>
-                  <i-tabler name="external-link" class="icon-14 link-hint"></i-tabler>
-                </a>
-              } @else {
-                <span class="client-code">{{ c.clientCode }}</span>
-              }
+              <ng-container *ngTemplateOutlet="clientLine; context: { $implicit: c, dash: true }"></ng-container>
             </div>
           </div>
 
@@ -406,6 +396,26 @@
       </div>
     </div>
   </mat-menu>
+
+  <!-- BUG-4107: a client ticket's phone under the name, linking to the client's profile — tells
+       apart clients sharing the same name. `dash` keeps the "-" placeholder (open-tickets tab);
+       without it nothing is shown when the phone/id are unknown (resolved tab, host rows). -->
+  <ng-template #clientLine let-c let-dash="dash">
+    @if (clientLink(c); as link) {
+      <a class="client-code client-profile-link" dir="ltr"
+         [routerLink]="link"
+         [title]="'d3.complaints.table.viewClientProfile' | translate"
+         [attr.aria-label]="('d3.complaints.table.viewClientProfile' | translate) + ' — ' + displayClientName(c)"
+         (click)="$event.stopPropagation()">
+        <span>{{ clientPhoneLine(c) || ('d3.complaints.table.viewClientProfile' | translate) }}</span>
+        <i-tabler name="external-link" class="icon-14 link-hint"></i-tabler>
+      </a>
+    } @else if (clientPhoneLine(c)) {
+      <span class="client-code">{{ clientPhoneLine(c) }}</span>
+    } @else if (dash && !c.clientPhone) {
+      <span class="client-code">{{ c.clientCode }}</span>
+    }
+  </ng-template>
 
   <!-- BUG-4108: the account (business) a host ticket was opened from — SupportTicket.AccountId -->
   <ng-template #accountLine let-c>

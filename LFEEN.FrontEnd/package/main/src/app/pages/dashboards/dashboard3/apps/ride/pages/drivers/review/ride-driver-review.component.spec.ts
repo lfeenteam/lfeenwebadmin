@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { BehaviorSubject, of, throwError, timer } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
@@ -174,6 +174,57 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
     expect(component.canReinstate()).toBeTrue();
     flush();
   }));
+
+  describe('BUG-5289: a captain whose Lfeen account is blocked / deleted', () => {
+    /** d-1006 is approved; the backend answers account_inactive for a Blocked / Deleted account. */
+    const inactive = (accountStatus: string) => (a: RideDriversLocalService) => {
+      const d = (a as any).drivers.find((x: { driverId: string }) => x.driverId === 'd-1006');
+      Object.assign(d, { statusKey: 'account_inactive', accountStatus, canTakeTrips: false });
+    };
+    /** The header pill shows a translated name (never the raw key), so give it the two names. */
+    function withStatusNames() {
+      const t = TestBed.inject(TranslateService);
+      t.setTranslation('en', { d3: { ride: { drivers: { status: { account_inactive: 'Account blocked', account_deleted: 'Account deleted' } } } } }, true);
+      t.use('en');
+      fixture.detectChanges();
+    }
+
+    it('says the account is blocked, never "can take trips", and offers no suspend', fakeAsync(() => {
+      setup('d-1006', { before: inactive('Blocked') });
+      withStatusNames();
+      expect(component.statusDisplayKey()).toBe('account_inactive');
+      const pill = el().querySelector('.rdr-title-row .rd-pill')!;
+      expect(pill.textContent!.trim()).toBe('Account blocked');
+      expect(pill.classList).toContain('is-bad');
+      const facts = el().querySelector('.rdr-hero-facts')!.textContent!;
+      expect(facts).toContain('d3.ride.drivers.review.accountBlockedNote');
+      expect(facts).not.toContain('d3.ride.drivers.review.canTakeTrips');
+      expect(facts).not.toContain('d3.ride.drivers.review.approvedOn');
+      expect(component.canSuspend()).toBeFalse();
+      expect(component.canReinstate()).toBeFalse();
+      expect(component.canApprove()).toBeFalse();
+      const buttons = Array.from(el().querySelectorAll('.rdr-hero button')).map((b) => b.textContent!.trim());
+      expect(buttons).not.toContain('d3.ride.drivers.review.suspend');
+      flush();
+    }));
+
+    it('says the account is deleted when Core says Deleted', fakeAsync(() => {
+      setup('d-1006', { before: inactive('Deleted') });
+      withStatusNames();
+      expect(component.statusDisplayKey()).toBe('account_deleted');
+      expect(el().querySelector('.rdr-title-row .rd-pill')!.textContent!.trim()).toBe('Account deleted');
+      expect(el().querySelector('.rdr-hero-facts')!.textContent).toContain('d3.ride.drivers.review.accountDeletedNote');
+      flush();
+    }));
+
+    it('leaves an approved captain with an Active account as before', fakeAsync(() => {
+      setup('d-1006', { before: (a) => Object.assign((a as any).drivers.find((x: { driverId: string }) => x.driverId === 'd-1006'), { accountStatus: 'Active' }) });
+      expect(component.statusDisplayKey()).toBe('approved');
+      expect(el().querySelector('.rdr-hero-facts')!.textContent).toContain('d3.ride.drivers.review.canTakeTrips');
+      expect(component.canSuspend()).toBeTrue();
+      flush();
+    }));
+  });
 
   it('is view-only without RideDrivers.Review', fakeAsync(() => {
     setup('d-1001', { review: false });
@@ -432,6 +483,31 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
       });
       expect(component.missingDocs()).toEqual(['vehicle_insurance']);
       expect(el().querySelector('.rdr-docs-sum.is-warn')!.textContent).toContain('d3.ride.drivers.review.docsMissing');
+      flush();
+    }));
+
+    it('BUG-5288: shows the "terms" step by name and never counts it as a missing document', fakeAsync(() => {
+      // d-1001 has every document in order; the API adds a "terms" step the captain has not accepted yet.
+      setup('d-1001', {
+        before: (a) => spyOn(a, 'get').and.callFake((id: string) =>
+          RideDriversLocalService.prototype.get.call(a, id).pipe(map((d) => ({
+            ...d,
+            steps: [...d.steps, { key: 'terms', done: false, problem: 'missing' as const }],
+          })))),
+      });
+      TestBed.inject(TranslateService).setTranslation('en', { d3: { ride: { drivers: { steps: { terms: 'Service terms accepted' } } } } }, true);
+      TestBed.inject(TranslateService).use('en');
+      fixture.detectChanges();
+
+      expect(component.stepLabel('terms')).toBe('Service terms accepted');
+      // Not a document: no "missing documents" line, and the documents stage stays complete.
+      expect(component.missingDocs()).toEqual([]);
+      expect(el().querySelector('.rdr-docs')!.textContent).not.toContain('d3.ride.drivers.review.docsMissing');
+      expect(component.stages()[2]).toEqual(jasmine.objectContaining({ key: 'documents', done: true }));
+      // Still listed as an open step, under its name, not the raw key.
+      const labels = Array.from(el().querySelectorAll('#rdr-steps .rdr-step-text')).map((s) => s.firstChild?.textContent?.trim());
+      expect(labels).toContain('Service terms accepted');
+      expect(labels).not.toContain('terms');
       flush();
     }));
 

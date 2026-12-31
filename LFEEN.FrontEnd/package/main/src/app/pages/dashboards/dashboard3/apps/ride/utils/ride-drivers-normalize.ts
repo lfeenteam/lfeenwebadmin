@@ -34,6 +34,26 @@ const bool = (...values: unknown[]): boolean | null => {
   return null;
 };
 
+/**
+ * BUG-5289: a captain whose Lfeen account is Blocked / Deleted in Core gets no trips (dispatch
+ * takes Active accounts only), whatever their review status says. The backend now answers
+ * `account_inactive` for them; an older answer that still says e.g. `approved` is read the same
+ * way. `closed` (the captain deleted their Ride profile) keeps its own meaning.
+ */
+const INACTIVE_ACCOUNTS: readonly string[] = ['blocked', 'deleted'];
+
+export function accountAwareStatusKey(statusKey: string, accountStatus: string | null | undefined): string {
+  if (statusKey === 'closed') return statusKey;
+  const account = accountStatus?.trim().toLowerCase();
+  return account && INACTIVE_ACCOUNTS.includes(account) ? 'account_inactive' : statusKey;
+}
+
+/** The status the page names: `account_inactive` reads as blocked, or deleted when Core says Deleted. */
+export function driverStatusDisplayKey(statusKey: string, accountStatus: string | null | undefined): string {
+  if (statusKey !== 'account_inactive') return statusKey;
+  return accountStatus?.trim().toLowerCase() === 'deleted' ? 'account_deleted' : 'account_inactive';
+}
+
 /** { success, data } / { data } envelopes → the payload; anything else as is. */
 export function unwrap(raw: unknown): unknown {
   const o = obj(raw);
@@ -103,13 +123,18 @@ export function toDriverListItem(raw: unknown): RideDriverListItem | null {
   const model = str(o['vehicleModel'], o['model'], vehicle?.['model']);
   const year = num(o['vehicleYear'], o['year'], vehicle?.['year']);
   const category = obj(o['category']);
+  const accountStatus = str(o['accountStatus'], core?.['accountStatus']);
   return {
     driverId: id,
     name: str(nameAr, o['fullName'], o['name'], o['displayName'], o['driverName'], core?.['fullName'], core?.['name'], core?.['displayName'], nameEn) ?? '—',
     nameAr,
     nameEn,
     identityVerified: bool(o['identityVerified'], o['isVerified'], core?.['identityVerified'], core?.['isVerified']),
-    statusKey: str(o['statusKey'], status?.['statusKey'], typeof o['status'] === 'string' ? o['status'] : null) ?? 'unknown',
+    statusKey: accountAwareStatusKey(
+      str(o['statusKey'], status?.['statusKey'], typeof o['status'] === 'string' ? o['status'] : null) ?? 'unknown',
+      accountStatus,
+    ),
+    accountStatus,
     plateNumber: str(o['plateNumber'], vehicle?.['plateNumber']),
     vehicleLabel: vehicleLabel({ make, model, year }),
     atUtc: str(o['statusChangedAtUtc'], o['submittedAtUtc'], o['submittedAt'], o['updatedAtUtc'], o['lastUpdatedAtUtc'], o['createdAtUtc']),
@@ -185,6 +210,11 @@ export function toDriverDetail(raw: unknown, fallbackId: string): RideDriverDeta
   const reg = obj(o['registration']) ?? o;
   const status = obj(reg['status']) ?? obj(o['status']);
   const verification = str(core['verificationStatus'], core['identityStatus']);
+  const accountStatus = str(o['accountStatus'], core['accountStatus']);
+  const statusKey = accountAwareStatusKey(
+    str(status?.['statusKey'], o['statusKey'], typeof o['status'] === 'string' ? o['status'] : null) ?? 'unknown',
+    accountStatus,
+  );
   return {
     driverId: str(o['driverId'], status?.['driverId'], o['id']) ?? fallbackId,
     name: str(core['nameAr'], o['nameAr'], core['fullName'], core['name'], core['displayName'], o['fullName'], o['name'], core['nameEn'], o['nameEn']) ?? '—',
@@ -192,9 +222,11 @@ export function toDriverDetail(raw: unknown, fallbackId: string): RideDriverDeta
     isVerified:
       bool(core['isVerified'], core['verified'], core['identityVerified'], core['nafathVerified'], core['isNafathVerified'], o['identityVerified']) ??
       (verification ? /^verified$/i.test(verification) : null),
-    statusKey: str(status?.['statusKey'], o['statusKey'], typeof o['status'] === 'string' ? o['status'] : null) ?? 'unknown',
+    statusKey,
+    accountStatus,
     nextStep: str(status?.['nextStep']),
-    canTakeTrips: bool(status?.['canTakeTrips']),
+    // An inactive account never takes trips, even if an older answer still says it can.
+    canTakeTrips: statusKey === 'account_inactive' ? false : bool(status?.['canTakeTrips']),
     statusChangedAtUtc: str(status?.['statusChangedAtUtc']),
     steps: arr(reg['steps']).map(toStep).filter((s): s is RideDriverStep => !!s),
     documents: arr(reg['documents']).map(toDocument).filter((d): d is RideDriverDocument => !!d),

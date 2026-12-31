@@ -10,7 +10,7 @@ export type RideSafetyStatus = 'open' | 'acknowledged' | 'resolved';
 
 /** The list's `status` filter. active = open + acknowledged (the server's default). */
 export type RideSafetyFilter = 'active' | 'open' | 'acknowledged' | 'resolved' | 'all';
-export const RIDE_SAFETY_FILTERS: readonly RideSafetyFilter[] = ['active', 'open', 'acknowledged', 'resolved', 'all'];
+export const RIDE_SAFETY_FILTERS: readonly RideSafetyFilter[] = ['all', 'active', 'open', 'acknowledged', 'resolved'];
 
 /** The keys the close accepts (the details also send them in `outcomes`). */
 export const RIDE_SAFETY_OUTCOMES = ['false_alarm', 'handled_by_support', 'emergency_services_called', 'trip_ended', 'other'] as const;
@@ -71,8 +71,10 @@ export interface RideSafetyPage {
 
 /**
  * One line of the report's history. kind: reported · pressed_again · alert_sent · escalated ·
- * alert_failed · acknowledged · resolved · information_added (note = what the reporter wrote) ·
- * trip_ended_by_driver (note = the reason key). actor: rider · driver · system · admin.
+ * alert_failed · acknowledged · resolved (note = the close note, free text; the outcome is on the
+ * report) · information_added (note = what the reporter wrote) · trip_ended_by_driver (note = the
+ * reason key) · crash_detected · reporter_safe · reopened (note = the emergency reason key) ·
+ * alerts_closed. actor: rider · driver · system · admin.
  */
 export interface RideSafetyEvent {
   kind: string;

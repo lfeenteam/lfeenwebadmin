@@ -151,6 +151,25 @@
                               <span class="mobile-field-label">{{ 'd3.settlements.detail.bookingNumber' | translate }}</span>
                               <span class="ltr">{{ line.bookingNumber }}</span>
                               <span class="line-kind">{{ line.kindKey | translate }}</span>
+                              <!-- BUG-4114: extension payment / group payment, as in the settlement details -->
+                              @if (line.isExtension) {
+                                <span class="line-kind line-kind--ext">{{ 'd3.settlements.detail.extensionTag' | translate }}</span>
+                              }
+                              @if (line.groupBookingNumbers?.length) {
+                                <span class="line-group">
+                                  <span class="line-group__label">{{ 'd3.settlements.detail.groupPayment' | translate }}</span>
+                                  @for (no of line.groupBookingNumbers; track no; let last = $last) {
+                                    @if (groupLinks[no]; as href) {
+                                      <a class="line-group__link" [href]="href" target="_blank" rel="noopener"
+                                         [attr.aria-label]="'d3.settlements.recalc.openBooking' | translate: { number: no }"
+                                         [attr.title]="'d3.settlements.recalc.openBooking' | translate: { number: no }"><bdi dir="ltr">{{ no }}</bdi></a>
+                                    } @else {
+                                      <bdi class="line-group__no" dir="ltr">{{ no }}</bdi>
+                                    }
+                                    @if (!last) {<span>{{ 'd3.settlements.detail.groupSeparator' | translate }}</span>}
+                                  }
+                                </span>
+                              }
                               @if (line.description) { <small class="line-desc">{{ line.description }}</small> }
                             </span>
                           }

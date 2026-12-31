@@ -17,6 +17,7 @@ import {
 import { isIbanMismatchError, isReceiptRequiredError, isReleaseHoldSameAdminError, isStaleStateError, PayoutBlock, payoutBlockOf, resolveSettlementError } from '../../interfaces/settlement-error.util';
 import { PayoutBlockersComponent } from '../payout-blockers/payout-blockers.component';
 import { SettlementsService } from '../../services/settlements.service';
+import { BookingNumberLinksService } from '../../services/booking-number-links.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult } from '../recalculation-dialog/recalculation-dialog.component';
 import { CopyService } from '../../../../services/copy.service';
@@ -157,10 +158,14 @@ export interface SettlementDetailDialogEntry {
   net: string;
   /** Refunded after its payout was settled — highlighted and tagged. */
   isRefundAfterSettlement: boolean;
+  /** BUG-4114: a booking-extension payment — tagged "Extension"; the number is the original booking's. */
+  isExtension?: boolean;
+  /** BUG-4114: every booking of a group payment (2+), each linked to its booking; null = ordinary line. */
+  groupBookingNumbers?: string[] | null;
 }
 
 /**
- * `refresh` = the payout is no longer in the state we opened it in — reload the list.
+ * `refresh` =the payout is no longer in the state we opened it in — reload the list.
  * `recalculated` = its totals changed — reload the list and reopen the payout with the new figures.
  * `openOriginal` = a remainder's link to its original payout — open that one's details
  * (`refresh` = the list went stale meanwhile, e.g. after a refused execute).
@@ -200,7 +205,14 @@ export class SettlementDetailDialogComponent {
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private login = inject(LoginService);
+  private bookingLinks = inject(BookingNumberLinksService);
   private destroyed = false;
+
+  /**
+   * BUG-4114: group-payment booking number → its booking's details (new tab). Filled once the
+   * numbers are resolved; a number without a link is shown as plain text.
+   */
+  groupLinks: Record<string, string> = {};
 
   /**
    * The merchant's page runs pageAccessGuard('accounts'): "Open the merchant's page" shows
@@ -279,6 +291,18 @@ export class SettlementDetailDialogComponent {
     dialogRef.keydownEvents().pipe(filter(e => e.key === 'Escape')).subscribe(() => this.close());
 
     if (data.needsRecalculation && (data.canExecute || data.canRecalculate)) this.checkRecalculation();
+    this.resolveGroupLinks();
+  }
+
+  /** BUG-4114: only lines of a group payment ask anything — an ordinary payout sends no request. */
+  private resolveGroupLinks(): void {
+    const numbers = (this.data.entries ?? []).flatMap(e => e.groupBookingNumbers ?? []);
+    if (!numbers.length) return;
+    this.bookingLinks.resolve(numbers).subscribe(links => {
+      if (this.destroyed) return;
+      this.groupLinks = links;
+      this.cdr.markForCheck();
+    });
   }
 
   /**

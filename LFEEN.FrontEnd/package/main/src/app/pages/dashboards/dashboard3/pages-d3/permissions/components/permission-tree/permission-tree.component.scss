@@ -104,10 +104,11 @@ $surface-3: var(--d3-ink-100);
 
   button {
     height: 36px;
-    padding: 0 16px;
+    padding: 0 14px;
     border: 0;
     border-radius: 999px;
     background: transparent;
+    white-space: nowrap; // fixed height: a wrapped label spills out of the pill (BUG-5314)
     color: var(--d3-ink-600); // ink-550 on the ink-100 track is 4.48:1 (BUG-3842)
     font-family: inherit;
     font-size: 13px;
@@ -399,7 +400,9 @@ $surface-3: var(--d3-ink-100);
   .pt-grid, .pt-subs { grid-template-columns: 1fr; }
   .pt-subs { margin-inline-start: 12px; padding-inline-start: 14px; }
   .pt-body { padding: 12px 14px 14px; }
-  .pt-segment { flex: 1; button { flex: 1; } }
+  // Content-sized basis: "All" stays short so "Selected only" fits on one line;
+  // when both can't sit beside "Expand all", the toolbar wraps it to the next row (BUG-5314)
+  .pt-segment { flex: 1 1 auto; button { flex: 1 1 auto; } }
   .pt-btn { height: 44px; padding: 0 14px; }
 }
 

@@ -162,11 +162,16 @@
 .hfb-errors {
   margin: 0;
   padding-inline-start: 18px;
-  max-height: 180px;
+  max-height: 200px;
   overflow-y: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+
+  li { padding: 2px 0; text-align: start; }
+}
+
+.hfb-errors-hint {
   font-size: 12px;
-  text-align: left;
+  opacity: 0.85;
 }
 
 .hfb-inline-btn {

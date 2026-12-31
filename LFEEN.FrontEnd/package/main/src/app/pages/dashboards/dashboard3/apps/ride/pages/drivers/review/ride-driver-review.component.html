@@ -34,13 +34,14 @@
       <div class="rdr-hero-text">
         <div class="rdr-title-row">
           <h2 class="rdr-title">{{ displayName() }}</h2>
-          <span class="rd-pill" [class]="statusTone(d.statusKey)">{{ statusLabel(d.statusKey) }}</span>
+          <span class="rd-pill" [class]="statusTone(statusDisplayKey())">{{ statusLabel(statusDisplayKey()) }}</span>
           @if (!canReview()) { <span class="rd-pill is-plain">{{ 'd3.ride.drivers.review.viewOnly' | translate }}</span> }
           @if (vehicleChange()) { <span class="rd-pill is-warn">{{ 'd3.ride.drivers.vehicleChange.pill.' + vcKind() | translate }}</span> }
         </div>
         <!-- Who and in what state only: the car's details live in the vehicle card. -->
         <p class="rdr-meta rdr-hero-facts">
-          @if (d.canTakeTrips === true) { <span>{{ 'd3.ride.drivers.review.canTakeTrips' | translate }}</span> }
+          @if (accountInactive()) { <span class="rdr-bad">{{ 'd3.ride.drivers.review.' + (statusDisplayKey() === 'account_deleted' ? 'accountDeletedNote' : 'accountBlockedNote') | translate }}</span> }
+          @else if (d.canTakeTrips === true) { <span>{{ 'd3.ride.drivers.review.canTakeTrips' | translate }}</span> }
           @if (d.isVerified === true) { <span>{{ 'd3.ride.drivers.review.verifiedNafath' | translate }}</span> }
           @else if (d.isVerified === false) { <span class="rdr-bad">{{ 'd3.ride.drivers.review.notVerified' | translate }}</span> }
           @if (d.statusChangedAtUtc) {

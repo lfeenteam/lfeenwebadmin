@@ -24,7 +24,7 @@ import {
   PermissionDependency
 } from '../interfaces/department.model';
 import { LoginService } from './login/login.service';
-import { canViewTeamDepartments } from 'src/app/guards/page-access';
+import { canViewOwnDepartmentOnly, canViewTeamDepartments } from 'src/app/guards/page-access';
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
 /** A role's assigned permissions with the stamp the server versions them with (BUG-3697). */
@@ -140,6 +140,11 @@ export class DepartmentService {
    * Their request is then `undefined`, which keeps the resources idle (no call, no error).
    */
   readonly listsAllowed = computed(() => canViewTeamDepartments(this.loginService.permissions()));
+  /**
+   * BUG-4166: IT.View / CS.View / Ops.View alone read their own department's employees
+   * (departments/{id}/employees) — never the flat departments/employees list.
+   */
+  readonly ownDepartmentOnly = computed(() => canViewOwnDepartmentOnly(this.loginService.permissions()));
 
   private readonly _departmentsResource = rxResource({
     request: () => this.listsAllowed()
@@ -180,7 +185,7 @@ export class DepartmentService {
   readonly employeeRoleId = signal<string | null>(null);
 
   private readonly _employeesResource = rxResource({
-    request: () => this.listsAllowed() ? {
+    request: () => this.listsAllowed() || (this.ownDepartmentOnly() && !!this.employeeDeptId()) ? {
       deptId: this.employeeDeptId(),
       page: this.employeeCurrentPage(),
       pageSize: this.employeePageSize(),

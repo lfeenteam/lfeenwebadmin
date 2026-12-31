@@ -224,6 +224,26 @@
                   @if (entry.isRefundAfterSettlement) {
                     <span class="sd-tag">{{ 'd3.settlements.recalc.kind.refundAfterSettlement' | translate }}</span>
                   }
+                  <!-- BUG-4114: an extension payment — the number above is already the original booking's -->
+                  @if (entry.isExtension) {
+                    <span class="sd-tag sd-tag--ext">{{ 'd3.settlements.detail.extensionTag' | translate }}</span>
+                  }
+                  <!-- BUG-4114: a payment shared by a group — every booking of it, each opening its own details -->
+                  @if (entry.groupBookingNumbers?.length) {
+                    <span class="sd-group">
+                      <span class="sd-group__label">{{ 'd3.settlements.detail.groupPayment' | translate }}</span>
+                      @for (no of entry.groupBookingNumbers; track no; let last = $last) {
+                        @if (groupLinks[no]; as href) {
+                          <a class="sd-group__link" [href]="href" target="_blank" rel="noopener"
+                             [attr.aria-label]="'d3.settlements.recalc.openBooking' | translate: { number: no }"
+                             [attr.title]="'d3.settlements.recalc.openBooking' | translate: { number: no }"><bdi class="sd-mono" dir="ltr">{{ no }}</bdi></a>
+                        } @else {
+                          <bdi class="sd-mono sd-group__no" dir="ltr">{{ no }}</bdi>
+                        }
+                        @if (!last) {<span class="sd-group__sep">{{ 'd3.settlements.detail.groupSeparator' | translate }}</span>}
+                      }
+                    </span>
+                  }
                 </span>
                 <span class="is-num"><bdi>{{ entry.gross }}</bdi></span>
                 <span class="is-num"><bdi>{{ entry.fee }}</bdi></span>
