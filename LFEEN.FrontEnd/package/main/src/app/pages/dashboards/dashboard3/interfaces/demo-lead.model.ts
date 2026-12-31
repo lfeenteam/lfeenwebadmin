@@ -251,6 +251,10 @@ export interface SaveDemoCampaignRequest {
   clearDates?: boolean;
 }
 
+/**
+ * The API sends a row's numbers inside `stats` (total comes flat); DemoCampaignsService.results()
+ * lifts them up to the row, so the page reads the flat fields below.
+ */
 export interface DemoCampaignResultRow {
   /** null: the requests that came without a campaign. */
   campaign: DemoCampaignRef | null;

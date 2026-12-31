@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Clipboard } from '@angular/cdk/clipboard';
+import { MatSlideToggleChange } from '@angular/material/slide-toggle';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
@@ -134,9 +135,13 @@ export class DemoCampaignsListComponent implements OnInit {
     }
   }
 
-  toggle(c: DemoCampaign): void {
-    if (this.busyId || !this.canManage()) return;
+  toggle(c: DemoCampaign, event?: MatSlideToggleChange): void {
     const stopping = this.state(c) === 'active';
+    // The switch moves on click before the server answers. When nothing changes
+    // (ignored click or failed request) [checked] keeps the same value, so Angular
+    // never writes it back: put the switch back on the real state by hand (BUG-5325).
+    const revert = () => { if (event) event.source.checked = stopping; };
+    if (this.busyId || !this.canManage()) { revert(); return; }
     this.busyId = c.id;
     (stopping ? this.service.stop(c.id) : this.service.start(c.id)).subscribe({
       next: updated => {
@@ -148,6 +153,7 @@ export class DemoCampaignsListComponent implements OnInit {
       },
       error: err => {
         this.busyId = null;
+        revert();
         this.toastr.error(demoLeadErrorMessage(readDemoError(err), this.translate));
       },
     });

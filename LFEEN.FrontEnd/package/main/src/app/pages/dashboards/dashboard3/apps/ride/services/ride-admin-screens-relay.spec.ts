@@ -123,4 +123,38 @@ describe('RideDocumentExpiryHttpService / RideFareSimulationHttpService (TAS-372
     r.flush(SIM);
     expect(sim?.fareHalalas).toBe(3420);
   });
+
+  describe('TAS-3994: stops', () => {
+    const trip = { pickup: { lat: 24.7136, lng: 46.6753 }, dropoff: { lat: 24.74, lng: 46.7 }, categoryKey: 'economy' };
+
+    it('without stops the request is exactly the one before (no stop params at all)', () => {
+      TestBed.inject(RideFareSimulationHttpService).simulate({ ...trip, stops: [] }).subscribe();
+      const r = http.expectOne((x) => x.url === `${base}/pricing-rules/simulate`);
+      expect(r.request.params.keys()).toEqual(['pickupLatitude', 'pickupLongitude', 'dropoffLatitude', 'dropoffLongitude', 'categoryKey']);
+      r.flush(SIM);
+    });
+
+    it('sends the stops in order as stop1… stopN, each lat with its lng', () => {
+      TestBed.inject(RideFareSimulationHttpService)
+        .simulate({ ...trip, stops: [{ lat: 24.7225, lng: 46.6835 }, { lat: 24.7318, lng: 46.6912 }] })
+        .subscribe();
+      const r = http.expectOne((x) => x.url === `${base}/pricing-rules/simulate`);
+      expect(r.request.params.get('stop1Latitude')).toBe('24.7225');
+      expect(r.request.params.get('stop1Longitude')).toBe('46.6835');
+      expect(r.request.params.get('stop2Latitude')).toBe('24.7318');
+      expect(r.request.params.get('stop2Longitude')).toBe('46.6912');
+      expect(r.request.params.has('stop3Latitude')).toBeFalse();
+      expect(r.request.params.get('pickupLatitude')).toBe('24.7136');
+      r.flush(SIM);
+    });
+
+    it('never sends more than the API\'s 3 stops', () => {
+      const s = { lat: 24.72, lng: 46.68 };
+      TestBed.inject(RideFareSimulationHttpService).simulate({ ...trip, stops: [s, s, s, s] }).subscribe();
+      const r = http.expectOne((x) => x.url === `${base}/pricing-rules/simulate`);
+      expect(r.request.params.has('stop3Latitude')).toBeTrue();
+      expect(r.request.params.has('stop4Latitude')).toBeFalse();
+      r.flush(SIM);
+    });
+  });
 });

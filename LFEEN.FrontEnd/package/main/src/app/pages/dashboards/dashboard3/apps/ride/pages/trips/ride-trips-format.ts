@@ -57,11 +57,14 @@ const REASON_GROUPS = ['d3.ride.trips.reasons', 'd3.ride.safety.driverReason'] a
  * BUG-4663 / BUG-5252: why a trip ended or changed status, in words. The API sends a key for the
  * app's fixed reasons (changed_mind, ordered_by_mistake, driver_asked_to_cancel, accident…) and the
  * admin's own words for an emergency end. Free text shows exactly as sent (no underscore rewriting).
- * A key is looked up in the cancel reasons, then the captain's emergency reasons; a key we have no
- * words for reads "Other reason" instead of the raw code. Only while no translations are loaded at
- * all does the key show as sent.
+ * The relay's own words (`text`, ready in the request's language) come first, like the chat reports
+ * and debts pages. Without them, a key is looked up in the cancel reasons, then the captain's
+ * emergency reasons; a key we have no words for reads "Other reason" instead of the raw code. Only
+ * while no translations are loaded at all does the key show as sent.
  */
-export function rideTripReason(translate: TranslateService, reason: string | null | undefined): string {
+export function rideTripReason(translate: TranslateService, reason: string | null | undefined, text?: string | null): string {
+  const words = (text ?? '').trim();
+  if (words) return words;
   const value = (reason ?? '').trim();
   if (!value || !REASON_KEY.test(value)) return reason ?? '';
   for (const group of REASON_GROUPS) {

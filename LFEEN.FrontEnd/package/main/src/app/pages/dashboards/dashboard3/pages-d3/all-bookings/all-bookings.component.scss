@@ -682,7 +682,8 @@ table {
   }
 
   &.status-awaiting_checkout,
-  &.status-awaiting_previous_checkout {
+  &.status-awaiting_previous_checkout,
+  &.status-awaiting_payment {
     color: var(--d3-amber-700);
     background: var(--d3-amber-50);
     border-color: var(--d3-amber-200);

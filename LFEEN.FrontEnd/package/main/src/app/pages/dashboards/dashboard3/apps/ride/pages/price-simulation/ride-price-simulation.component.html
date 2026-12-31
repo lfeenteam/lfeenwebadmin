@@ -26,6 +26,48 @@
             @if (touched() && invalid().pickup) { <span id="rps-pickup-err" class="rd-err">{{ 'd3.ride.screens.sim.pointInvalid' | translate }}</span> }
           </div>
 
+          <!-- TAS-3994: optional stops, between the pickup and the drop-off like the trip itself. -->
+          @if (form().stops.length) {
+            <div class="rps-stops" role="group" aria-labelledby="rps-stops-title">
+              <div class="rps-stops-head">
+                <span id="rps-stops-title" class="rps-label">{{ 'd3.ride.screens.sim.stops.title' | translate }}</span>
+                <span class="rps-stops-count">{{ 'd3.ride.screens.sim.stops.count' | translate: { n: count(form().stops.length), max: count(maxStops) } }}</span>
+              </div>
+              @for (s of form().stops; track $index; let i = $index) {
+                <div class="rps-stop">
+                  <div class="rps-stop-row">
+                    <span class="rps-stop-num" aria-hidden="true">{{ count(i + 1) }}</span>
+                    <label class="rps-sr" [for]="'rps-stop-' + i">{{ 'd3.ride.screens.sim.stops.label' | translate: { n: count(i + 1) } }}</label>
+                    <input [id]="'rps-stop-' + i" class="ra-input ra-num" dir="ltr" inputmode="decimal" [class.is-bad]="touched() && invalid().stops[i]" [value]="s"
+                           maxlength="60" autocomplete="off" placeholder="24.7225, 46.6835" (input)="setStop(i, $any($event.target).value)"
+                           [attr.aria-invalid]="touched() && invalid().stops[i]" [attr.aria-describedby]="'rps-stop-err-' + i">
+                    <button type="button" class="rd-btn rd-btn-sm rps-stop-remove" (click)="removeStop(i)"
+                            [attr.aria-label]="'d3.ride.screens.sim.stops.remove' | translate: { n: count(i + 1) }">
+                      <i-tabler name="trash" class="icon-16" aria-hidden="true"></i-tabler>
+                    </button>
+                  </div>
+                  @if (touched() && invalid().stops[i]) { <span [id]="'rps-stop-err-' + i" class="rd-err rps-stop-err">{{ 'd3.ride.screens.sim.pointInvalid' | translate }}</span> }
+                </div>
+              }
+              @if (form().stops.length >= maxStops) {
+                <span class="rps-hint">{{ 'd3.ride.screens.sim.stops.max' | translate: { max: count(maxStops) } }}</span>
+              } @else if (!canAddStop()) {
+                <span class="rps-hint">{{ 'd3.ride.screens.sim.stops.fillFirst' | translate }}</span>
+              }
+              @if (canAddStop()) {
+                <button type="button" class="rps-add-stop" (click)="addStop()">
+                  <i-tabler name="plus" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.sim.stops.add' | translate }}
+                </button>
+              }
+              <span class="rps-hint">{{ 'd3.ride.screens.sim.stops.order' | translate }}</span>
+            </div>
+          } @else {
+            <button type="button" class="rps-add-stop is-first" (click)="addStop()">
+              <i-tabler name="plus" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.screens.sim.stops.add' | translate }}
+              <span class="rps-add-note">{{ 'd3.ride.screens.sim.stops.optional' | translate: { max: count(maxStops) } }}</span>
+            </button>
+          }
+
           <div class="rd-field">
             <label for="rps-dropoff">{{ 'd3.ride.screens.sim.dropoff' | translate }}</label>
             <input id="rps-dropoff" class="ra-input ra-num" dir="ltr" inputmode="decimal" [class.is-bad]="touched() && invalid().dropoff" [value]="form().dropoff"
@@ -65,16 +107,20 @@
           <div class="rps-map-head">
             <span class="rps-hint">{{ 'd3.ride.screens.sim.map.hint' | translate }}</span>
             <div class="rps-pick" role="group" [attr.aria-label]="'d3.ride.screens.sim.map.pickLabel' | translate">
-              @for (k of pointKinds; track k) {
+              @for (k of pointKinds(); track k) {
                 <button type="button" class="rps-pick-btn" [class.is-on]="picking() === k" [attr.data-kind]="k"
                         [attr.aria-pressed]="picking() === k" (click)="picking.set(k)">
-                  <span class="rps-dot" [attr.data-kind]="k" aria-hidden="true"></span>
-                  {{ 'd3.ride.screens.sim.' + k | translate }}
+                  @if (stopNumber(k)) {
+                    <span class="rps-num" aria-hidden="true">{{ count(stopNumber(k)) }}</span>
+                  } @else {
+                    <span class="rps-dot" [attr.data-kind]="k" aria-hidden="true"></span>
+                  }
+                  {{ pointLabel(k) }}
                 </button>
               }
             </div>
           </div>
-          <app-ride-sim-point-map [pickup]="points().pickup" [dropoff]="points().dropoff" [picking]="picking()"
+          <app-ride-sim-point-map [pickup]="points().pickup" [dropoff]="points().dropoff" [stops]="points().stops" [picking]="picking()"
                                   [label]="result() ? routeText() : ''" (picked)="onPicked($event)"></app-ride-sim-point-map>
         </div>
 
@@ -83,7 +129,7 @@
             <span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="route" class="icon-16"></i-tabler></span>
             <span class="rs-stack">
               <strong>{{ routeText() }}</strong>
-              <span>{{ 'd3.ride.screens.sim.zoneCategory' | translate: { zone: zoneName(r.zoneCode), category: categoryName(r.categoryKey) } }}</span>
+              <span>{{ 'd3.ride.screens.sim.zoneCategory' | translate: { zone: zoneName(r.zoneCode), category: categoryName(r.categoryKey) } }}@if (pricedStops()) { · {{ viaStops(pricedStops()) }}}</span>
             </span>
           </div>
           @if (r.isRouteEstimate) {

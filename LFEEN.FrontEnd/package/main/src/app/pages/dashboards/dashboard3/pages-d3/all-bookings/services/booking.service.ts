@@ -24,15 +24,36 @@ const BOOKING_STATUS_LABEL_KEY: Record<BookingStatus, string> = {
   confirmed:         'd3.bookings.status.confirmed',
   pending:           'd3.bookings.status.pending',
   on_hold:           'd3.bookings.status.onHold',
+  awaiting_payment:  'd3.bookings.status.awaitingPayment',
   unconfirmed:       'd3.bookings.status.unconfirmed',
   unknown:           'd3.bookings.status.unknown',
 };
 
+/** Translation key of a status badge (the table and the detail drawer share it). */
+export function bookingStatusLabelKey(status: BookingStatus): string {
+  return BOOKING_STATUS_LABEL_KEY[status];
+}
+
+/**
+ * The server's own label for a status key this build doesn't know yet (BUG-5321), so a new
+ * key reads "Awaiting payment" rather than "Unknown". null = the key is known (or is Unknown
+ * itself, or no label came): use our own translated label.
+ */
+export function unmappedStatusLabel(
+  statusFromKey: BookingStatus,
+  key: string | null | undefined,
+  serverLabel: string | null | undefined,
+): string | null {
+  if (statusFromKey !== 'unknown' || !key?.trim() || key === 'Unknown') return null;
+  return serverLabel?.trim() || null;
+}
+
 // Statuses where an admin may still move the booking to another unit or cancel it.
 // awaiting_previous_checkout is a confirmed booking whose unit is still occupied (it was
-// reported as Confirmed before BUG-4585), so it keeps the same actions.
+// reported as Confirmed before BUG-4585), so it keeps the same actions. awaiting_payment
+// is an OnHold booking (displayStatus=OnHold, BUG-5321), so it keeps OnHold's actions.
 const MODIFIABLE_STATUSES: ReadonlySet<BookingStatus> =
-  new Set<BookingStatus>(['confirmed', 'awaiting_previous_checkout', 'on_hold']);
+  new Set<BookingStatus>(['confirmed', 'awaiting_previous_checkout', 'on_hold', 'awaiting_payment']);
 
 @Injectable({ providedIn: 'root' })
 export class BookingService {
@@ -192,7 +213,8 @@ export class BookingService {
     const checkIn = parseApiUtc(item.checkIn);
     const checkOut = parseApiUtc(item.checkOut);
     const amount = item.amount ?? 0;
-    const status = this.mapStatus(item.displayStatusKey);
+    const status = this.resolveStatus(item.displayStatusKey, item.displayStatus);
+    const serverLabel = unmappedStatusLabel(this.mapStatus(item.displayStatusKey), item.displayStatusKey, item.displayStatusLabel);
     const isClientPortalBooking = item.isClientPortalBooking ?? false;
 
     return {
@@ -219,7 +241,7 @@ export class BookingService {
       checkInLabel: formatLocalizedDayMonth(item.checkIn, lang),
       checkOutLabel: formatLocalizedDayMonth(item.checkOut, lang),
       amountLabel: formatSarAmount(amount, lang),
-      statusLabel: status ? this.translate.instant(BOOKING_STATUS_LABEL_KEY[status]) : '-',
+      statusLabel: serverLabel ?? (status ? this.translate.instant(BOOKING_STATUS_LABEL_KEY[status]) : '-'),
       canModify: isClientPortalBooking && MODIFIABLE_STATUSES.has(status),
       isOverdueArrival: this.isOverdueArrival(status, item.checkIn),
     };
@@ -247,8 +269,19 @@ export class BookingService {
   private static readonly KNOWN_STATUSES: BookingStatus[] = [
     'blocked', 'cancelled', 'expired', 'no_show', 'completed', 'awaiting_checkout',
     'awaiting_previous_checkout', 'checked_in', 'awaiting_checkin', 'awaiting_ack', 'confirmed', 'pending',
-    'on_hold', 'unconfirmed', 'unknown',
+    'on_hold', 'awaiting_payment', 'unconfirmed', 'unknown',
   ];
+
+  /**
+   * The status a booking behaves as: its displayStatusKey, or — for a key this build doesn't
+   * know yet — the broader displayStatus (e.g. OnHold), so the colour and the actions still
+   * follow it (BUG-5321). A known key, or the key Unknown itself, is never second-guessed.
+   */
+  resolveStatus(key: string | null | undefined, displayStatus: string | null | undefined): BookingStatus {
+    const status = this.mapStatus(key);
+    if (status !== 'unknown' || !key?.trim() || key === 'Unknown') return status;
+    return this.mapStatus(displayStatus);
+  }
 
   mapStatus(status: string | null | undefined): BookingStatus {
     if (!status) return 'unknown';
@@ -269,6 +302,7 @@ export class BookingService {
       Confirmed: 'confirmed',
       Pending: 'pending',
       OnHold: 'on_hold',
+      AwaitingPayment: 'awaiting_payment',
       Unconfirmed: 'unconfirmed',
       Unknown: 'unknown',
     };

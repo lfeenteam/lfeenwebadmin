@@ -183,6 +183,12 @@ export class RideFinanceLocalService extends RideFinanceApi {
           failedHalalas: links.failed * 4_000, failedCount: links.failed,
           paidRatePercent: linkCount > 0 ? Math.round((links.paid / linkCount) * 1000) / 10 : null,
         },
+        // TAS-4090: refunds sent in the period.
+        refunds: {
+          cardRefundedHalalas: Math.round(12_000 * days * share),
+          pointsRefundedHalalas: Math.round(3_000 * days * share),
+          captainBorneHalalas: Math.round(1_500 * days * share),
+        },
       });
     });
   }

@@ -306,3 +306,92 @@
 @media (prefers-reduced-motion: reduce) {
   .rdt-acc-row { animation: none; }
 }
+
+// ── TAS-4145: search, platform filter, export (rider and captain acceptances) ──
+// In the list card's head, after its title / tabs: the platform buttons then the search, pushed
+// to the end. Ink only (monochrome admin): the chosen platform is the dark one.
+// It takes the rest of the head's row and keeps the buttons and the search on one line at its end
+// (a wrapping box would be sized to its widest child and stack them); it wraps on phones only.
+.rdt-filters {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rdt-filters .rdt-seg { flex: 0 0 auto; }
+
+.rdt-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: $canvas;
+}
+
+.rdt-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: $sub;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 160ms $ease, color 160ms $ease;
+
+  &:hover { color: $ink; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  &[aria-pressed='true'] { background: $paper; color: $ink; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), inset 0 0 0 1px $line; }
+}
+
+.rdt-search {
+  display: flex;
+  flex: 0 1 280px;
+  min-width: 170px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: $paper;
+  color: $faint;
+
+  &:focus-within { border-color: $ink; box-shadow: var(--d3-focus-ring); }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: $ink;
+    font: inherit;
+    font-size: 13px;
+    &::placeholder { color: $faint; }
+    &::-webkit-search-cancel-button { display: none; }
+  }
+
+  .rd-icon-btn { width: 26px; height: 26px; }
+}
+
+.rdt-filter-error { margin: 12px 14px 0; }
+.rdt-export-error { margin-bottom: 12px; }
+.rdt-no-match .rd-btn { margin-top: 6px; }
+
+@media (max-width: 700px) {
+  .rdt-filters { flex-basis: 100%; flex-wrap: wrap; justify-content: flex-start; }
+  .rdt-search { flex: 1 1 100%; min-width: 0; }
+}

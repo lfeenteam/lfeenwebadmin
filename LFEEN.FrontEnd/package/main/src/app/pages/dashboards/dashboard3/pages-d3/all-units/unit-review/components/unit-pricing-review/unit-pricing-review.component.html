@@ -346,13 +346,13 @@
 
     <!-- Action Buttons -->
     <div class="action-buttons">
-      <button class="btn btn-reject" type="button" [disabled]="!rejectionNote.trim()" (click)="submitDecision('rejected')">
-        <span>{{ 'd3.unitReview.pricingView.rejectBtn' | translate }}</span>
+      <button class="btn btn-reject" type="button" [disabled]="!rejectionNote.trim() || isSubmitting" (click)="submitDecision('rejected')">
+        <span>{{ (submittingDecision === 'rejected' ? 'd3.unitReview.actions.saving' : 'd3.unitReview.pricingView.rejectBtn') | translate }}</span>
         <i-tabler name="circle-x"></i-tabler>
       </button>
-      <button class="btn btn-approve" type="button" [disabled]="!canApprove" (click)="submitDecision('approved')"
+      <button class="btn btn-approve" type="button" [disabled]="!canApprove || isSubmitting" (click)="submitDecision('approved')"
               [title]="pricingConfigured ? '' : ('d3.unitReview.pricingLayout.notConfiguredTitle' | translate)">
-        <span>{{ 'd3.unitReview.pricingView.approveBtn' | translate }}</span>
+        <span>{{ (submittingDecision === 'approved' ? 'd3.unitReview.actions.saving' : 'd3.unitReview.pricingView.approveBtn') | translate }}</span>
         <i-tabler name="circle-check"></i-tabler>
       </button>
     </div>

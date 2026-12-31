@@ -192,13 +192,19 @@ export class HostFaqManagementComponent implements OnInit {
     return (this.isEn() ? f.questionEn || f.questionAr : f.questionAr || f.questionEn) ?? '';
   }
 
-  lastUpdated(f: HostFaqDto): string {
+  /**
+   * The last-edit date and time as two parts, shown on two lines so the cell stays inside its
+   * 110px column on tablets (BUG-5328). No valid date → a dash and no time.
+   */
+  lastUpdatedParts(f: HostFaqDto): { date: string; time: string } {
     const value = f.updatedAtUtc || f.createdAtUtc;
     const date = value ? new Date(value) : null;
-    if (!date || isNaN(date.getTime())) return '—';
-    return date.toLocaleDateString(this.isEn() ? 'en-US' : AR_LOCALE, {
-      year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-    });
+    if (!date || isNaN(date.getTime())) return { date: '—', time: '' };
+    const locale = this.isEn() ? 'en-US' : AR_LOCALE;
+    return {
+      date: date.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' }),
+      time: date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
+    };
   }
 
   /** The answer in the UI language (the other one when it's empty), line breaks kept by the template. */

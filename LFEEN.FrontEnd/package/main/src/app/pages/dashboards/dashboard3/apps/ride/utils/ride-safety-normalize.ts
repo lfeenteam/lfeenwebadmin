@@ -1,5 +1,6 @@
 import {
   RIDE_SAFETY_OUTCOMES, RideSafetyCounts, RideSafetyDetail, RideSafetyEvent, RideSafetyIncident, RideSafetyPage, RideSafetyStatus,
+  RideTripAccident, RideTripAccidentPhoto, RideTripAccidentsPage,
 } from '../interfaces/ride-safety.model';
 import { toTripDetail } from './ride-trips-normalize';
 
@@ -44,7 +45,8 @@ export function toIncident(raw: unknown): RideSafetyIncident | null {
     tripStatusAtReport: str(i['tripStatusAtReport']),
     reportedAtUtc: str(i['reportedAtUtc']),
     lastPressedAtUtc: str(i['lastPressedAtUtc']),
-    pressCount: Math.max(1, Math.round(num(i['pressCount']) ?? 1)),
+    // TAS-4113: 0 = the phone sent the report by itself (no press). Missing still reads as one press.
+    pressCount: Math.max(0, Math.round(num(i['pressCount']) ?? 1)),
     latitude: num(i['latitude']),
     longitude: num(i['longitude']),
     accuracyMeters: num(i['accuracyMeters']),
@@ -58,6 +60,56 @@ export function toIncident(raw: unknown): RideSafetyIncident | null {
     alertsSent: Math.max(0, Math.round(num(i['alertsSent']) ?? 0)),
     nextAlertAtUtc: str(i['nextAlertAtUtc']),
     lastAlertError: str(i['lastAlertError']),
+    isAutomatic: i['isAutomatic'] === true,
+    crashDetectedAtUtc: str(i['crashDetectedAtUtc']),
+    reporterSaidSafeAtUtc: str(i['reporterSaidSafeAtUtc']),
+  };
+}
+
+function toAccidentPhoto(raw: unknown): RideTripAccidentPhoto | null {
+  const p = obj(raw);
+  const photoId = str(p?.['photoId']) ?? str(p?.['id']);
+  return p && photoId ? { photoId, addedAtUtc: str(p['addedAtUtc']) } : null;
+}
+
+/** TAS-4113: one accident record (trip-accidents, or accidents[] in a report's details). */
+export function toAccident(raw: unknown): RideTripAccident | null {
+  const a = obj(raw);
+  const accidentId = str(a?.['accidentId']) ?? str(a?.['id']);
+  if (!a || !accidentId) return null;
+  return {
+    accidentId,
+    tripId: str(a['tripId']) ?? '',
+    driverUserId: str(a['driverUserId']),
+    driverName: str(a['driverName']),
+    tripStatusAtReport: str(a['tripStatusAtReport']),
+    occurredAtUtc: str(a['occurredAtUtc']),
+    reportedAtUtc: str(a['reportedAtUtc']),
+    detected: a['detected'] === true,
+    latitude: num(a['latitude']),
+    longitude: num(a['longitude']),
+    note: str(a['note']),
+    sosIncidentId: str(a['sosIncidentId']),
+    photos: arr(a['photos']).map(toAccidentPhoto).filter((x): x is RideTripAccidentPhoto => !!x),
+  };
+}
+
+export function toAccidents(raw: unknown): RideTripAccident[] {
+  return arr(raw).map(toAccident).filter((x): x is RideTripAccident => !!x);
+}
+
+/** TAS-4113: the trip-accidents list, wrapped in { data } or not. */
+export function toAccidentsPage(raw: unknown, q: { pageNumber: number; pageSize: number }): RideTripAccidentsPage {
+  const r = unwrap(raw, 'items') ?? {};
+  const items = toAccidents(r['items']);
+  const pageSize = Math.max(1, num(r['pageSize']) ?? q.pageSize);
+  const totalCount = Math.max(0, num(r['totalCount']) ?? items.length);
+  return {
+    items,
+    totalCount,
+    pageNumber: Math.max(1, num(r['pageNumber']) ?? q.pageNumber),
+    pageSize,
+    totalPages: Math.max(1, num(r['totalPages']) ?? Math.ceil(totalCount / pageSize)),
   };
 }
 
@@ -118,6 +170,7 @@ export function toSafetyDetail(raw: unknown, incidentId: string): RideSafetyDeta
     events: byTime(arr(r['events']).map(toEvent).filter((x): x is RideSafetyEvent => !!x)),
     outcomes: outcomes.length ? outcomes : [...RIDE_SAFETY_OUTCOMES],
     trip: tripRaw ? toTripDetail(tripRaw, incident.tripId) : null,
+    accidents: toAccidents(r['accidents']),
   };
 }
 

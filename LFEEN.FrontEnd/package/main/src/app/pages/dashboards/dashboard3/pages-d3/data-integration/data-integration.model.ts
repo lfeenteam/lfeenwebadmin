@@ -174,6 +174,26 @@ export function normalizeMigrationPage(res: unknown, pageSize: number): Migratio
   };
 }
 
+/**
+ * ?page= from the address (BUG-5322): a whole number ≥ 1, else 1 — a fraction such as 1.5 would reach the API as
+ * an invalid pageNumber (400), shown as a connection error.
+ */
+export function pageFromQuery(raw: string | null): number {
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 ? n : 1;
+}
+
+/**
+ * The last page to step back to when an address asked past it (BUG-5322) — an empty page while the list has rows;
+ * null when the page is fine or the list is really empty.
+ */
+export function lastPageIfBeyond(
+  page: { items: unknown[]; totalCount: number; totalPages: number },
+  requested: number,
+): number | null {
+  return !page.items.length && page.totalCount > 0 && requested > page.totalPages ? Math.max(1, page.totalPages) : null;
+}
+
 /** What the team may do on a request now (Core decides; these only choose the buttons). */
 export interface MigrationActions {
   take: boolean;

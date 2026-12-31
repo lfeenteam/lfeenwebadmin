@@ -1,6 +1,6 @@
 import {
-  RideTripDetail, RideTripEvent, RideTripListItem, RideTripLocation, RideTripMoney, RideTripOffer, RideTripPerson,
-  RideTripPoint, RideTripRating, RideTripSnapshot, RideTripsLive, RideTripsPage, RideTripsQuery, RideTripVehicle,
+  RideTripDetail, RideTripEvent, RideTripListItem, RideTripLocation, RideTripMoney, RideTripOffer, RideTripPassenger,
+  RideTripPassengerPhone, RideTripPerson, RideTripPoint, RideTripRating, RideTripSnapshot, RideTripsLive, RideTripsPage, RideTripsQuery, RideTripVehicle,
 } from '../interfaces/ride-trips.model';
 
 /**
@@ -177,7 +177,12 @@ function toEvent(raw: unknown): RideTripEvent | null {
   const e = obj(raw);
   const to = str(e?.['to']);
   if (!e || !to) return null;
-  return { from: str(e['from']), to, actor: str(e['actor']), occurredAtUtc: str(e['occurredAtUtc']), reason: str(e['reason']) };
+  // BUG-5252: the relay's own words for the reason, only when it sends them.
+  const reasonText = str(e['reasonText']);
+  return {
+    from: str(e['from']), to, actor: str(e['actor']), occurredAtUtc: str(e['occurredAtUtc']), reason: str(e['reason']),
+    ...(reasonText ? { reasonText } : {}),
+  };
 }
 
 function toOffer(raw: unknown, i: number): RideTripOffer | null {
@@ -220,12 +225,53 @@ function byTime<T>(list: T[], at: (x: T) => string | null): T[] {
     .map((w) => w.x);
 }
 
+/** TAS-4127: the other person in the car; null when there is no name and no number to show. */
+export function toPassenger(raw: unknown): RideTripPassenger | null {
+  const p = obj(raw);
+  if (!p) return null;
+  const name = str(p['name']);
+  const phoneMasked = str(p['phoneMasked']);
+  if (!name && !phoneMasked) return null;
+  const left = num(p['messagesLeft']);
+  return {
+    name: name ?? '',
+    phoneMasked,
+    messageStatusKey: str(p['messageStatusKey'])?.toLowerCase() ?? null,
+    messagesLeft: left === null ? null : Math.max(0, Math.round(left)),
+  };
+}
+
+/**
+ * TAS-4127: the passenger of a trip booked for someone else. The Ride guide puts the fields inside
+ * `trip`, the relay's note beside it: both are read. isForAnotherPerson = false wins (no passenger).
+ */
+function tripPassenger(r: Record<string, any>): RideTripPassenger | null {
+  const snapshot = obj(r['trip']);
+  const flag = r['isForAnotherPerson'] ?? snapshot?.['isForAnotherPerson'];
+  if (flag === false) return null;
+  return toPassenger(r['passenger']) ?? toPassenger(snapshot?.['passenger']);
+}
+
+/** TAS-4127: passenger-phone's answer (flat, or in a `data` envelope); null when it carries no number. */
+export function toPassengerPhone(raw: unknown): RideTripPassengerPhone | null {
+  const top = obj(raw);
+  const p = str(top?.['phone']) ? top : obj(top?.['data']);
+  const phone = str(p?.['phone']);
+  return phone ? { name: str(p?.['name']) ?? '', phone } : null;
+}
+
 export function toTripDetail(raw: unknown, tripId: string): RideTripDetail {
   const r = obj(raw) ?? {};
   const trip = toSnapshot(r['trip'], tripId);
   const events = byTime(arr(r['events']).map(toEvent).filter((x): x is RideTripEvent => !!x), (e) => e.occurredAtUtc);
   const lastEvent = events[events.length - 1];
+  // BUG-5252: the relay's own words for the end reason, only when it sends them.
+  const endReasonText = str(r['endReasonText']);
+  // TAS-4127: only on a trip booked for someone else, so every other trip reads exactly as before.
+  const passenger = tripPassenger(r);
   return {
+    ...(endReasonText ? { endReasonText } : {}),
+    ...(passenger ? { passenger } : {}),
     trip,
     rider: toPerson(r['rider']),
     driver: toPerson(r['driver']),

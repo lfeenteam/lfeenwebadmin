@@ -33,6 +33,8 @@ const RIDE_ROUTES: Record<string, { link: string; icon: string; translationKey?:
   'ride-dashboard':    { link: '/d3/ride/dashboard', icon: 'chart-bar' },
   'ride-trips':        { link: '/d3/ride/trips', icon: 'list' },
   'ride-live-drivers': { link: '/d3/ride/operations-map', icon: 'map-pin' },
+  // TAS-4211: sent by the payload (ride-operations, RideTrips.View); hidden when Ride isn't connected.
+  'ride-demand-map':   { link: '/d3/ride/demand-map', icon: 'map-2', translationKey: 'd3.ride.nav.pages.demand-map' },
   'ride-drivers':      { link: '/d3/ride/captains', icon: 'user' },
   'ride-zones':        { link: '/d3/ride/zones', icon: 'world' },
   // TAS-3726: added by withRideLaunchFeatures until the payload sends it.

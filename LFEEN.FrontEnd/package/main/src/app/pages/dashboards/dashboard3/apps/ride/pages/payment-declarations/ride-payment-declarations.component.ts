@@ -114,6 +114,14 @@ export class RidePaymentDeclarationsComponent implements OnInit {
   readonly items = computed(() => this.data()?.items ?? []);
   /** TAS-4031: the outcome cards and their filter only once the answer carries `counts`. */
   readonly counts = computed(() => this.data()?.counts ?? null);
+  /**
+   * Every declaration in the period (and captain), whatever outcome is chosen: `counts` ignore `outcome`,
+   * while `totalCount` follows it (0 under an empty outcome). Null without `counts`.
+   */
+  readonly countsTotal = computed(() => {
+    const c = this.counts();
+    return c ? c.disputeOpened + c.riderPaidMore + c.riderPaidLess : null;
+  });
   /** The captain's ledger and the debts live in the money box (RideFinance.View). */
   readonly canOpenMoney = computed(() => hasPermission(this.login.permissions(), 'RideFinance.View'));
   readonly selected = computed(() => {
@@ -328,9 +336,7 @@ export class RidePaymentDeclarationsComponent implements OnInit {
 
   /** The card's share bar, of every declaration in the period. */
   shareOf(outcome: RideDeclarationOutcome): number {
-    const c = this.counts();
-    if (!c) return 0;
-    const total = c.disputeOpened + c.riderPaidMore + c.riderPaidLess;
+    const total = this.countsTotal();
     return total ? Math.round((this.countOf(outcome) / total) * 100) : 0;
   }
 

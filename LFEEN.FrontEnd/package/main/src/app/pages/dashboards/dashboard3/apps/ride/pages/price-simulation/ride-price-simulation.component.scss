@@ -24,6 +24,39 @@
 // The pins' own colours on the map (green pickup, red drop-off): colour here means which point.
 .rps-dot { width: 8px; height: 8px; border-radius: 50%; background: #16A34A; &[data-kind='dropoff'] { background: #DC2626; } }
 
+// TAS-3994: a stop's number (the map's black badge) in the point picker.
+.rps-num {
+  display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px;
+  border-radius: 50%; background: $ink; color: var(--d3-ink-0); font-size: 10px; font-weight: 900;
+}
+.rps-pick-btn.is-on .rps-num { background: var(--d3-ink-0); color: $ink; }
+
+// ── TAS-3994: the optional stops, between the pickup and the drop-off ─────────
+.rps-stops {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px 14px 14px;
+  border: 1px dashed $line-strong; border-radius: 12px; background: $canvas;
+}
+.rps-stops-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rps-stops-count { padding: 2px 10px; border: 1px solid $line; border-radius: 999px; background: $paper; color: $sub; font-size: 12px; font-weight: 800; }
+.rps-stop { display: flex; flex-direction: column; gap: 4px; }
+.rps-stop-row { display: flex; align-items: center; gap: 8px; .ra-input { flex: 1; min-width: 0; } }
+.rps-stop-num {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+  border-radius: 50%; background: $ink; color: var(--d3-ink-0); font-size: 13px; font-weight: 900;
+}
+.rps-stop-remove { flex: none; width: 40px; height: 40px; padding: 0; justify-content: center; }
+.rps-stop-err { font-size: 12px; padding-inline-start: 34px; }
+.rps-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.rps-add-stop {
+  align-self: flex-start; justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px;
+  border: 1px solid $ink; border-radius: 999px; background: $paper; color: $ink; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
+  &.is-first { border-style: dashed; border-color: $line-strong; }
+  &:hover { border-color: $ink; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+.rps-add-note { color: $sub; font-weight: 600; }
+
 // BUG-5250: scrolled to after «احسب» on narrow screens; the margin keeps its top clear of the sticky bar.
 .rps-result { scroll-margin-top: 96px; }
 

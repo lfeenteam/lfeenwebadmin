@@ -52,7 +52,7 @@ describe('Merchant amount limits follow the API range (BUG-3829)', () => {
     };
 
     const base: PayMerchant = {
-      id: 'm1', status: 'active', displayNameAr: 'متجر اختبار لفين', displayNameEn: 'Lfeen QA Store', legalName: 'متجر اختبار لفين',
+      id: '3f2b6c1e-8a4d-4f7e-9b21-6d5c0a7e4b19', status: 'active', // a real merchant id is a GUID (BUG-5323) displayNameAr: 'متجر اختبار لفين', displayNameEn: 'Lfeen QA Store', legalName: 'متجر اختبار لفين',
       crNumber: '1010123456', reference: 'lfeen-qa-store', publicId: 'mer_1', maxAmount: 5_000_000, maxAmountLink: 2_000_000,
     } as PayMerchant;
 

@@ -49,6 +49,9 @@ export class BasicInfoReviewComponent implements OnInit, OnDestroy {
   unitId = '';
   isLoading = false;
   isReadOnly = false;
+  /** BUG-5311: the decision in flight; locks both buttons so a second click can't send a duplicate. */
+  submittingDecision: UnitReviewDecision | null = null;
+  get isSubmitting(): boolean { return this.submittingDecision != null; }
   private perms = inject(PermissionService);
   // The page body (and its approve/reject buttons) renders only once this is 'loaded'.
   loadState: 'loaded' | LoadFailure = 'loaded';
@@ -186,7 +189,7 @@ export class BasicInfoReviewComponent implements OnInit, OnDestroy {
   }
 
   submitDecision(decision: UnitReviewDecision): void {
-    if (this.isReadOnly) return;
+    if (this.isReadOnly || this.isSubmitting) return;
     if (!this.unitId) return;
     const isApprove = decision === 'approved';
     const dialogRef = this.dialog.open(ReviewConfirmDialogComponent, {
@@ -202,7 +205,8 @@ export class BasicInfoReviewComponent implements OnInit, OnDestroy {
     });
 
     dialogRef.afterClosed().subscribe(confirmed => {
-      if (!confirmed) return;
+      if (!confirmed || this.isSubmitting) return;
+      this.submittingDecision = decision;
       const apiDecision = isApprove ? 'Approved' : 'Rejected';
       const rejectionReason = isApprove ? null : (this.finalNotes.trim() || null);
       this.unitsService.reviewUnitBasicData(this.unitId, apiDecision, rejectionReason).subscribe({
@@ -214,6 +218,7 @@ export class BasicInfoReviewComponent implements OnInit, OnDestroy {
           this.onBack();
         },
         error: (err) => {
+          this.submittingDecision = null;
           this.toastr.error(actionErrorMessage(err, this.translate, 'd3.toast.errorOp')); // BUG-3836
         }
       });

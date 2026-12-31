@@ -62,6 +62,10 @@ const UNTABBED_PRESENTATION: Record<string, Omit<TypePresentation, 'category'>> 
   RideSupportCaseOpened: { icon: 'headset', severity: 'info' },
   RideSupportCaseReplied: { icon: 'message-reply', severity: 'info' },
   RideChatReportOpened: { icon: 'message-exclamation', severity: 'warning' },
+  // TAS-4090: a rider asked for a trip refund, or an approved refund above the support limit waits
+  // for a second admin.
+  RideRefundRequested: { icon: 'receipt-refund', severity: 'info' },
+  RideRefundAwaitingApproval: { icon: 'receipt-refund', severity: 'warning' },
 };
 
 const DEFAULT_PRESENTATION = { icon: 'bell', severity: 'neutral' as NotificationSeverity };
@@ -152,6 +156,8 @@ const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> 
   // RideChatReportOpened: the reports tab has no single-report route, so it opens the list, which
   // shows open reports by default (BUG-5126).
   TripChatReport:        () => ({ commands: ['ride', 'trips', 'reports'] }),
+  // RideRefundRequested / RideRefundAwaitingApproval: referenceId = the refund's id — its page (TAS-4090).
+  TripRefund:            id => ({ commands: ['ride', 'support', 'refunds', id] }),
   // DataMigrationRequestOpened: referenceId = the request's id — its detail page (TAS-3900, BUG-5127).
   DataMigrationRequest:  id => ({ commands: ['data-migration-requests', id] }),
 };

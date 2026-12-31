@@ -4,12 +4,31 @@ import { Observable, map } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import {
   DemoCampaign,
+  DemoCampaignResultRow,
   DemoCampaignResults,
   DemoCampaignResultsQuery,
   DemoCampaignsQuery,
   SaveDemoCampaignRequest
 } from '../interfaces/demo-lead.model';
 import { demoQueryParams, unwrapDemo } from './demo-leads.service';
+
+/**
+ * BUG-5324: each results row carries its numbers inside `stats`, while `total` comes flat.
+ * Lifts `stats` up to the row so both read the same way; a row that is already flat stays as it is.
+ * A number missing from `stats` falls back to the row's own field.
+ */
+export function flattenResultRow(row: any): DemoCampaignResultRow | null {
+  if (!row || typeof row !== 'object') return null;
+  const stats = row.stats && typeof row.stats === 'object' ? row.stats : null;
+  if (!stats) return row;
+  const { stats: _stats, ...rest } = row;
+  const lifted: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(stats)) {
+    if (value !== null && value !== undefined) lifted[key] = value;
+    else if (!(key in rest)) lifted[key] = value;
+  }
+  return { ...rest, ...lifted };
+}
 
 /** The list may come as a plain array or as a page ({ items }). */
 export function campaignItems(res: any): DemoCampaign[] {
@@ -56,7 +75,10 @@ export class DemoCampaignsService {
     return this.http.get(`${this.baseUrl}/results`, { params: demoQueryParams(query) }).pipe(
       map(r => {
         const body = unwrapDemo<any>(r) ?? {};
-        return { rows: Array.isArray(body.rows) ? body.rows : [], total: body.total ?? null };
+        const rows = Array.isArray(body.rows)
+          ? body.rows.map(flattenResultRow).filter((r: DemoCampaignResultRow | null): r is DemoCampaignResultRow => !!r)
+          : [];
+        return { rows, total: flattenResultRow(body.total) };
       }),
     );
   }

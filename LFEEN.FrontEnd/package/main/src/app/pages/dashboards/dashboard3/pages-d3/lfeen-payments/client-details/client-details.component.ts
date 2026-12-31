@@ -14,6 +14,7 @@ import { LfeenPaymentsService } from '../../../services/lfeen-payments.service';
 import { LoginService } from '../../../services/login/login.service';
 import { PageTitleOverrideService } from '../../../services/page-title-override.service';
 import { isForbiddenError, transportErrorMessage } from '../../../utils/transport-error.util';
+import { isGuid } from '../../../utils/guid-param.util';
 import { LpConfirmDialogComponent } from '../lp-confirm-dialog/lp-confirm-dialog.component';
 import { LpClientFormDialogComponent } from '../client-form-dialog/client-form-dialog.component';
 import { LpSecretOnceDialogComponent } from '../secret-once-dialog/secret-once-dialog.component';
@@ -117,6 +118,13 @@ export class LpClientDetailsComponent implements OnInit, OnDestroy {
   load(): void {
     if (!this.id) return;
     this.loadSub?.unsubscribe();
+    // BUG-5323: the Admin API route only takes a GUID, so any other id (abc…) gets a bare 404
+    // that reads as "module off". No such system can exist — say so, send nothing.
+    if (!isGuid(this.id)) {
+      this.loading = false;
+      this.loadState = 'notFound';
+      return;
+    }
     this.loading = true;
     this.loadSub = this.service.client(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: c => {
@@ -136,7 +144,7 @@ export class LpClientDetailsComponent implements OnInit, OnDestroy {
   }
 
   private loadMerchants(): void {
-    if (!this.id) return;
+    if (!isGuid(this.id)) return;
     this.merchantsSub?.unsubscribe();
     const id = this.id;
     this.merchantsSub = this.service.allMerchants(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

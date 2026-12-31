@@ -76,6 +76,9 @@ export class UnitLicenseReviewComponent implements OnInit, OnDestroy {
   license: UnitLicenseResponse | null = null;
   isLoading   = false;
   isReadOnly  = false;
+  /** BUG-5311: the decision in flight; locks both buttons so a second click can't send a duplicate. */
+  submittingDecision: UnitReviewDecision | null = null;
+  get isSubmitting(): boolean { return this.submittingDecision != null; }
   private perms = inject(PermissionService);
   // The page body (and its approve/reject buttons) renders only once this is 'loaded'.
   loadState: 'loaded' | LoadFailure = 'loaded';
@@ -255,7 +258,7 @@ export class UnitLicenseReviewComponent implements OnInit, OnDestroy {
   }
 
   submitDecision(decision: UnitReviewDecision): void {
-    if (this.isReadOnly) return;
+    if (this.isReadOnly || this.isSubmitting) return;
     if (!this.unitId) return;
     const isApprove = decision === 'approved';
     // BUG-4100: the API refuses approving an expired licence (LICENSE_EXPIRED); the button is
@@ -275,7 +278,8 @@ export class UnitLicenseReviewComponent implements OnInit, OnDestroy {
     });
 
     dialogRef.afterClosed().subscribe(confirmed => {
-      if (!confirmed) return;
+      if (!confirmed || this.isSubmitting) return;
+      this.submittingDecision = decision;
       const apiDecision     = isApprove ? 'Approved' : 'Rejected';
       const rejectionReason = isApprove ? null : (this.rejectionNote.trim() || null);
 
@@ -290,6 +294,7 @@ export class UnitLicenseReviewComponent implements OnInit, OnDestroy {
             this.onBack();
           },
           error: (err) => {
+            this.submittingDecision = null;
             this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
           }
         });

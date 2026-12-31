@@ -77,6 +77,9 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
   /** The policy read was refused with a 403 (BUG-3836). */
   forbidden = false;
   isReadOnly = false;
+  /** BUG-5311: the decision in flight; locks both buttons so a second click can't send a duplicate. */
+  submittingDecision: UnitReviewDecision | null = null;
+  get isSubmitting(): boolean { return this.submittingDecision != null; }
   private perms = inject(PermissionService);
   currentLang = 'ar';
 
@@ -304,7 +307,7 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
   }
 
   submitDecision(decision: UnitReviewDecision): void {
-    if (this.isReadOnly) return;
+    if (this.isReadOnly || this.isSubmitting) return;
     if (!this.unitId) return;
     const isApprove = decision === 'approved';
     const dialogRef = this.dialog.open(ReviewConfirmDialogComponent, {
@@ -320,7 +323,8 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
     });
 
     dialogRef.afterClosed().subscribe(confirmed => {
-      if (!confirmed) return;
+      if (!confirmed || this.isSubmitting) return;
+      this.submittingDecision = decision;
       const apiDecision = isApprove ? 'Approved' : 'Rejected';
       const rejectionReason = isApprove ? null : (this.rejectionNote.trim() || null);
       this.unitsService.reviewUnitCancellationPolicy(this.unitId, apiDecision, rejectionReason)
@@ -334,6 +338,7 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
             this.onBack();
           },
           error: (err) => {
+            this.submittingDecision = null;
             this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
           }
         });

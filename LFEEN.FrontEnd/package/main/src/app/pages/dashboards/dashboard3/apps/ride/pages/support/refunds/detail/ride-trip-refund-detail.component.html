@@ -1,0 +1,354 @@
+<section class="rsd" [attr.aria-busy]="status() === 'loading'">
+  <div class="rsd-inner">
+    <button type="button" class="rsd-back" (click)="back()">
+      <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refunds.detail.back' | translate }}
+    </button>
+
+    @if (status() === 'loading') {
+      <div class="rsd-skeleton" aria-hidden="true">
+        <span class="rd-skel rsd-skel-head"></span>
+        <div class="rsd-grid">
+          <div class="rsd-main"><span class="rd-skel rsd-skel-card" style="height: 220px"></span><span class="rd-skel rsd-skel-card" style="height: 160px"></span></div>
+          <div class="rsd-side"><span class="rd-skel rsd-skel-card" style="height: 300px"></span></div>
+        </div>
+      </div>
+    } @else if (status() !== 'ready') {
+      <div class="rd-card rd-blocker" role="alert">
+        <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+          <i-tabler [name]="status() === 'notFound' ? 'receipt-refund' : status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+        </span>
+        <h2>{{ 'd3.ride.support.refunds.blocker.' + status() + '.title' | translate }}</h2>
+        <p>{{ 'd3.ride.support.refunds.blocker.' + status() + '.text' | translate }}</p>
+        @if (status() === 'notFound' || status() === 'forbidden') {
+          <button type="button" class="rd-btn" (click)="back()">{{ 'd3.ride.support.refunds.detail.back' | translate }}</button>
+        } @else {
+          <button type="button" class="rd-btn" (click)="load()">
+            <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.retry' | translate }}
+          </button>
+        }
+      </div>
+    } @else {
+    @if (detail(); as d) {
+      @let r = d.refund;
+      <!-- ═════ Header ═════ -->
+      <header class="rsd-head">
+        <div class="rsd-titles">
+          <div class="rsd-title-row">
+            <h2 class="rsd-title">{{ 'd3.ride.support.refunds.detail.title' | translate }} <span class="rsd-ltr">{{ r.number || '—' }}</span></h2>
+            <span class="rtr-status" [class]="'is-' + shownStatus()">{{ text('status', shownStatus()) }}</span>
+            @if (refreshing()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+            @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.support.localData' | translate }}</span> }
+          </div>
+          <p class="rsd-meta">{{ 'd3.ride.support.refunds.detail.requestedAt' | translate: { name: r.riderName || '—', when: when(r.requestedAtUtc), age: age(r.requestedAtUtc) } }}</p>
+        </div>
+        <div class="rsd-actions">
+          @if (r.tripId) {
+            <button type="button" class="rd-btn rd-btn-ghost" (click)="openTrip()">
+              <i-tabler name="external-link" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.detail.openTrip' | translate }}
+            </button>
+          }
+          @if (viewOnly()) {
+            <span class="rsd-viewonly"><i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.detail.viewOnly' | translate }}</span>
+          }
+        </div>
+      </header>
+
+      <!-- ═════ Progress ═════ -->
+      <ol class="rd-card rtrd-steps" [class.is-five]="hasSecondStep()" [attr.aria-label]="'d3.ride.support.refunds.detail.steps.label' | translate">
+        <li class="rtrd-step is-done">
+          <span class="rtrd-dot" aria-hidden="true"><i-tabler name="check" class="icon-14"></i-tabler></span>
+          <span class="rtrd-step-text"><strong>{{ 'd3.ride.support.refunds.detail.steps.requested' | translate }}</strong><span>{{ when(r.requestedAtUtc) }}</span></span>
+        </li>
+        <li class="rtrd-step" [class.is-done]="!!r.takenBy" [class.is-now]="!r.takenBy && r.statusKey === 'requested'">
+          <span class="rtrd-dot" aria-hidden="true"><i-tabler [name]="r.takenBy ? 'check' : 'clock'" class="icon-14"></i-tabler></span>
+          <span class="rtrd-step-text"><strong>{{ 'd3.ride.support.refunds.detail.steps.taken' | translate }}</strong><span>{{ r.takenBy || ('d3.ride.support.refunds.notTaken' | translate) }}</span></span>
+        </li>
+        <li class="rtrd-step" [class.is-done]="!!r.decidedBy" [class.is-now]="r.statusKey === 'in_review'" [class.is-off]="r.statusKey === 'rejected'">
+          <span class="rtrd-dot" aria-hidden="true"><i-tabler [name]="r.statusKey === 'rejected' ? 'x' : r.decidedBy ? 'check' : 'scale'" class="icon-14"></i-tabler></span>
+          <span class="rtrd-step-text">
+            <strong>{{ (r.statusKey === 'rejected' ? 'd3.ride.support.refunds.detail.steps.rejected' : 'd3.ride.support.refunds.detail.steps.decided') | translate }}</strong>
+            <span>{{ r.decidedBy ? r.decidedBy + ' · ' + when(r.decidedAtUtc) : '—' }}</span>
+          </span>
+        </li>
+        @if (hasSecondStep()) {
+          <li class="rtrd-step" [class.is-done]="!!r.confirmedBy" [class.is-wait]="r.statusKey === 'awaiting_approval'">
+            <span class="rtrd-dot" aria-hidden="true"><i-tabler [name]="r.confirmedBy ? 'check' : 'users'" class="icon-14"></i-tabler></span>
+            <span class="rtrd-step-text"><strong>{{ 'd3.ride.support.refunds.detail.steps.confirmed' | translate }}</strong><span>{{ r.confirmedBy || ('d3.ride.support.refunds.detail.steps.waitingSecond' | translate) }}</span></span>
+          </li>
+        }
+        <li class="rtrd-step" [class.is-ok]="r.statusKey === 'refunded'" [class.is-bad]="notSent()" [class.is-off]="r.statusKey === 'rejected' || r.statusKey === 'withdrawn'">
+          <span class="rtrd-dot" aria-hidden="true"><i-tabler [name]="r.statusKey === 'refunded' ? 'check' : notSent() ? 'alert-triangle' : 'send'" class="icon-14"></i-tabler></span>
+          <span class="rtrd-step-text">
+            <strong>{{ 'd3.ride.support.refunds.detail.steps.sent' | translate }}</strong>
+            <span>@if (r.statusKey === 'refunded') { {{ text('method', r.methodKey) }} · {{ when(r.completedAtUtc) }} } @else if (notSent()) { {{ 'd3.ride.support.refunds.status.failed' | translate }} } @else { — }</span>
+          </span>
+        </li>
+      </ol>
+
+      <!-- ═════ What the request is at now ═════ -->
+      @if (r.statusKey === 'awaiting_approval') {
+        <p class="rd-alert is-warn" role="status"><i-tabler name="users" class="icon-16" aria-hidden="true"></i-tabler>
+          {{ (d.canConfirm ? 'd3.ride.support.refunds.detail.banner.awaitingYou' : 'd3.ride.support.refunds.detail.banner.awaitingOther') | translate: { name: r.decidedBy || '—', amount: money(r.approvedHalalas), limit: money(d.supportLimitHalalas) } }}
+        </p>
+      } @else if (notSent()) {
+        <p class="rd-alert" role="status"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>
+          {{ (r.failureCode === 'no_wallet' ? 'd3.ride.support.refunds.detail.banner.noWallet' : 'd3.ride.support.refunds.detail.banner.cardRefused') | translate }}
+        </p>
+      } @else if (r.statusKey === 'refunded') {
+        <p class="rd-alert rtrd-ok" role="status"><i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler>
+          @if (r.methodKey === 'points') {
+            {{ 'd3.ride.support.refunds.detail.banner.refundedPoints' | translate: { amount: money(r.approvedHalalas ?? r.requestedHalalas), points: r.points ?? '—' } }}
+          } @else {
+            {{ 'd3.ride.support.refunds.detail.banner.refundedCard' | translate: { amount: money(r.approvedHalalas ?? r.requestedHalalas) } }}
+          }
+        </p>
+      } @else if (r.statusKey === 'rejected') {
+        <p class="rd-alert is-info" role="status"><i-tabler name="ban" class="icon-16" aria-hidden="true"></i-tabler>
+          {{ 'd3.ride.support.refunds.detail.banner.rejected' | translate: { reason: rejectionLabel() || '—' } }}
+        </p>
+      } @else if (r.statusKey === 'withdrawn') {
+        <p class="rd-alert is-info" role="status"><i-tabler name="arrow-back-up" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refunds.detail.banner.withdrawn' | translate }}</p>
+      } @else if (takenByOther()) {
+        <p class="rd-alert is-info" role="status"><i-tabler name="user-check" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refunds.detail.banner.takenByOther' | translate: { name: r.takenBy } }}</p>
+      }
+
+      <div class="rsd-grid">
+        <div class="rsd-main">
+          <!-- The amounts -->
+          <section class="rd-card rsd-card" aria-labelledby="rtrd-money">
+            <div class="rsd-card-head">
+              <h3 id="rtrd-money" class="rd-card-title">{{ 'd3.ride.support.refunds.detail.money' | translate }}</h3>
+              @if (d.wouldReturnBy) { <span class="rd-pill is-info is-plain">{{ 'd3.ride.support.refunds.detail.returnsBy' | translate: { method: text('method', d.wouldReturnBy) } }}</span> }
+            </div>
+            <div class="rtrd-figures">
+              <div class="rtrd-figure"><span>{{ 'd3.ride.support.refunds.detail.requested' | translate }}</span><b>{{ money(r.requestedHalalas) }}<app-ride-riyal></app-ride-riyal></b></div>
+              <div class="rtrd-figure"><span>{{ 'd3.ride.support.refunds.detail.paid' | translate }}</span><b>{{ money(d.paidHalalas) }}<app-ride-riyal></app-ride-riyal></b></div>
+              <div class="rtrd-figure is-key"><span>{{ 'd3.ride.support.refunds.detail.refundable' | translate }}</span><b>{{ money(d.refundableHalalas) }}<app-ride-riyal></app-ride-riyal></b></div>
+            </div>
+            @if (r.approvedHalalas !== null) {
+              <dl class="rsd-kv">
+                <div><dt>{{ 'd3.ride.support.refunds.detail.approved' | translate }}</dt><dd>{{ money(r.approvedHalalas) }}<app-ride-riyal></app-ride-riyal></dd></div>
+                <div><dt>{{ 'd3.ride.support.refunds.detail.lfeenCarries' | translate }}</dt><dd>{{ money(r.approvedHalalas - (r.captainHalalas ?? 0)) }}<app-ride-riyal></app-ride-riyal></dd></div>
+                <div><dt>{{ 'd3.ride.support.refunds.detail.captainCarries' | translate }}</dt><dd>{{ money(r.captainHalalas ?? 0) }}<app-ride-riyal></app-ride-riyal></dd></div>
+                @if (r.captainDeductionHalalas !== null && r.captainDeductionHalalas !== r.captainHalalas) {
+                  <div><dt>{{ 'd3.ride.support.refunds.detail.captainDeducted' | translate }}</dt><dd>{{ money(r.captainDeductionHalalas) }}<app-ride-riyal></app-ride-riyal></dd></div>
+                }
+                @if (r.statusKey === 'refunded') {
+                  <div><dt>{{ 'd3.ride.support.refunds.detail.method' | translate }}</dt><dd>{{ text('method', r.methodKey) }}@if (r.points) { · {{ 'd3.ride.support.refunds.detail.points' | translate: { points: r.points } }} }</dd></div>
+                }
+              </dl>
+            }
+            <p class="rtrd-limit"><i-tabler name="info-circle" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refunds.detail.limitNote' | translate: { limit: money(d.supportLimitHalalas) } }}</p>
+          </section>
+
+          <!-- The rider's request -->
+          <section class="rd-card rsd-card" aria-labelledby="rtrd-reason-title">
+            <div class="rsd-card-head">
+              <h3 id="rtrd-reason-title" class="rd-card-title">{{ 'd3.ride.support.refunds.detail.reasonTitle' | translate }}</h3>
+              <span class="rd-pill is-info is-plain">{{ reason() }}</span>
+            </div>
+            <div class="rsd-person">
+              <span class="rsd-avatar" aria-hidden="true">{{ initials(r.riderName) }}</span>
+              <span class="rsd-person-text"><span class="rd-muted">{{ 'd3.ride.support.detail.rider' | translate }}</span><strong>{{ r.riderName || '—' }}</strong></span>
+            </div>
+            @if (r.reasonText) {
+              <blockquote class="rsd-quote">{{ r.reasonText }}</blockquote>
+            } @else {
+              <p class="rd-muted">{{ 'd3.ride.support.refunds.detail.noReasonText' | translate }}</p>
+            }
+            @if (d.decisionNote || r.note) {
+              <div class="rsd-note">
+                <span class="rd-muted"><i-tabler name="lock" class="icon-14" aria-hidden="true"></i-tabler> {{ 'd3.ride.support.refunds.detail.internalNote' | translate }}</span>
+                <p>{{ d.decisionNote || r.note }}</p>
+              </div>
+            }
+          </section>
+        </div>
+
+        <aside class="rsd-side">
+          <!-- ═════ The decision ═════ -->
+          @if (showActions()) {
+            <section class="rd-card rsd-card rtrd-decide" aria-labelledby="rtrd-decide-title">
+              <h3 id="rtrd-decide-title" class="rd-card-title">{{ 'd3.ride.support.refunds.detail.decide.title' | translate }}</h3>
+
+              @if (formError(); as e) {
+                <p class="rd-alert" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ e }}</p>
+              }
+
+              @if (form() === 'approve') {
+                <form class="rsd-form" novalidate (submit)="$event.preventDefault(); submitApprove()">
+                  <div class="rd-field">
+                    <label for="rtrd-amount">{{ 'd3.ride.support.refunds.detail.decide.amount' | translate }}</label>
+                    <span class="rtrd-money-input">
+                      <input id="rtrd-amount" class="rtrd-input" inputmode="decimal" dir="ltr" autocomplete="off" [value]="amount()" (input)="onAmount($any($event.target).value)"
+                             [class.is-bad]="!!amountError()" [attr.aria-invalid]="!!amountError()" aria-describedby="rtrd-amount-foot" [disabled]="busy()"
+                             [placeholder]="money(r.requestedHalalas)">
+                      <app-ride-riyal></app-ride-riyal>
+                    </span>
+                    <span id="rtrd-amount-foot" class="rtrd-foot">
+                      @if (amountError(); as m) { <span class="rd-err" role="alert">{{ m }}</span> }
+                      @else { {{ 'd3.ride.support.refunds.detail.decide.amountHint' | translate: { max: money(d.refundableHalalas) } }} }
+                    </span>
+                  </div>
+
+                  <div class="rd-field">
+                    <label for="rtrd-captain">{{ 'd3.ride.support.refunds.detail.decide.captain' | translate }}</label>
+                    <span class="rtrd-money-input">
+                      <input id="rtrd-captain" class="rtrd-input" inputmode="decimal" dir="ltr" autocomplete="off" [value]="captain()" (input)="onCaptain($any($event.target).value)"
+                             [class.is-bad]="!!captainError()" [attr.aria-invalid]="!!captainError()" aria-describedby="rtrd-captain-foot" [disabled]="busy()" placeholder="0.00">
+                      <app-ride-riyal></app-ride-riyal>
+                    </span>
+                    <span id="rtrd-captain-foot" class="rtrd-foot">
+                      @if (captainError(); as m) { <span class="rd-err" role="alert">{{ m }}</span> }
+                      @else { {{ 'd3.ride.support.refunds.detail.decide.captainHint' | translate: { max: money(d.captainMaxHalalas) } }} }
+                    </span>
+                  </div>
+
+                  <div class="rd-field">
+                    <label for="rtrd-note">{{ 'd3.ride.support.refunds.detail.decide.note' | translate }}@if (captainHalalas() > 0) { <span class="rsd-req" aria-hidden="true"> *</span> }</label>
+                    <textarea id="rtrd-note" class="rd-textarea" [class.is-bad]="!!noteError()" [value]="note()" (input)="onNote($any($event.target).value)"
+                              [attr.aria-invalid]="!!noteError()" aria-describedby="rtrd-note-foot" [attr.maxlength]="noteMax + 50" [disabled]="busy()"
+                              [placeholder]="'d3.ride.support.refunds.detail.decide.notePlaceholder' | translate"></textarea>
+                    <div id="rtrd-note-foot" class="rd-field-foot">
+                      @if (noteError(); as m) { <span class="rd-err" role="alert">{{ m }}</span> }
+                      @else { <span class="rtrd-lock"><i-tabler name="lock" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refunds.detail.decide.noteHint' | translate }}</span> }
+                      <span [class.is-over]="note().trim().length > noteMax">{{ note().trim().length }} / {{ noteMax }}</span>
+                    </div>
+                  </div>
+
+                  <div class="rtrd-summary" role="status">
+                    <span>{{ 'd3.ride.support.refunds.detail.decide.summary' | translate: { amount: money(amountHalalas()), method: text('method', d.wouldReturnBy) } }}</span>
+                    @if (needsSecond()) { <strong class="rtrd-second">{{ 'd3.ride.support.refunds.detail.decide.needsSecond' | translate: { limit: money(d.supportLimitHalalas) } }}</strong> }
+                  </div>
+
+                  <div class="rtrd-row">
+                    <button type="submit" class="rd-btn" [disabled]="busy()">
+                      @if (busy()) { <span class="rd-spinner" aria-hidden="true"></span> }
+                      {{ (needsSecond() ? 'd3.ride.support.refunds.detail.decide.approveForSecond' : 'd3.ride.support.refunds.detail.decide.approveSend') | translate }}
+                    </button>
+                    <button type="button" class="rd-btn rd-btn-ghost" (click)="closeForm()" [disabled]="busy()">{{ 'd3.ride.support.refunds.detail.decide.cancel' | translate }}</button>
+                  </div>
+                </form>
+              } @else if (form() === 'reject') {
+                <form class="rsd-form" novalidate (submit)="$event.preventDefault(); submitReject()">
+                  <div class="rd-field">
+                    <label for="rtrd-reason">{{ 'd3.ride.support.refunds.detail.decide.reason' | translate }} <span class="rsd-req" aria-hidden="true">*</span></label>
+                    <select id="rtrd-reason" class="rtrd-input rtrd-select" [value]="rejectionKey()" (change)="onReason($any($event.target).value)"
+                            [class.is-bad]="!!rejectionError()" [attr.aria-invalid]="!!rejectionError()" aria-describedby="rtrd-reason-foot" [disabled]="busy()">
+                      <option value="">{{ 'd3.ride.support.refunds.detail.decide.reasonPick' | translate }}</option>
+                      @for (x of d.rejections; track x.key) { <option [value]="x.key" [selected]="rejectionKey() === x.key">{{ rejection(x.key) }}</option> }
+                    </select>
+                    <span id="rtrd-reason-foot" class="rtrd-foot">
+                      @if (rejectionError(); as m) { <span class="rd-err" role="alert">{{ m }}</span> }
+                      @else { <span class="rtrd-seen"><i-tabler name="device-mobile" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refunds.detail.decide.reasonHint' | translate }}</span> }
+                    </span>
+                  </div>
+                  <div class="rd-field">
+                    <label for="rtrd-note">{{ 'd3.ride.support.refunds.detail.decide.note' | translate }}</label>
+                    <textarea id="rtrd-note" class="rd-textarea" [class.is-bad]="!!noteError()" [value]="note()" (input)="onNote($any($event.target).value)"
+                              [attr.aria-invalid]="!!noteError()" aria-describedby="rtrd-rnote-foot" [attr.maxlength]="noteMax + 50" [disabled]="busy()"
+                              [placeholder]="'d3.ride.support.refunds.detail.decide.notePlaceholder' | translate"></textarea>
+                    <div id="rtrd-rnote-foot" class="rd-field-foot">
+                      @if (noteError(); as m) { <span class="rd-err" role="alert">{{ m }}</span> }
+                      @else { <span class="rtrd-lock"><i-tabler name="lock" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refunds.detail.decide.noteHint' | translate }}</span> }
+                      <span [class.is-over]="note().trim().length > noteMax">{{ note().trim().length }} / {{ noteMax }}</span>
+                    </div>
+                  </div>
+                  <div class="rtrd-row">
+                    <button type="submit" class="rd-btn rd-btn-danger" [disabled]="busy()">
+                      @if (busy()) { <span class="rd-spinner" aria-hidden="true"></span> }
+                      {{ 'd3.ride.support.refunds.detail.decide.rejectSend' | translate }}
+                    </button>
+                    <button type="button" class="rd-btn rd-btn-ghost" (click)="closeForm()" [disabled]="busy()">{{ 'd3.ride.support.refunds.detail.decide.cancel' | translate }}</button>
+                  </div>
+                </form>
+              } @else {
+                <div class="rtrd-buttons">
+                  @if (d.canTake) {
+                    <p class="rtrd-help">{{ 'd3.ride.support.refunds.detail.decide.takeHelp' | translate }}</p>
+                    <button type="button" class="rd-btn" (click)="take()" [disabled]="busy()">
+                      @if (busy()) { <span class="rd-spinner" aria-hidden="true"></span> }
+                      <i-tabler name="user-check" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refunds.detail.decide.take' | translate }}
+                    </button>
+                  }
+                  @if (d.canDecide) {
+                    <button type="button" class="rd-btn" (click)="openForm('approve')" [disabled]="busy()">
+                      <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refunds.detail.decide.approve' | translate }}
+                    </button>
+                  }
+                  @if (d.canConfirm) {
+                    <p class="rtrd-help">{{ 'd3.ride.support.refunds.detail.decide.confirmHelp' | translate: { name: r.decidedBy || '—', amount: money(r.approvedHalalas), method: text('method', d.wouldReturnBy) } }}</p>
+                    <button type="button" class="rd-btn" [class.is-armed]="armed() === 'confirm'" (click)="press('confirm')" [disabled]="busy()">
+                      @if (busy()) { <span class="rd-spinner" aria-hidden="true"></span> }
+                      <i-tabler name="users" class="icon-16" aria-hidden="true"></i-tabler>{{ (armed() === 'confirm' ? 'd3.ride.support.refunds.detail.decide.confirmAgain' : 'd3.ride.support.refunds.detail.decide.confirm') | translate }}
+                    </button>
+                  }
+                  @if (d.canSendAsPoints) {
+                    <p class="rtrd-help">{{ 'd3.ride.support.refunds.detail.decide.pointsHelp' | translate }}</p>
+                    <button type="button" class="rd-btn" [class.is-armed]="armed() === 'send-as-points'" (click)="press('send-as-points')" [disabled]="busy()">
+                      @if (busy()) { <span class="rd-spinner" aria-hidden="true"></span> }
+                      <i-tabler name="coin" class="icon-16" aria-hidden="true"></i-tabler>{{ (armed() === 'send-as-points' ? 'd3.ride.support.refunds.detail.decide.pointsAgain' : 'd3.ride.support.refunds.detail.decide.points') | translate }}
+                    </button>
+                  }
+                  @if (d.canReject) {
+                    <button type="button" class="rd-btn rd-btn-danger-ghost" (click)="openForm('reject')" [disabled]="busy()">
+                      <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refunds.detail.decide.reject' | translate }}
+                    </button>
+                  }
+                </div>
+              }
+            </section>
+          } @else if (viewOnly()) {
+            <section class="rd-card rsd-card" aria-labelledby="rtrd-viewonly">
+              <h3 id="rtrd-viewonly" class="rd-card-title">{{ 'd3.ride.support.refunds.detail.decide.title' | translate }}</h3>
+              <p class="rd-alert is-info"><i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refunds.detail.viewOnlyText' | translate }}</p>
+            </section>
+          } @else if (!isWaiting()) {
+            <section class="rd-card rsd-card" aria-labelledby="rtrd-decided">
+              <div class="rsd-card-head">
+                <h3 id="rtrd-decided" class="rd-card-title">{{ 'd3.ride.support.refunds.detail.decide.title' | translate }}</h3>
+                <span class="rtr-status" [class]="'is-' + shownStatus()">{{ text('status', shownStatus()) }}</span>
+              </div>
+              <dl class="rsd-kv">
+                <div><dt>{{ 'd3.ride.support.refunds.detail.decidedBy' | translate }}</dt><dd>{{ r.decidedBy || '—' }}</dd></div>
+                <div><dt>{{ 'd3.ride.support.refunds.detail.decidedAt' | translate }}</dt><dd>{{ when(r.decidedAtUtc) }}</dd></div>
+                @if (r.confirmedBy) { <div><dt>{{ 'd3.ride.support.refunds.detail.confirmedBy' | translate }}</dt><dd>{{ r.confirmedBy }}</dd></div> }
+                @if (r.statusKey === 'rejected') { <div><dt>{{ 'd3.ride.support.refunds.detail.rejectionReason' | translate }}</dt><dd>{{ rejectionLabel() || '—' }}</dd></div> }
+              </dl>
+            </section>
+          }
+
+          <!-- The trip -->
+          <section class="rd-card rsd-card" aria-labelledby="rtrd-trip">
+            <div class="rsd-card-head">
+              <h3 id="rtrd-trip" class="rd-card-title">{{ 'd3.ride.support.detail.trip' | translate }}</h3>
+              @if (d.trip; as t) { <span class="rt-badge" [class]="tripTone(t.trip.statusKey)">{{ tripStatus(t.trip.statusKey, t.trip.statusText) }}</span> }
+            </div>
+            <div class="rsd-person">
+              <span class="rsd-avatar is-dark" aria-hidden="true">{{ initials(r.driverName) }}</span>
+              <span class="rsd-person-text"><span class="rd-muted">{{ 'd3.ride.support.detail.captain' | translate }}</span><strong>{{ r.driverName || '—' }}</strong></span>
+            </div>
+            @if (d.trip; as t) {
+              <dl class="rsd-kv">
+                <div><dt>{{ 'd3.ride.trips.detail.payment' | translate }}</dt><dd>{{ tripText('payment', t.trip.paymentMethod) }}</dd></div>
+                <div><dt>{{ 'd3.ride.trips.detail.fare' | translate }}</dt><dd>{{ money(t.money?.fareHalalas ?? t.trip.fareHalalas) }}<app-ride-riyal></app-ride-riyal></dd></div>
+                <div><dt>{{ 'd3.ride.trips.from' | translate }}</dt><dd>{{ t.trip.pickupAddress || '—' }}</dd></div>
+                <div><dt>{{ 'd3.ride.trips.to' | translate }}</dt><dd>{{ t.trip.dropoffAddress || '—' }}</dd></div>
+              </dl>
+            } @else {
+              <p class="rd-muted">{{ 'd3.ride.support.detail.noTrip' | translate }}</p>
+            }
+            @if (r.tripId) {
+              <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm rsd-trip-link" (click)="openTrip()">
+                <i-tabler name="external-link" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.detail.openTrip' | translate }}
+              </button>
+            }
+          </section>
+
+          <p class="rd-alert is-info"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refunds.detail.internal' | translate }}</p>
+        </aside>
+      </div>
+    }
+    }
+  </div>
+</section>

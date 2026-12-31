@@ -251,7 +251,17 @@ $c-vat: var(--d3-ink-400);
 .rf-bar-fill { display: block; height: 100%; border-start-end-radius: 4px; border-end-end-radius: 4px; background: $ink; }
 .rf-bar-hint { color: $faint; font-size: 11px; line-height: 1.4; }
 
+// TAS-4090: refunds sent in the period, three figures side by side.
+.rf-refunds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.rf-refund { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: $canvas; min-width: 0; }
+.rf-refund-label { display: inline-flex; align-items: center; gap: 6px; color: $sub; font-size: 12px; }
+.rf-refund-value { display: inline-flex; align-items: baseline; font-size: 19px; font-weight: 900; font-variant-numeric: tabular-nums; }
+
 // ── Responsive ──────────────────────────────────────────────────────────────
+@media (max-width: 640px) {
+  .rf-refunds { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 1100px) {
   .rf-hero { grid-template-columns: 1fr; }
   .rf-hero-main { padding-inline-end: 0; border-inline-end: 0; }

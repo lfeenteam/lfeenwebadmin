@@ -15,6 +15,7 @@ import { LfeenPaymentsService } from '../../../services/lfeen-payments.service';
 import { LoginService } from '../../../services/login/login.service';
 import { PageTitleOverrideService } from '../../../services/page-title-override.service';
 import { isForbiddenError, transportErrorMessage } from '../../../utils/transport-error.util';
+import { isGuid } from '../../../utils/guid-param.util';
 import { LpConfirmDialogComponent } from '../lp-confirm-dialog/lp-confirm-dialog.component';
 import { LpMerchantStatusDialogComponent } from '../merchant-status-dialog/merchant-status-dialog.component';
 import { LpDocumentViewerComponent } from '../document-viewer/document-viewer.component';
@@ -162,6 +163,13 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
   load(): void {
     if (!this.merchantId) return;
     this.loadSub?.unsubscribe();
+    // BUG-5323: the Admin API route only takes a GUID, so any other id (the publicId mer_…, abc)
+    // gets a bare 404 that reads as "module off". No such merchant can exist — say so, send nothing.
+    if (!isGuid(this.merchantId)) {
+      this.loading = false;
+      this.loadState = 'notFound';
+      return;
+    }
     this.loading = true;
     const id = this.merchantId;
     this.loadSub = this.service.merchant(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

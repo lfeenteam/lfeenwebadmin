@@ -13,6 +13,8 @@ export type BookingApiStatus =
   | 'Confirmed'
   | 'Pending'
   | 'OnHold'
+  // An OnHold booking waiting for the guest's payment (displayStatus stays OnHold) — BUG-5321.
+  | 'AwaitingPayment'
   | 'Unconfirmed'
   | 'Unknown';
 
@@ -30,6 +32,7 @@ export type BookingStatus =
   | 'confirmed'
   | 'pending'
   | 'on_hold'
+  | 'awaiting_payment'
   | 'unconfirmed'
   | 'unknown';
 

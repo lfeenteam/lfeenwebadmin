@@ -1,0 +1,100 @@
+@use '../admin-screens-ui' as *;
+// The filter pills and their menus (rt-pill / rt-menu-*), shared with the captains, pricing and commission pages.
+@use '../trips/trips-ui' as *;
+
+// TAS-4211: ink palette; the only colours are the demand levels (red high, amber medium), set inline
+// from the same values Google draws the squares with.
+.rdm-head { justify-content: space-between; }
+.rdm-sub { display: inline-flex; align-items: center; gap: 8px; }
+.rdm-live {
+  width: 8px; height: 8px; border-radius: 50%; background: $ink; flex: none;
+  animation: rdm-pulse 2s ease-in-out infinite;
+  &.is-off { background: $warn; animation: none; }
+}
+@keyframes rdm-pulse { 50% { opacity: 0.3; } }
+
+.rdm-filters { align-items: center; }
+
+.rdm-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $paper;
+
+  button {
+    height: 30px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: $sub;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+
+    &.is-active { background: $ink; color: $paper; }
+    &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  }
+}
+
+.rdm-na { color: $sub; font-size: 13px; font-weight: 600; }
+.rs-kpi-value.rdm-na { font-size: 15px; padding-block: 8px; }
+
+.rdm-card-head { justify-content: space-between; }
+.rdm-card-title { margin: 0; flex: 1; font-size: 15px; font-weight: 800; }
+.rdm-count { color: $sub; font-size: 12px; }
+
+.rdm-legend {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 14px; color: $sub; font-size: 12px;
+  span { display: inline-flex; align-items: center; gap: 6px; }
+  i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+}
+
+.rdm-toggle {
+  display: inline-flex; align-items: center; gap: 6px; color: $sub; font-size: 12px; cursor: pointer;
+  input { margin: 0; accent-color: $ink; }
+}
+
+.rdm-hint { margin: 0; padding: 8px 14px; border-bottom: 1px solid $line; background: $canvas; color: $sub; font-size: 12px; }
+
+.rdm-map { position: relative; height: 460px; }
+.rdm-scale {
+  position: absolute; bottom: 12px; inset-inline-start: 12px; z-index: 1;
+  padding: 3px 10px; border: 1px solid $line; border-radius: 8px; background: $paper; color: $sub; font-size: 12px;
+  pointer-events: none;
+}
+
+.rdm-table {
+  min-width: 760px;
+
+  th.is-num, td.is-num { text-align: end; font-variant-numeric: tabular-nums; }
+  tbody tr { cursor: pointer; }
+  tbody tr:focus-visible { outline: none; box-shadow: inset 0 0 0 2px $ink; }
+  tbody tr.is-selected { background: $soft; }
+}
+
+.rdm-level {
+  display: inline-flex; align-items: center; gap: 7px; font-weight: 700;
+  i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+  &.is-na { color: $sub; font-weight: 600; }
+}
+.rdm-coords { color: $sub; font-size: 12.5px; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+
+.rdm-foot { display: flex; justify-content: center; }
+
+.rdm-skel-kpi { height: 92px; border-radius: 16px; }
+.rdm-skel-map { display: block; height: 460px; border-radius: 16px; }
+
+@media (max-width: 900px) {
+  .rdm-map, .rdm-skel-map { height: 360px; }
+}
+@media (max-width: 640px) {
+  .ra-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rdm-live { animation: none; }
+}

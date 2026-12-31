@@ -170,6 +170,20 @@ describe('RidePaymentDeclarationsComponent: the page (TAS-3739)', () => {
     discardPeriodicTasks();
   }));
 
+  it('under an outcome filter the total card stays the sum of counts, not the filtered totalCount', fakeAsync(() => {
+    // rider_paid_less on test: no rows, totalCount 0, but 4 disputes in the period.
+    setup({ outcome: 'rider_paid_less' }, of(page([], { totalCount: 0, counts: { disputeOpened: 4, riderPaidMore: 0, riderPaidLess: 0 } })));
+    const cards = el().querySelectorAll<HTMLButtonElement>('.rpd-card');
+    expect(cards[0].querySelector('.rpd-card-value')!.textContent!.trim()).toBe('4');
+    expect(cards[0].getAttribute('aria-pressed')).toBe('false');
+    expect(cards[1].querySelector('.rpd-card-value')!.textContent!.trim()).toBe('4');
+    expect(cards[3].querySelector('.rpd-card-value')!.textContent!.trim()).toBe('0');
+    expect(cards[3].getAttribute('aria-pressed')).toBe('true');
+    // The list itself still follows the filter.
+    expect(el().querySelector('.rs-empty')).not.toBeNull();
+    discardPeriodicTasks();
+  }));
+
   it('an outcome in the URL is dropped when the relay has no counts (an older relay ignores it)', fakeAsync(() => {
     setup({ outcome: 'rider_paid_more' });
     expect(list.calls.mostRecent().args[0].outcome).toBe('rider_paid_more');

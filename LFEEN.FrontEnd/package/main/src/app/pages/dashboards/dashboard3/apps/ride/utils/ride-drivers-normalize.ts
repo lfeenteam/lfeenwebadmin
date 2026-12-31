@@ -157,9 +157,10 @@ export function toDriverListItem(raw: unknown): RideDriverListItem | null {
     availability: oneOf(str(o['availabilityKey'], o['availability']), AVAILABILITY),
     rating: num(o['rating'], o['averageRating']),
     tripCount: num(o['tripCount'], o['tripsCount'], o['completedTrips']),
-    // TAS-4157: read once the backend sends them; null until then (the page hides those parts).
+    // TAS-4157: optional; null when absent (the page hides those parts).
     requestSubmittedAtUtc: str(o['requestSubmittedAtUtc']),
     renewalDocType: str(o['renewalDocType']),
+    renewalCurrentExpiresOn: str(o['renewalCurrentExpiresOn']),
     returnReason: str(o['returnReason']),
     newVehicle: requestedVehicle(obj(o['newVehicle'])),
   };
@@ -189,13 +190,14 @@ export function toDriversSummary(raw: unknown): RideDriversSummary {
 
 const percent = (n: number | null): number | null => (n === null ? null : Math.min(100, Math.max(0, Math.round(n))));
 
-/** TAS-4157: newVehicle { kind: edit | replace, make, model, year }; null when it says nothing. */
+/** TAS-4157: newVehicle { kind: edit | replace | add, make, model, year, plateNumber }; null when it says nothing. */
 function requestedVehicle(v: Raw | null): RideRequestedVehicle | null {
   if (!v) return null;
   const k = str(v['kind'])?.toLowerCase();
-  const kind = k === 'edit' || k === 'replace' ? k : null;
+  const kind = k === 'edit' || k === 'replace' || k === 'add' ? k : null;
   const label = vehicleLabel({ make: str(v['make']), model: str(v['model']), year: num(v['year']) });
-  return kind || label ? { kind, label } : null;
+  const plateNumber = str(v['plateNumber']);
+  return kind || label || plateNumber ? { kind, label, plateNumber } : null;
 }
 
 export function vehicleLabel(v: { make: string | null; model: string | null; year: number | null } | null): string | null {

@@ -237,6 +237,32 @@
             </div>
           </div>
 
+          <!-- ═════ TAS-4090: riders' refunds sent in the period (only when the relay sends them) ═════ -->
+          @if (data()!.refunds; as rf) {
+            <div class="rd-card rf-card">
+              <div class="rf-card-head">
+                <span class="rf-card-icon"><i-tabler name="receipt-refund" class="icon-16" aria-hidden="true"></i-tabler></span>
+                <h3 class="rd-card-title">{{ 'd3.ride.finance.refunds.title' | translate }}</h3>
+                <span class="rf-hint">{{ 'd3.ride.finance.refunds.hint' | translate }}</span>
+              </div>
+              <div class="rf-refunds">
+                <div class="rf-refund">
+                  <span class="rf-refund-label"><i-tabler name="credit-card" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.refunds.card' | translate }}</span>
+                  <b class="rf-refund-value">{{ sar(rf.cardRefundedHalalas) }}<app-ride-riyal></app-ride-riyal></b>
+                </div>
+                <div class="rf-refund">
+                  <span class="rf-refund-label"><i-tabler name="coin" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.refunds.points' | translate }}</span>
+                  <b class="rf-refund-value">{{ sar(rf.pointsRefundedHalalas) }}<app-ride-riyal></app-ride-riyal></b>
+                </div>
+                <div class="rf-refund">
+                  <span class="rf-refund-label"><i-tabler name="user" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.refunds.captain' | translate }}</span>
+                  <b class="rf-refund-value">{{ sar(rf.captainBorneHalalas) }}<app-ride-riyal></app-ride-riyal></b>
+                </div>
+              </div>
+              <p class="rf-note"><i-tabler name="info-circle" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.refunds.note' | translate }}</p>
+            </div>
+          }
+
           <!-- ═════ As of now ═════ -->
           <div class="rf-now">
             <span class="rf-now-tag"><i-tabler name="clock" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.now' | translate }}</span>

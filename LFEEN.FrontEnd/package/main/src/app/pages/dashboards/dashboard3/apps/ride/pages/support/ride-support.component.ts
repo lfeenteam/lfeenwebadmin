@@ -5,12 +5,14 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { Subscription } from 'rxjs';
 import { CoreService } from 'src/app/services/core.service';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { languageSwitches } from 'src/app/pages/dashboards/dashboard3/utils/language-switch.util';
 import {
   RIDE_SUPPORT_DEFAULT_FILTER, RIDE_SUPPORT_FILTERS, RIDE_SUPPORT_KINDS, RIDE_SUPPORT_RULES, RideSupportCase, RideSupportFilter, RideSupportKindFilter, RideSupportPage,
 } from '../../interfaces/ride-support.model';
 import { RideRatingDisputesApi } from '../../services/ride-rating-disputes.service';
 import { RIDE_SUPPORT_LOCAL_DATA, RideSupportApi, RideSupportListMemory } from '../../services/ride-support.service';
+import { RideTripRefundsApi } from '../../services/ride-trip-refunds.service';
 import { parseRideSupportError } from '../../utils/ride-support-errors';
 import { shortRef } from '../../utils/ride-safety-normalize';
 import { riyadhToday } from '../../utils/ride-trips-normalize';
@@ -18,6 +20,7 @@ import { rideTripTime } from '../trips/ride-trips-format';
 import { rideSafetyInitials } from '../safety/ride-safety-format';
 import { RideRatingDisputesComponent } from './disputes/ride-rating-disputes.component';
 import { RideTripMismatchComponent } from './mismatch/ride-trip-mismatch.component';
+import { RideTripRefundsComponent, rideRefundsWaiting } from './refunds/ride-trip-refunds.component';
 import { RideSupportTextGroup, rideSupportAge, rideSupportHasAnswer, rideSupportText } from './ride-support-format';
 
 type PageStatus = 'loading' | 'ready' | 'forbidden' | 'unavailable' | 'error';
@@ -25,11 +28,12 @@ type PageStatus = 'loading' | 'ready' | 'forbidden' | 'unavailable' | 'error';
 /**
  * TAS-3679: the page's tabs (?tab=): the cases (default) and the captains' rating disputes.
  * TAS-3734: a third, read-only tab: riders' "car or captain does not match" reports.
+ * TAS-4090: a fourth: riders' trip refund requests.
  */
-export type RideSupportSection = 'cases' | 'disputes' | 'mismatch';
+export type RideSupportSection = 'cases' | 'disputes' | 'mismatch' | 'refunds';
 
 export function readSupportSection(p: Params): RideSupportSection {
-  return p['tab'] === 'disputes' || p['tab'] === 'mismatch' ? p['tab'] : 'cases';
+  return p['tab'] === 'disputes' || p['tab'] === 'mismatch' || p['tab'] === 'refunds' ? p['tab'] : 'cases';
 }
 
 /** The list re-reads itself this often while visible (there is no live event for new cases yet). */
@@ -65,7 +69,7 @@ export function readSupportAwaiting(p: Params): boolean {
 @Component({
   selector: 'app-ride-support',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule, RideRatingDisputesComponent, RideTripMismatchComponent],
+  imports: [TranslateModule, TablerIconsModule, AppPluralPipe, RideRatingDisputesComponent, RideTripMismatchComponent, RideTripRefundsComponent],
   templateUrl: './ride-support.component.html',
   // The SOS list's look (cards, tabs, table) is reused as it is; this page only adds its own bits.
   styleUrls: ['../safety/ride-safety.component.scss', './ride-support.component.scss'],
@@ -73,6 +77,8 @@ export function readSupportAwaiting(p: Params): boolean {
 export class RideSupportComponent implements OnInit {
   private api = inject(RideSupportApi);
   private disputesApi = inject(RideRatingDisputesApi);
+  /** TAS-4090: optional, so a host without the refunds relay (or a test) keeps the page as it was. */
+  private refundsApi = inject(RideTripRefundsApi, { optional: true });
   private memory = inject(RideSupportListMemory);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -89,6 +95,9 @@ export class RideSupportComponent implements OnInit {
   readonly section = signal<RideSupportSection>('cases');
   /** Open rating disputes, for the tab's badge; null until known (or when it can't be read). */
   readonly disputesOpen = signal<number | null>(null);
+  /** TAS-4090: refunds waiting on support, for the tab's badge; null until known (or when it can't be read). */
+  readonly refundsWaiting = signal<number | null>(null);
+  readonly hasRefunds = !!this.refundsApi;
 
   readonly status = signal<PageStatus>('loading');
   readonly filter = signal<RideSupportFilter>(RIDE_SUPPORT_DEFAULT_FILTER);
@@ -108,6 +117,7 @@ export class RideSupportComponent implements OnInit {
 
   private loadSub: Subscription | null = null;
   private disputesSub: Subscription | null = null;
+  private refundsSub: Subscription | null = null;
 
   constructor() {
     const tick = setInterval(() => this.now.set(Date.now()), 30_000);
@@ -121,7 +131,9 @@ export class RideSupportComponent implements OnInit {
   ngOnInit(): void {
     this.route.queryParams.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((p) => {
       this.memory.params.set(p);
-      const section = readSupportSection(p);
+      const asked = readSupportSection(p);
+      // TAS-4090: without the refunds source the tab isn't there; its link opens the cases.
+      const section: RideSupportSection = asked === 'refunds' && !this.hasRefunds ? 'cases' : asked;
       const sectionChanged = section !== this.section();
       this.section.set(section);
       // The disputes and mismatch tabs load themselves (RideRatingDisputesComponent, RideTripMismatchComponent).
@@ -136,6 +148,7 @@ export class RideSupportComponent implements OnInit {
       this.pageNumber.set(s.page);
       this.load();
       if (sectionChanged || this.disputesOpen() === null) this.countDisputes();
+      if (sectionChanged || this.refundsWaiting() === null) this.countRefunds();
     });
 
     // A language switch from the header: the words the server writes (category, status, outcome)
@@ -164,6 +177,20 @@ export class RideSupportComponent implements OnInit {
         next: (page) => this.disputesOpen.set(page.counts.open),
         // No permission or no relay: the tab simply shows no badge; the tab itself explains.
         error: () => this.disputesOpen.set(null),
+      });
+  }
+
+  /** TAS-4090: the refunds waiting on support for the tab's badge (one row asked; only `counts` is read). */
+  countRefunds(): void {
+    if (!this.refundsApi) return;
+    this.refundsSub?.unsubscribe();
+    this.refundsSub = this.refundsApi
+      .list({ status: 'active', pageNumber: 1, pageSize: 1 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => this.refundsWaiting.set(rideRefundsWaiting(page.counts)),
+        // No permission or no relay: the tab simply shows no badge; the tab itself explains.
+        error: () => this.refundsWaiting.set(null),
       });
   }
 
@@ -273,5 +300,6 @@ export class RideSupportComponent implements OnInit {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     this.load(true);
     this.countDisputes();
+    this.countRefunds();
   }
 }

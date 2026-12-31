@@ -20,6 +20,8 @@ import { shortRef } from '../../../utils/ride-safety-normalize';
 import { parseRideTripsError } from '../../../utils/ride-trips-errors';
 import { riyadhToday } from '../../../utils/ride-trips-normalize';
 import { RideRiyalComponent } from '../../../components/ride-riyal.component';
+import { RideTripPassengerComponent } from '../../../components/ride-trip-passenger.component';
+import { RideTripAccidentsComponent } from '../../../components/ride-trip-accidents.component';
 import { RideTripMapComponent } from '../../trips/detail/ride-trip-map.component';
 import { rideTripStatusLabel, rideTripStatusTone, rideTripText, rideTripTime } from '../../trips/ride-trips-format';
 import { rideSafetyAlertError, rideSafetyInitials, rideSafetyText, rideSafetyWait, rideSafetyWindow } from '../ride-safety-format';
@@ -51,7 +53,10 @@ interface EventView {
 @Component({
   selector: 'app-ride-safety-detail',
   standalone: true,
-  imports: [A11yModule, TranslateModule, AppPluralPipe, TablerIconsModule, RideTripMapComponent, RideRiyalComponent],
+  imports: [
+    A11yModule, TranslateModule, AppPluralPipe, TablerIconsModule, RideTripMapComponent, RideRiyalComponent, RideTripPassengerComponent,
+    RideTripAccidentsComponent,
+  ],
   templateUrl: './ride-safety-detail.component.html',
   styleUrl: './ride-safety-detail.component.scss',
 })
@@ -476,7 +481,8 @@ export class RideSafetyDetailComponent implements OnInit {
     // beside it stands alone, so it takes the label form ("Rider", like "System").
     const base = { actor: e.actor ? this.text('detail.actorLabel', e.actor) : null, at: e.occurredAtUtc, quote: null as string | null, detail: null as string | null };
     switch (e.kind) {
-      case 'reported': return { ...base, title: title('reported'), icon: 'shield-exclamation', tone: 'red' };
+      // TAS-4113: on an automatic report the phone sent it, whatever actor the core writes.
+      case 'reported': return { ...base, title: title(this.incident()?.isAutomatic ? 'reported_auto' : 'reported'), icon: 'shield-exclamation', tone: 'red' };
       case 'pressed_again': return { ...base, title: title('pressed_again'), icon: 'repeat', tone: 'red' };
       case 'alert_sent': return { ...base, title: title('alert_sent'), icon: 'send', tone: 'plain' };
       case 'escalated': return { ...base, title: title('escalated'), icon: 'bell-ringing', tone: 'amber' };
@@ -490,8 +496,16 @@ export class RideSafetyDetailComponent implements OnInit {
       };
       // BUG-5286: kinds the core records since TAS-4047 / TAS-4109 / BUG-4704.
       case 'crash_detected': return { ...base, title: title('crash_detected'), icon: 'car', tone: 'red', detail: this.reasonLine(e.note) };
-      case 'reporter_safe': return { ...base, title: title('reporter_safe'), icon: 'shield-check', tone: 'green', detail: this.reasonLine(e.note) };
-      case 'reopened': return { ...base, title: title('reopened'), icon: 'refresh', tone: 'red', detail: this.reasonLine(e.note) };
+      // TAS-4113: the captain can say he is safe too; the report stays open until the team closes it.
+      case 'reporter_safe': return {
+        ...base, title: title(e.actor === 'driver' ? 'reporter_safe_driver' : 'reporter_safe'), icon: 'shield-check', tone: 'green',
+        detail: this.reasonLine(e.note) ?? (this.incident()?.statusKey !== 'resolved' ? this.translate.instant('d3.ride.safety.detail.stillOpen') : null),
+      };
+      // TAS-4113: note crash_detected = a new crash after someone took the report.
+      case 'reopened': return {
+        ...base, title: title('reopened'), icon: 'refresh', tone: 'red',
+        detail: e.note === 'crash_detected' ? this.translate.instant('d3.ride.safety.detail.reopenedByCrash') : this.reasonLine(e.note),
+      };
       case 'alerts_closed': return { ...base, title: title('alerts_closed'), icon: 'bell-off', tone: 'plain', detail: this.reasonLine(e.note) };
       default: return { ...base, title: title('unknown', { kind: e.kind }), icon: 'info-circle', tone: 'plain', detail: e.note };
     }

@@ -25,6 +25,7 @@ describe('BookingDetailDrawerComponent — hold info and guest counts (BUG-4181)
   beforeEach(() => {
     const statuses: Record<string, BookingStatus> = {
       OnHold: 'on_hold', Confirmed: 'confirmed', AwaitingPreviousGuestCheckOut: 'awaiting_previous_checkout',
+      AwaitingPayment: 'awaiting_payment',
     };
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
@@ -34,6 +35,8 @@ describe('BookingDetailDrawerComponent — hold info and guest counts (BUG-4181)
           useValue: {
             getBookingDetail: () => of(null),
             mapStatus: (s: string) => statuses[s] ?? 'unknown',
+            // The real one: it only calls mapStatus above.
+            resolveStatus: BookingService.prototype.resolveStatus,
             getInitials: () => 'G',
             colorIndexForId: () => 0,
           },
@@ -91,6 +94,29 @@ describe('BookingDetailDrawerComponent — hold info and guest counts (BUG-4181)
     expect(v.status).toBe('awaiting_previous_checkout');
     expect(v.hold).toBeNull();
     expect(component.statusLabel(v.status)).toBe('Awaiting Previous Guest Check-out');
+  });
+
+  // BUG-5321: real reply, booking 261231125308824.
+  it('AwaitingPayment: own badge and label, and the hold box of an OnHold booking', () => {
+    TestBed.inject(TranslateService).setTranslation('en', {
+      d3: { bookings: { status: { awaitingPayment: 'Awaiting Payment' } } },
+    });
+    const v = map({ displayStatusKey: 'AwaitingPayment', displayStatusLabel: 'بانتظار الدفع', holdExpiresAtUtc: '2026-12-31T16:30:00Z' });
+    expect(v.status).toBe('awaiting_payment');
+    expect(v.serverStatusLabel).toBeNull();
+    expect(component.statusText(v)).toBe('Awaiting Payment');
+    expect(v.hold?.expiresAt).not.toBeNull();
+  });
+
+  it('a status key this build does not know: the server label, behaves as its displayStatus', () => {
+    const v = map({ displayStatusKey: 'AwaitingSomethingNew', displayStatusLabel: 'بانتظار شيء جديد', holdExpiresAtUtc: '2026-12-31T16:30:00Z' });
+    expect(v.status).toBe('on_hold');
+    expect(component.statusText(v)).toBe('بانتظار شيء جديد');
+    expect(v.hold).not.toBeNull();
+  });
+
+  it('a known key keeps our own label even when the server sends one', () => {
+    expect(map({ displayStatusKey: 'Confirmed', displayStatusLabel: 'x' }).serverStatusLabel).toBeNull();
   });
 
   it('OnHold with neither field: no empty box', () => {

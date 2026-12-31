@@ -159,6 +159,7 @@ export class NotificationsComponent implements OnInit {
 
   async remove(item: AdminNotification, event: Event): Promise<void> {
     event.stopPropagation();
+    if (this.store.deletingIds().has(item.id)) return; // BUG-5327: a DELETE for it is already running
     const ok = await this.store.delete(item.id);
     if (!ok) this.toastr.error(this.translate.instant('d3.toast.errorOp'));
   }

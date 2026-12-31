@@ -213,13 +213,13 @@
           <textarea id="ubi-notes" rows="4" class="bi-textarea" [(ngModel)]="finalNotes" [attr.maxlength]="reasonMax" [placeholder]="'d3.unitReview.finalNotes.placeholder' | translate"></textarea>
           <div class="tw-mt-1 tw-text-end tw-text-[11px] tw-tabular-nums tw-text-site-faint"><span dir="ltr">{{ (finalNotes || '').length }} / {{ reasonMax }}</span></div>
           <div class="tw-mt-3 tw-flex tw-flex-col tw-gap-2 sm:tw-flex-row xl:tw-flex-col">
-            <button class="bi-btn bi-btn--ok" type="button" [disabled]="!!finalNotes.trim()" (click)="submitDecision('approved')">
+            <button class="bi-btn bi-btn--ok" type="button" [disabled]="!!finalNotes.trim() || isSubmitting" (click)="submitDecision('approved')">
               <i-tabler name="circle-check" class="icon-18"></i-tabler>
-              {{ 'd3.unitReview.actions.approve' | translate }}
+              {{ (submittingDecision === 'approved' ? 'd3.unitReview.actions.saving' : 'd3.unitReview.actions.approve') | translate }}
             </button>
-            <button class="bi-btn bi-btn--no" type="button" [disabled]="!finalNotes.trim()" (click)="submitDecision('rejected')">
+            <button class="bi-btn bi-btn--no" type="button" [disabled]="!finalNotes.trim() || isSubmitting" (click)="submitDecision('rejected')">
               <i-tabler name="circle-x" class="icon-18"></i-tabler>
-              {{ 'd3.unitReview.actions.reject' | translate }}
+              {{ (submittingDecision === 'rejected' ? 'd3.unitReview.actions.saving' : 'd3.unitReview.actions.reject') | translate }}
             </button>
           </div>
         </section>

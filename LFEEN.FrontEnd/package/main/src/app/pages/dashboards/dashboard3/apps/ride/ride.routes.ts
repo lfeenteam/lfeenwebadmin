@@ -16,6 +16,9 @@ import {
   RIDE_COMMISSION_LOCAL_DATA, RideCommissionApi, RideCommissionHttpService, RideCommissionLocalService,
 } from './services/ride-commission.service';
 import { RIDE_SAFETY_LOCAL_DATA, RideSafetyApi, RideSafetyHttpService, RideSafetyLocalService } from './services/ride-safety.service';
+import {
+  RIDE_TRIP_ACCIDENTS_LOCAL_DATA, RideTripAccidentsApi, RideTripAccidentsHttpService, RideTripAccidentsLocalService,
+} from './services/ride-trip-accidents.service';
 import { RIDE_SUPPORT_LOCAL_DATA, RideSupportApi, RideSupportHttpService, RideSupportLocalService } from './services/ride-support.service';
 import {
   RIDE_RATING_DISPUTES_LOCAL_DATA, RideRatingDisputesApi, RideRatingDisputesHttpService, RideRatingDisputesLocalService,
@@ -27,6 +30,9 @@ import { RIDE_FINANCE_LOCAL_DATA, RideFinanceApi, RideFinanceHttpService, RideFi
 import { RideMoneyApi, RideMoneyHttpService } from './services/ride-money.service';
 import { RidePaymentsApi, RidePaymentsHttpService } from './services/ride-payments.service';
 import { RideTripMismatchApi, RideTripMismatchHttpService } from './services/ride-trip-mismatch.service';
+import {
+  RIDE_TRIP_REFUNDS_LOCAL_DATA, RideTripRefundsApi, RideTripRefundsHttpService, RideTripRefundsLocalService,
+} from './services/ride-trip-refunds.service';
 import { RideDriverTermsApi, RideDriverTermsHttpService } from './services/ride-driver-terms.service';
 import { RideRiderTermsApi, RideRiderTermsHttpService } from './services/ride-rider-terms.service';
 import { RidePaymentDeclarationsApi, RidePaymentDeclarationsHttpService } from './services/ride-payment-declarations.service';
@@ -34,6 +40,7 @@ import { RIDE_LAUNCH_LOCAL_DATA, RideLaunchApi, RideLaunchHttpService, RideLaunc
 import { RIDE_ADMIN_SCREENS_LOCAL_DATA, RideAdminScreensApi, RideAdminScreensLocalService } from './services/ride-admin-screens.service';
 import { RideDocumentExpiryApi, RideDocumentExpiryHttpService } from './services/ride-document-expiry.service';
 import { RideFareSimulationApi, RideFareSimulationHttpService } from './services/ride-fare-simulation.service';
+import { RideDemandMapApi, RideDemandMapHttpService } from './services/ride-demand-map.service';
 
 /** Pages that have their own component; every other slug opens "coming soon". */
 const BUILT_PAGES = new Set([
@@ -41,6 +48,8 @@ const BUILT_PAGES = new Set([
   'finance', 'financial-reports', 'payments', 'reconciliation',
   // TAS-3674: A-015 (local sample data for now) and A-012 (the relay since TAS-3728).
   'dispatch', 'document-expiry',
+  // TAS-4211: the demand map (the relay api/admin/ride/demand-map).
+  'demand-map',
 ]);
 
 // TAS-3674: A-015 dispatch and A-021 payment settings share one stand-in for their API (local sample data
@@ -240,6 +249,8 @@ export const RIDE_ROUTES: Routes = [
       { provide: RideTripsApi, useClass: RIDE_TRIPS_LOCAL_DATA ? RideTripsLocalService : RideTripsHttpService },
       // The admin API relay only (TAS-3662).
       { provide: RideTripChatApi, useClass: RideTripChatHttpService },
+      // TAS-4113: the trip page's accident records (shown only with RideSafety.View).
+      { provide: RideTripAccidentsApi, useClass: RIDE_TRIP_ACCIDENTS_LOCAL_DATA ? RideTripAccidentsLocalService : RideTripAccidentsHttpService },
     ],
     children: [
       {
@@ -329,6 +340,8 @@ export const RIDE_ROUTES: Routes = [
     providers: [
       { provide: RideSafetyApi, useClass: RIDE_SAFETY_LOCAL_DATA ? RideSafetyLocalService : RideSafetyHttpService },
       { provide: RideTripsApi, useClass: RIDE_TRIPS_LOCAL_DATA ? RideTripsLocalService : RideTripsHttpService },
+      // TAS-4113: the photos of the accident records shown in a report's details.
+      { provide: RideTripAccidentsApi, useClass: RIDE_TRIP_ACCIDENTS_LOCAL_DATA ? RideTripAccidentsLocalService : RideTripAccidentsHttpService },
     ],
     children: [
       {
@@ -357,6 +370,15 @@ export const RIDE_ROUTES: Routes = [
     data: pageHeader('d3.ride.nav.pages.operations-map', true),
   },
   {
+    // TAS-4211: the demand map (sidebar key ride-demand-map): squares of the city where riders wait for
+    // more captains than are around, from the relay api/admin/ride/demand-map (RideTrips.View). Read only.
+    path: 'demand-map',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.trips)],
+    loadComponent: () => import('./pages/demand-map/ride-demand-map.component').then((m) => m.RideDemandMapComponent),
+    providers: [{ provide: RideDemandMapApi, useClass: RideDemandMapHttpService }],
+    data: pageHeader('d3.ride.nav.pages.demand-map', true),
+  },
+  {
     // TAS-3673: lost items & complaints after a trip (sidebar key ride-support). The list and one
     // case's page share one RideSupportApi; the case's page opens the trip's chat (RideTripChatApi).
     path: 'support',
@@ -368,6 +390,8 @@ export const RIDE_ROUTES: Routes = [
       { provide: RideRatingDisputesApi, useClass: RIDE_RATING_DISPUTES_LOCAL_DATA ? RideRatingDisputesLocalService : RideRatingDisputesHttpService },
       // TAS-3734: the "Car or captain mismatch" tab (?tab=mismatch), read-only; the relay only.
       { provide: RideTripMismatchApi, useClass: RideTripMismatchHttpService },
+      // TAS-4090: the "Refund requests" tab (?tab=refunds) and one request's page.
+      { provide: RideTripRefundsApi, useClass: RIDE_TRIP_REFUNDS_LOCAL_DATA ? RideTripRefundsLocalService : RideTripRefundsHttpService },
     ],
     children: [
       {
@@ -381,6 +405,13 @@ export const RIDE_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/support/disputes/detail/ride-rating-dispute-detail.component').then((m) => m.RideRatingDisputeDetailComponent),
         data: { ...pageHeader('d3.ride.support.disputes.detail.pageTitle'), showBack: true },
+      },
+      {
+        // TAS-4090: before :caseId too, which would take "refunds" as a case id.
+        path: 'refunds/:refundId',
+        loadComponent: () =>
+          import('./pages/support/refunds/detail/ride-trip-refund-detail.component').then((m) => m.RideTripRefundDetailComponent),
+        data: { ...pageHeader('d3.ride.support.refunds.detail.pageTitle'), showBack: true },
       },
       {
         path: ':caseId',

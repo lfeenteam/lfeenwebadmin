@@ -19,6 +19,8 @@ import {
 } from '../ride-trips-format';
 import { RideTripMapComponent } from './ride-trip-map.component';
 import { RideRiyalComponent } from '../../../components/ride-riyal.component';
+import { RideTripPassengerComponent } from '../../../components/ride-trip-passenger.component';
+import { RideTripAccidentsComponent } from '../../../components/ride-trip-accidents.component';
 import { RideTripChatComponent } from '../chat/ride-trip-chat.component';
 import { RideTripChatReportsMemory } from '../../../services/ride-trip-chat.service';
 import { rideRatingExclusionHint, rideRatingExclusionText } from '../../support/disputes/ride-rating-disputes-format';
@@ -41,7 +43,10 @@ const COPIED_MS = 2000;
 @Component({
   selector: 'app-ride-trip-detail',
   standalone: true,
-  imports: [A11yModule, TranslateModule, AppPluralPipe, TablerIconsModule, RideTripMapComponent, RideRiyalComponent, RideTripChatComponent],
+  imports: [
+    A11yModule, TranslateModule, AppPluralPipe, TablerIconsModule, RideTripMapComponent, RideRiyalComponent, RideTripChatComponent, RideTripPassengerComponent,
+    RideTripAccidentsComponent,
+  ],
   templateUrl: './ride-trip-detail.component.html',
   styleUrl: './ride-trip-detail.component.scss',
 })
@@ -112,7 +117,7 @@ export class RideTripDetailComponent implements OnInit {
     const events = this.detail()?.events ?? [];
     // Each step's dot takes the colour of the status it reached (same palette as the badges).
     return events.map((e, i) => ({
-      ...e, title: this.eventTitle(e), reason: this.reason(e.reason), last: i === events.length - 1, tone: rideTripStatusTone(e.to),
+      ...e, title: this.eventTitle(e), reason: this.reason(e.reason, e.reasonText), last: i === events.length - 1, tone: rideTripStatusTone(e.to),
     }));
   });
 
@@ -378,9 +383,12 @@ export class RideTripDetailComponent implements OnInit {
     return rideTripText(this.translate, group, key);
   }
 
-  /** BUG-4663: a reason key in words ("changed_mind" → "Changed their mind"); free text as written. */
-  reason(value: string | null | undefined): string {
-    return rideTripReason(this.translate, value);
+  /**
+   * BUG-4663 / BUG-5252: a reason in words — the relay's own words when it sends them, else our
+   * translation of the key ("changed_mind" → "Changed their mind"); free text as written.
+   */
+  reason(value: string | null | undefined, text?: string | null): string {
+    return rideTripReason(this.translate, value, text);
   }
 
   /** TAS-3679: why the rating doesn't count (harsh_rater | support_case | dispute), short and in a sentence. */

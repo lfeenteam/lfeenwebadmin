@@ -452,6 +452,18 @@
 
 .rtd-divider { height: 1px; background: $line; }
 
+// TAS-4127: a trip booked for someone else says so beside the card's title.
+.rtd-parties-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.rtd-for-other {
+  padding: 1px 9px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  color: $ink;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 .rtd-vehicle {
   display: flex;
   flex-wrap: wrap;

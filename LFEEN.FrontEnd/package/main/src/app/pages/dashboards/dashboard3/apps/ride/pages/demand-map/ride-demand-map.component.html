@@ -1,0 +1,206 @@
+<section class="rs" [attr.aria-busy]="status() === 'loading'">
+  <div class="rs-inner">
+    <header class="rs-head rdm-head">
+      <div class="rs-titles">
+        <div class="rs-title-row">
+          <h2 class="rs-title">{{ 'd3.ride.demandMap.title' | translate }}</h2>
+        </div>
+        @if (status() === 'ready') {
+          <p class="rs-sub rdm-sub" role="status">
+            <span class="rdm-live" [class.is-off]="stale()" aria-hidden="true"></span>
+            {{ (stale() ? 'd3.ride.demandMap.updatedFailed' : 'd3.ride.demandMap.updated') | translate: { time: updatedAt() } }}
+          </p>
+        } @else {
+          <p class="rs-sub">{{ 'd3.ride.demandMap.subtitle' | translate }}</p>
+        }
+      </div>
+
+      @if (status() === 'ready') {
+        <div class="rs-head-actions rdm-filters">
+          @if (zones().length) {
+            <button type="button" class="rt-pill" data-filter="zone" [class.is-set]="!!zone()" [matMenuTriggerFor]="zoneMenu">
+              <i-tabler name="map-pin" class="icon-16" aria-hidden="true"></i-tabler>
+              <span>{{ zoneName(zone()) }}</span>
+              <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+            </button>
+            <mat-menu #zoneMenu="matMenu" class="rt-menu-panel is-scroll" xPosition="before">
+              <button mat-menu-item class="rt-menu-item" (click)="setZone(null)">
+                <span class="rt-menu-text">{{ 'd3.ride.demandMap.filters.allZones' | translate }}</span>
+                @if (!zone()) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+              </button>
+              @for (z of zones(); track z.code) {
+                <button mat-menu-item class="rt-menu-item" (click)="setZone(z.code)">
+                  <span class="rt-menu-text">{{ zoneName(z.code) }}</span>
+                  @if (zone() === z.code) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+                </button>
+              }
+            </mat-menu>
+          }
+          @if (categories().length) {
+            <button type="button" class="rt-pill" data-filter="category" [class.is-set]="!!category()" [matMenuTriggerFor]="categoryMenu">
+              <i-tabler name="car" class="icon-16" aria-hidden="true"></i-tabler>
+              <span>{{ categoryName(category()) }}</span>
+              <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+            </button>
+            <mat-menu #categoryMenu="matMenu" class="rt-menu-panel is-scroll" xPosition="before">
+              <button mat-menu-item class="rt-menu-item" (click)="setCategory(null)">
+                <span class="rt-menu-text">{{ 'd3.ride.demandMap.filters.allCategories' | translate }}</span>
+                @if (!category()) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+              </button>
+              @for (c of categories(); track c.code) {
+                <button mat-menu-item class="rt-menu-item" (click)="setCategory(c.code)">
+                  <span class="rt-menu-text">{{ categoryName(c.code) }}</span>
+                  @if (category() === c.code) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+                </button>
+              }
+            </mat-menu>
+          }
+          <div class="rdm-seg" role="group" [attr.aria-label]="'d3.ride.demandMap.filters.window' | translate">
+            @for (m of windows; track m) {
+              <button type="button" [attr.data-minutes]="m" [class.is-active]="minutes() === m" [attr.aria-pressed]="minutes() === m" (click)="setMinutes(m)">
+                {{ 'd3.ride.demandMap.filters.minutes' | translate: { n: count(m) } }}
+              </button>
+            }
+          </div>
+          <button type="button" class="rd-btn rd-btn-ghost" (click)="load(true)" [disabled]="refreshing()">
+            @if (refreshing()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+            @else { <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler> }
+            {{ 'd3.ride.demandMap.refresh' | translate }}
+          </button>
+        </div>
+      }
+    </header>
+
+    @if (status() === 'loading') {
+      <div class="ra-kpis" aria-hidden="true">
+        @for (k of [1, 2, 3, 4]; track k) { <span class="rd-skel rdm-skel-kpi"></span> }
+      </div>
+      <span class="rd-skel rdm-skel-map" aria-hidden="true"></span>
+    } @else if (status() !== 'ready') {
+      <div class="rd-card rd-blocker" role="alert">
+        <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+          <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+        </span>
+        <h2>{{ 'd3.ride.demandMap.blocker.' + status() + '.title' | translate }}</h2>
+        <p>{{ 'd3.ride.demandMap.blocker.' + status() + '.text' | translate }}</p>
+        @if (status() !== 'forbidden') {
+          <button type="button" class="rd-btn" (click)="retry()">
+            <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.demandMap.retry' | translate }}
+          </button>
+        }
+      </div>
+    } @else {
+      @if (filterReset()) {
+        <p class="rd-alert is-warn" role="alert">
+          <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.demandMap.errors.filter' | translate }}
+        </p>
+      }
+      @if (unavailableDrivers()) {
+        <p class="rd-alert is-info" role="status">
+          <i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.demandMap.driversUnavailable' | translate }}
+        </p>
+      }
+
+      <div class="ra-kpis" role="group" [attr.aria-label]="'d3.ride.demandMap.kpi.label' | translate">
+        @for (k of kpis(); track k.key) {
+          <div class="rs-kpi" [attr.data-kpi]="k.key">
+            <span class="rs-kpi-top">
+              {{ 'd3.ride.demandMap.kpi.' + k.key | translate }}
+              <span class="rs-kpi-icon" aria-hidden="true"><i-tabler [name]="k.icon" class="icon-16"></i-tabler></span>
+            </span>
+            @if (k.n === null) {
+              <span class="rs-kpi-value rdm-na">{{ 'd3.ride.demandMap.unavailable' | translate }}</span>
+            } @else {
+              <strong class="rs-kpi-value">{{ count(k.n) }}</strong>
+            }
+          </div>
+        }
+      </div>
+
+      <section class="rd-card rs-card" [attr.aria-label]="'d3.ride.demandMap.mapTitle' | translate">
+        <div class="rs-card-head rdm-card-head">
+          <h3 class="rdm-card-title">{{ 'd3.ride.demandMap.mapTitle' | translate }}</h3>
+          @if (!unavailableDrivers()) {
+            <span class="rdm-legend">
+              <span><i [style.background]="colors.high"></i>{{ 'd3.ride.demandMap.level.high' | translate }}</span>
+              <span><i [style.background]="colors.medium"></i>{{ 'd3.ride.demandMap.level.medium' | translate }}</span>
+              @if (showAllSquares()) { <span><i [style.background]="colors.normal"></i>{{ 'd3.ride.demandMap.level.normal' | translate }}</span> }
+            </span>
+          }
+          <label class="rdm-toggle">
+            <input type="checkbox" [checked]="showAllSquares()" (change)="showAllSquares.set($any($event.target).checked)">
+            {{ 'd3.ride.demandMap.showAll' | translate }}
+          </label>
+        </div>
+        @if (!category()) {
+          <p class="rdm-hint">{{ 'd3.ride.demandMap.approxHint' | translate }}</p>
+        }
+        <div class="rdm-map">
+          <app-ride-demand-map-canvas
+            [cells]="mapCells()"
+            [cellSize]="data()?.cellSizeMeters ?? 800"
+            [selectedKey]="selectedKey()"
+            [frameKey]="frameKey()"
+            (picked)="pick($event)" />
+          <span class="rdm-scale">{{ 'd3.ride.demandMap.scale' | translate: { m: count(data()?.cellSizeMeters ?? 800) } }}</span>
+        </div>
+      </section>
+
+      <section class="rd-card rs-card" [attr.aria-label]="'d3.ride.demandMap.table.title' | translate">
+        <div class="rs-card-head rdm-card-head">
+          <h3 class="rdm-card-title">{{ 'd3.ride.demandMap.table.title' | translate }}</h3>
+          <span class="rdm-count">{{ 'd3.ride.demandMap.table.count' | translate: { n: count(pressure().length), m: count(minutes()) } }}</span>
+        </div>
+        @if (rows().length) {
+          <div class="rs-scroll">
+            <table class="rs-table rdm-table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'd3.ride.demandMap.table.level' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.demandMap.table.place' | translate }}</th>
+                  <th scope="col" class="is-num">{{ 'd3.ride.demandMap.table.riders' | translate }}</th>
+                  <th scope="col" class="is-num">{{ 'd3.ride.demandMap.table.nearbyDrivers' | translate }}</th>
+                  <th scope="col" class="is-num">{{ 'd3.ride.demandMap.table.requests' | translate }}</th>
+                  <th scope="col" class="is-num">{{ 'd3.ride.demandMap.table.noCaptain' | translate }}</th>
+                  <th scope="col" class="is-num">{{ 'd3.ride.demandMap.table.onlineDrivers' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of rows(); track key(c)) {
+                  <tr [class.is-selected]="selectedKey() === key(c)" [attr.aria-selected]="selectedKey() === key(c)" tabindex="0"
+                      (click)="pick(key(c))" (keydown.enter)="pick(key(c))" (keydown.space)="$event.preventDefault(); pick(key(c))">
+                    <td>
+                      @if (c.level) {
+                        <span class="rdm-level"><i [style.background]="colors[c.level]"></i>{{ 'd3.ride.demandMap.level.' + c.level | translate }}</span>
+                      } @else {
+                        <span class="rdm-level is-na">{{ 'd3.ride.demandMap.unavailable' | translate }}</span>
+                      }
+                    </td>
+                    <td><bdi class="rdm-coords">{{ coords(c) }}</bdi></td>
+                    <td class="is-num">{{ count(c.riders) }}</td>
+                    <td class="is-num">@if (c.nearbyDrivers === null) { <span class="rdm-na">{{ 'd3.ride.demandMap.unavailable' | translate }}</span> } @else { {{ count(c.nearbyDrivers) }} }</td>
+                    <td class="is-num">{{ count(c.requests) }}</td>
+                    <td class="is-num">{{ count(c.noCaptain) }}</td>
+                    <td class="is-num">@if (c.onlineDrivers === null) { <span class="rdm-na">{{ 'd3.ride.demandMap.unavailable' | translate }}</span> } @else { {{ count(c.onlineDrivers) }} }</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (moreRows()) {
+            <div class="rs-foot rdm-foot">
+              <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="showAllRows.set(!showAllRows())">
+                {{ showAllRows() ? ('d3.ride.demandMap.table.less' | translate) : ('d3.ride.demandMap.table.all' | translate: { n: count(pressure().length) }) }}
+              </button>
+            </div>
+          }
+        } @else {
+          <div class="rs-empty">
+            <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="map-2" class="icon-24"></i-tabler></span>
+            <strong>{{ ((data()?.cells?.length ?? 0) ? 'd3.ride.demandMap.empty.noPressure' : 'd3.ride.demandMap.empty.noData') | translate }}</strong>
+          </div>
+        }
+      </section>
+    }
+  </div>
+</section>

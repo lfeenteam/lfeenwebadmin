@@ -259,7 +259,7 @@ describe('RideTripDetailComponent (TAS-3596)', () => {
     function withReasons(lang: 'ar' | 'en', endReason: string | null, reasons: (string | null)[]) {
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation('ar', { d3: { ride: {
-        trips: { reasons: { changed_mind: 'غيّر رأيه', destination_changed: 'تغيّرت الوجهة', ordered_by_mistake: 'طُلبت بالخطأ', driver_asked_to_cancel: 'طلب الكابتن الإلغاء', other: 'سبب آخر' } },
+        trips: { reasons: { changed_mind: 'غيّر رأيه', destination_changed: 'تغيّرت الوجهة', ordered_by_mistake: 'طُلبت بالخطأ', driver_asked_to_cancel: 'طلب الكابتن الإلغاء', rider_unreachable: 'تعذّر التواصل مع الراكب', other: 'سبب آخر' } },
         safety: { driverReason: { accident: 'حادث مروري', vehicle_breakdown: 'عطل في المركبة', other: 'سبب آخر' } },
       } } }, true);
       translate.setTranslation('en', { d3: { ride: {
@@ -326,6 +326,42 @@ describe('RideTripDetailComponent (TAS-3596)', () => {
       withReasons('en', 'vehicle_breakdown', ['accident']);
       expect(el().querySelector('.rtd-note')?.textContent).toContain('Vehicle breakdown');
       expect(el().querySelector('.rtd-step-reason')?.textContent).toContain('Traffic accident');
+      discardPeriodicTasks();
+    }));
+
+    it('BUG-5252: a reason the core sends (rider_unreachable) reads in words, not "Other reason"', fakeAsync(() => {
+      setup('cancelled');
+      withReasons('ar', 'rider_unreachable', ['rider_unreachable']);
+      expect(el().querySelector('.rtd-note')?.textContent).toContain('تعذّر التواصل مع الراكب');
+      expect(el().querySelector('.rtd-step-reason')?.textContent).toContain('تعذّر التواصل مع الراكب');
+      expect(text()).not.toContain('سبب آخر');
+      discardPeriodicTasks();
+    }));
+
+    it('BUG-5252: the relay\'s own words come first, in the banner and the history', fakeAsync(() => {
+      setup('cancelled');
+      withReasons('ar', 'brand_new_reason', ['brand_new_reason']);
+      const d = component.detail()!;
+      component.detail.set({
+        ...d, endReasonText: 'الراكب غيّر الموعد',
+        events: d.events.map((e) => ({ ...e, reasonText: 'الراكب غيّر الموعد' })),
+      });
+      fixture.detectChanges();
+      expect(el().querySelector('.rtd-note')?.textContent).toContain('الراكب غيّر الموعد');
+      expect(el().querySelector('.rtd-step-reason')?.textContent).toContain('الراكب غيّر الموعد');
+      expect(text()).not.toContain('سبب آخر');
+      expect(text()).not.toContain('brand_new_reason');
+      discardPeriodicTasks();
+    }));
+
+    it('BUG-5252: an empty text from the relay falls back to our words', fakeAsync(() => {
+      setup('cancelled');
+      withReasons('ar', 'changed_mind', ['changed_mind']);
+      const d = component.detail()!;
+      component.detail.set({ ...d, endReasonText: '  ', events: d.events.map((e) => ({ ...e, reasonText: null })) });
+      fixture.detectChanges();
+      expect(el().querySelector('.rtd-note')?.textContent).toContain('غيّر رأيه');
+      expect(el().querySelector('.rtd-step-reason')?.textContent).toContain('غيّر رأيه');
       discardPeriodicTasks();
     }));
 

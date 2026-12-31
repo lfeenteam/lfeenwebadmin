@@ -191,12 +191,12 @@
         }
       </section>
       <footer class="action-buttons">
-        <button class="btn btn-reject" type="button" [disabled]="!canReject" (click)="submitDecision('rejected')">
-          <span>{{ 'd3.unitReview.actions.reject' | translate }}</span>
+        <button class="btn btn-reject" type="button" [disabled]="!canReject || isSubmitting" (click)="submitDecision('rejected')">
+          <span>{{ (submittingDecision === 'rejected' ? 'd3.unitReview.actions.saving' : 'd3.unitReview.actions.reject') | translate }}</span>
           <i-tabler name="circle-x"></i-tabler>
         </button>
-        <button class="btn btn-approve" type="button" [disabled]="!allReviewed || hasRejectedPhoto || !!rejectionNote.trim()" (click)="submitDecision('approved')">
-          <span>{{ 'd3.unitReview.accessView.approveBtn' | translate }}</span>
+        <button class="btn btn-approve" type="button" [disabled]="!allReviewed || hasRejectedPhoto || !!rejectionNote.trim() || isSubmitting" (click)="submitDecision('approved')">
+          <span>{{ (submittingDecision === 'approved' ? 'd3.unitReview.actions.saving' : 'd3.unitReview.accessView.approveBtn') | translate }}</span>
           <i-tabler name="circle-check"></i-tabler>
         </button>
       </footer>

@@ -36,6 +36,7 @@ export interface RideSafetyIncident {
   tripStatusAtReport: string | null;
   reportedAtUtc: string | null;
   lastPressedAtUtc: string | null;
+  /** 0 on a report the phone sent by itself (TAS-4113); 1 when an older relay sends none. */
   pressCount: number;
   latitude: number | null;
   longitude: number | null;
@@ -51,6 +52,50 @@ export interface RideSafetyIncident {
   alertsSent: number;
   nextAlertAtUtc: string | null;
   lastAlertError: string | null;
+  /**
+   * TAS-4113: the captain's phone detected a crash and sent the report itself (no press). The relay
+   * turns it false once the captain presses the button or ends the trip for an emergency.
+   */
+  isAutomatic: boolean;
+  /** The phone's last crash detection on this report, even one the captain pressed himself. */
+  crashDetectedAtUtc: string | null;
+  /** When the reporter (rider or, since TAS-4113, captain) said they are safe. The report stays open. */
+  reporterSaidSafeAtUtc: string | null;
+}
+
+/** TAS-4113: one photo of an accident record (read through trip-accidents/{id}/photos/{photoId}). */
+export interface RideTripAccidentPhoto {
+  photoId: string;
+  addedAtUtc: string | null;
+}
+
+/**
+ * TAS-4113: what a captain recorded after an accident (the accident guide): the photos and a note.
+ * detected = the phone detected the crash and the captain answered "we are fine" (false = the captain
+ * opened the guide himself). sosIncidentId = the captain's last SOS report on the trip (null = none).
+ */
+export interface RideTripAccident {
+  accidentId: string;
+  tripId: string;
+  driverUserId: string | null;
+  driverName: string | null;
+  tripStatusAtReport: string | null;
+  occurredAtUtc: string | null;
+  reportedAtUtc: string | null;
+  detected: boolean;
+  latitude: number | null;
+  longitude: number | null;
+  note: string | null;
+  sosIncidentId: string | null;
+  photos: RideTripAccidentPhoto[];
+}
+
+export interface RideTripAccidentsPage {
+  items: RideTripAccident[];
+  totalCount: number;
+  pageNumber: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 /** Counted over every report, whatever the filter. */
@@ -92,4 +137,6 @@ export interface RideSafetyDetail {
   outcomes: string[];
   /** The trip as the trips page reads it (TAS-3596); null when the relay sends none. */
   trip: RideTripDetail | null;
+  /** TAS-4113: the accident records of the same trip, newest first (empty when none). */
+  accidents: RideTripAccident[];
 }

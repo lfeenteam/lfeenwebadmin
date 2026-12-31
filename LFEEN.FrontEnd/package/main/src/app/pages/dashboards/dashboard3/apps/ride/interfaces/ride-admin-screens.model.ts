@@ -95,7 +95,16 @@ export interface RideFareSimulationInput {
   pickup: RideLatLng;
   dropoff: RideLatLng;
   categoryKey: string;
+  /**
+   * TAS-3994: up to 3 stops between pickup and drop-off, in the order the trip passes them. Sent as
+   * stop1… stop3 (lat + lng together), priced by the rider quote's own route and fare. Left out when none,
+   * so a trip without stops is the same request as before.
+   */
+  stops?: RideLatLng[];
 }
+
+/** TAS-3994: the API takes stop1… stop3 only (the rider app's own limit). */
+export const RIDE_SIM_MAX_STOPS = 3;
 
 /** The pricing, commission and fee rules in force now; nothing is saved (no quote, no trip). */
 export interface RideFareSimulation {

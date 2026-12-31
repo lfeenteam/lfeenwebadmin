@@ -31,8 +31,21 @@
         </div>
         <div class="rs-head-actions">
           <button type="button" class="rd-btn rd-btn-ghost rrt-view-text" (click)="toVersion()"><i-tabler name="eye" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.riderTerms.acc.viewText' | translate }}</button>
+          @if (d.isPublished) {
+            <button type="button" class="rd-btn rd-btn-ghost rdt-export-btn" (click)="exportCsv()"
+                    [disabled]="exporting() || !(data()?.totalCount)" [attr.aria-busy]="exporting()"
+                    [attr.title]="(filtered() ? 'd3.ride.riderTerms.acc.exportFilteredHint' : 'd3.ride.riderTerms.acc.exportHint') | translate">
+              @if (exporting()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+              @else { <i-tabler name="download" class="icon-16" aria-hidden="true"></i-tabler> }
+              {{ 'd3.ride.riderTerms.acc.export' | translate }}
+            </button>
+          }
         </div>
       </header>
+
+      @if (exportError(); as msg) {
+        <p class="rd-alert rdt-export-error" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ msg }}</p>
+      }
 
       @if (state() === 'previous') {
         <p class="rd-alert is-info rrt-previous-note"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.riderTerms.acc.previousNote' | translate: { v: currentVersion() } }}</p>
@@ -45,7 +58,7 @@
           <div class="rd-card rrt-acc-strip">
             <div>
               <span>{{ 'd3.ride.riderTerms.acc.accepted' | translate: { v: d.version } }}</span>
-              <strong class="rrt-acc-total" [attr.aria-label]="p.totalCount">{{ shownTotal() }}</strong>
+              <strong class="rrt-acc-total" [attr.aria-label]="topTotal()">{{ shownTotal() }}</strong>
             </div>
             <div>
               <span>{{ 'd3.ride.riderTerms.acc.publishedLabel' | translate }}</span>
@@ -62,7 +75,34 @@
           <div class="rs-card-head">
             <strong>{{ 'd3.ride.riderTerms.acc.who' | translate }}</strong>
             <span class="rs-count">{{ p.totalCount }}</span>
+            @if (d.isPublished) {
+              <div class="rdt-filters">
+                <div class="rdt-seg" role="group" [attr.aria-label]="'d3.ride.riderTerms.acc.platformFilter' | translate">
+                  <button type="button" class="rdt-seg-btn" [attr.aria-pressed]="!platformFilter()" (click)="setPlatform(null)">{{ 'd3.ride.riderTerms.acc.allPlatforms' | translate }}</button>
+                  @for (pf of platforms; track pf) {
+                    <button type="button" class="rdt-seg-btn" [attr.data-platform]="pf" [attr.aria-pressed]="platformFilter() === pf" (click)="setPlatform(pf)">
+                      @if (pf !== 'unknown') { <i-tabler [name]="platformIcon(pf)" class="icon-14" aria-hidden="true"></i-tabler> }
+                      {{ platformFilterLabel(pf) }}
+                    </button>
+                  }
+                </div>
+                <form class="rdt-search" role="search" (submit)="$event.preventDefault(); submitSearch()">
+                  <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
+                  <input type="search" name="q" [(ngModel)]="searchText" autocomplete="off" [maxlength]="searchMax"
+                         [placeholder]="'d3.ride.riderTerms.acc.searchPlaceholder' | translate"
+                         [attr.aria-label]="'d3.ride.riderTerms.acc.searchPlaceholder' | translate" />
+                  @if (search() || searchText) {
+                    <button type="button" class="rd-icon-btn rdt-search-clear" (click)="clearSearch()" [attr.aria-label]="'d3.ride.riderTerms.acc.clearSearch' | translate">
+                      <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+                    </button>
+                  }
+                </form>
+              </div>
+            }
           </div>
+          @if (filterError(); as msg) {
+            <p class="rd-alert rdt-filter-error" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ msg }}</p>
+          }
           @if (items().length) {
             <div class="rs-scroll">
               <table class="rs-table rdt-table">
@@ -126,6 +166,13 @@
                   }
                 </tbody>
               </table>
+            </div>
+          } @else if (filtered()) {
+            <div class="rs-empty rdt-no-match">
+              <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="search-off" class="icon-24"></i-tabler></span>
+              <strong>{{ 'd3.ride.riderTerms.acc.noMatch.title' | translate }}</strong>
+              <span>{{ 'd3.ride.riderTerms.acc.noMatch.text' | translate }}</span>
+              <button type="button" class="rd-btn rd-btn-ghost rdt-clear-filters" (click)="clearFilters()">{{ 'd3.ride.riderTerms.acc.clearFilters' | translate }}</button>
             </div>
           } @else {
             <div class="rs-empty rrt-acc-empty">

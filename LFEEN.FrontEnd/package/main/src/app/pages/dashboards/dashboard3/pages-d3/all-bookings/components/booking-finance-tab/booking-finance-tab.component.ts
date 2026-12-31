@@ -135,17 +135,20 @@ export class BookingFinanceTabComponent implements OnChanges {
     const sentEarlyCheckout = Math.max(0, item.earlyCheckoutReductionAmount ?? 0);
     let reduction = discount;
     let earlyCheckoutReduction = 0;
-    if (item.discountReason === EARLY_CHECKOUT_REASON) {
+    const separateSumCloses = sentEarlyCheckout > 0
+      && Math.abs(roundMoney(baseRent - discount + additionalFees - sentEarlyCheckout + otherAdjustments - totalRent)) < 0.01;
+    if (separateSumCloses) {
+      // Since REL-0925 (BUG-4648) the early checkout is sent on its own, next to the real discount:
+      // base − discount + fees − early checkout + other = total. Checked before discountReason, as
+      // the API now sends "EarlyCheckout" only as a flag that the amount exists, while discountAmount
+      // stays the real discount. Shown only when the sum closes this way, so an amount the total
+      // does not include is ignored.
+      earlyCheckoutReduction = sentEarlyCheckout;
+      reduction = roundMoney(discount + sentEarlyCheckout);
+    } else if (item.discountReason === EARLY_CHECKOUT_REASON) {
       // Before REL-0925 the early checkout was part of discountAmount, flagged by discountReason.
       // Capped at the reduction so the rest never goes negative.
       earlyCheckoutReduction = Math.min(discount, item.earlyCheckoutReductionAmount == null ? discount : sentEarlyCheckout);
-    } else if (sentEarlyCheckout > 0
-      && Math.abs(roundMoney(baseRent - discount + additionalFees - sentEarlyCheckout + otherAdjustments - totalRent)) < 0.01) {
-      // Since REL-0925 (BUG-4648) discountReason is always null and the early checkout is sent on
-      // its own, next to the real discount: base − discount + fees − early checkout + other = total.
-      // Shown only when the sum closes that way, so an amount the total does not include is ignored.
-      earlyCheckoutReduction = sentEarlyCheckout;
-      reduction = roundMoney(discount + sentEarlyCheckout);
     }
     return {
       nightlyRate: item.pricePerNight ?? 0,

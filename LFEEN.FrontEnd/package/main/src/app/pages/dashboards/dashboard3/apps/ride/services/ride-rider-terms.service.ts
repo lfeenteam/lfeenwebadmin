@@ -9,6 +9,7 @@ import {
 import {
   toRiderTermsAcceptancesPage, toRiderTermsDetail, toRiderTermsList,
 } from '../utils/ride-rider-terms-normalize';
+import { RideTermsAcceptancesFilter, RideTermsFile, termsFileName, withTermsFilter } from '../utils/ride-terms-filters';
 
 /** TAS-3815: what the rider terms pages need. */
 export abstract class RideRiderTermsApi {
@@ -18,7 +19,10 @@ export abstract class RideRiderTermsApi {
   abstract update(version: number, body: RideRiderTermsBody): Observable<RideRiderTermsDetail | null>;
   /** Makes the version required from every rider at once; the page confirms before calling. */
   abstract publish(version: number): Observable<RideRiderTermsDetail | null>;
-  abstract acceptances(version: number, pageNumber: number, pageSize: number): Observable<RideRiderTermsAcceptancesPage>;
+  /** TAS-4145: an empty filter (or none) sends only the page, as before. */
+  abstract acceptances(version: number, pageNumber: number, pageSize: number, filter?: RideTermsAcceptancesFilter): Observable<RideRiderTermsAcceptancesPage>;
+  /** TAS-4145: every acceptance matching the filter, as one CSV file (logged by the relay). */
+  abstract exportAcceptances(version: number, filter?: RideTermsAcceptancesFilter): Observable<RideTermsFile>;
 }
 
 /**
@@ -50,10 +54,19 @@ export class RideRiderTermsHttpService extends RideRiderTermsApi {
     return this.http.post<unknown>(`${this.base}/${version}/publish`, {}).pipe(map(toRiderTermsDetail));
   }
 
-  acceptances(version: number, pageNumber: number, pageSize: number): Observable<RideRiderTermsAcceptancesPage> {
-    const params = new HttpParams().set('pageNumber', String(pageNumber)).set('pageSize', String(pageSize));
+  acceptances(version: number, pageNumber: number, pageSize: number, filter?: RideTermsAcceptancesFilter): Observable<RideRiderTermsAcceptancesPage> {
+    const params = withTermsFilter(new HttpParams().set('pageNumber', String(pageNumber)).set('pageSize', String(pageSize)), filter);
     return this.http
       .get<unknown>(`${this.base}/${version}/acceptances`, { params })
       .pipe(map((raw) => toRiderTermsAcceptancesPage(raw, { pageNumber, pageSize })));
+  }
+
+  exportAcceptances(version: number, filter?: RideTermsAcceptancesFilter): Observable<RideTermsFile> {
+    return this.http
+      .get(`${this.base}/${version}/acceptances/export`, { params: withTermsFilter(new HttpParams(), filter), observe: 'response', responseType: 'blob' })
+      .pipe(map((res) => ({
+        blob: res.body ?? new Blob([]),
+        fileName: termsFileName(res.headers.get('Content-Disposition'), `rider-terms-v${version}-acceptances.csv`),
+      })));
   }
 }

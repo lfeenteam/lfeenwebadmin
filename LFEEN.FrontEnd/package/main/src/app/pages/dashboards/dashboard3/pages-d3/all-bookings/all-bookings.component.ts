@@ -591,7 +591,7 @@ export class AllBookingsComponent implements OnInit {
 
   readonly calStatusColor: Record<string, string> = {
     confirmed: 'var(--d3-green-500)', checked_in: 'var(--d3-blue-500)', awaiting_checkin: 'var(--d3-amber-500)', awaiting_checkout: 'var(--d3-amber-500)',
-    awaiting_previous_checkout: 'var(--d3-amber-500)',
+    awaiting_previous_checkout: 'var(--d3-amber-500)', awaiting_payment: 'var(--d3-amber-500)',
     completed: 'var(--d3-ink-500)', cancelled: 'var(--d3-red-500)', no_show: 'var(--d3-red-500)', blocked: 'var(--d3-red-500)',
     on_hold: 'var(--d3-purple-500)', awaiting_ack: 'var(--d3-purple-500)', pending: 'var(--d3-yellow-500)', unconfirmed: 'var(--d3-yellow-500)',
     expired: 'var(--d3-ink-500)', unknown: 'var(--d3-ink-500)',
@@ -828,7 +828,7 @@ export class AllBookingsComponent implements OnInit {
     // Same colours as the .status-badge dots in the table.
     const colors: Partial<Record<BookingApiStatus, string>> = {
       Confirmed: 'var(--d3-green-500)', CheckedIn: 'var(--d3-blue-500)', AwaitingCheckIn: 'var(--d3-amber-500)', AwaitingCheckOut: 'var(--d3-amber-500)',
-      AwaitingPreviousGuestCheckOut: 'var(--d3-amber-500)',
+      AwaitingPreviousGuestCheckOut: 'var(--d3-amber-500)', AwaitingPayment: 'var(--d3-amber-500)',
       Completed: 'var(--d3-ink-500)', Cancelled: 'var(--d3-red-500)', NoShow: 'var(--d3-red-500)', Blocked: 'var(--d3-red-500)',
       OnHold: 'var(--d3-purple-500)', AwaitingCustomerAcknowledgement: 'var(--d3-purple-500)', Pending: 'var(--d3-yellow-500)', Unconfirmed: 'var(--d3-yellow-500)',
       Expired: 'var(--d3-ink-500)', Unknown: 'var(--d3-ink-500)',

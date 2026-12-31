@@ -6,6 +6,7 @@ import { map, mergeMap } from 'rxjs/operators';
 import { environment } from '../../../../../../../environments/environment';
 import {
   RIDE_SAFETY_OUTCOMES, RIDE_SAFETY_RULES, RideSafetyDetail, RideSafetyEvent, RideSafetyFilter, RideSafetyIncident, RideSafetyPage,
+  RideTripAccident,
 } from '../interfaces/ride-safety.model';
 import { RideTripDetail } from '../interfaces/ride-trips.model';
 import { toSafetyDetail, toSafetyPage } from '../utils/ride-safety-normalize';
@@ -89,6 +90,8 @@ interface LocalRecord {
   resolutionNote: string | null;
   rider: string;
   driver: string;
+  /** TAS-4113: the trip's accident records. */
+  accidents?: RideTripAccident[];
 }
 
 function incident(p: Partial<RideSafetyIncident> & Pick<RideSafetyIncident, 'incidentId' | 'tripId' | 'reporterRole' | 'reporterName'>): RideSafetyIncident {
@@ -97,6 +100,7 @@ function incident(p: Partial<RideSafetyIncident> & Pick<RideSafetyIncident, 'inc
     latitude: 24.7743, longitude: 46.6386, accuracyMeters: 12, locationRecordedAtUtc: ago(3), locationSource: 'reporter',
     acknowledgedAtUtc: null, acknowledgedBy: null, resolvedAtUtc: null, resolvedBy: null, outcome: null,
     alertsSent: 1, nextAlertAtUtc: new Date(Date.now() + 90_000).toISOString(), lastAlertError: null,
+    isAutomatic: false, crashDetectedAtUtc: null, reporterSaidSafeAtUtc: null,
     ...p,
   };
 }
@@ -120,18 +124,31 @@ export class RideSafetyLocalService extends RideSafetyApi {
       resolutionNote: null, rider: 'أحمد العتيبي', driver: 'خالد الشهري',
     },
     {
+      // TAS-4113: the phone detected a crash and the captain did not answer within 60 s, so the report
+      // came by itself (no press). He then said he is safe; the report stays open for the team.
       incident: incident({
         incidentId: '7f1c9a33-2d6e-4b7f-8c22-3b0a7d2f1e02', tripId: '21a07b11-3e2f-4a5b-9c8d-1f2e3d4c5b6a',
-        reporterRole: 'driver', reporterName: 'فهد الدوسري', tripStatusAtReport: 'arrived', reportedAtUtc: ago(1.5), lastPressedAtUtc: ago(1.5),
+        reporterRole: 'driver', reporterName: 'فهد الدوسري', tripStatusAtReport: 'in_progress', reportedAtUtc: ago(1.5), lastPressedAtUtc: null,
+        pressCount: 0, isAutomatic: true, crashDetectedAtUtc: ago(2.5), reporterSaidSafeAtUtc: ago(0.6),
         locationSource: 'driver_last_point', accuracyMeters: null, lastAlertError: 'WEBHOOK_NOT_SET',
         nextAlertAtUtc: new Date(Date.now() + 20_000).toISOString(),
       }),
       events: [
-        { kind: 'reported', actor: 'driver', note: null, occurredAtUtc: ago(1.5) },
+        { kind: 'crash_detected', actor: 'system', note: null, occurredAtUtc: ago(2.5) },
+        { kind: 'reported', actor: 'system', note: null, occurredAtUtc: ago(1.5) },
         { kind: 'alert_failed', actor: 'system', note: null, occurredAtUtc: ago(1.4) },
-        { kind: 'trip_ended_by_driver', actor: 'driver', note: 'rider_threat', occurredAtUtc: ago(1) },
+        { kind: 'reporter_safe', actor: 'driver', note: null, occurredAtUtc: ago(0.6) },
       ],
       resolutionNote: null, rider: 'عبدالله الغامدي', driver: 'فهد الدوسري',
+      accidents: [
+        {
+          accidentId: 'a91c4d2e-7b3f-4e1a-9c5d-6f7a8b9c0d11', tripId: '21a07b11-3e2f-4a5b-9c8d-1f2e3d4c5b6a',
+          driverUserId: 'd2', driverName: 'فهد الدوسري', tripStatusAtReport: 'in_progress',
+          occurredAtUtc: ago(2.5), reportedAtUtc: ago(0.5), detected: true, latitude: 24.7743, longitude: 46.6386,
+          note: 'اصطدام خفيف من الخلف عند الإشارة، ولا توجد إصابات.', sosIncidentId: '7f1c9a33-2d6e-4b7f-8c22-3b0a7d2f1e02',
+          photos: [{ photoId: 'p1', addedAtUtc: ago(0.55) }, { photoId: 'p2', addedAtUtc: ago(0.52) }],
+        },
+      ],
     },
     {
       incident: incident({
@@ -258,6 +275,7 @@ export class RideSafetyLocalService extends RideSafetyApi {
       events: r.events,
       outcomes: [...RIDE_SAFETY_OUTCOMES],
       trip,
+      accidents: r.accidents ?? [],
     };
   }
 

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
 import { CoreService } from 'src/app/services/core.service';
@@ -218,6 +219,116 @@ describe('AdminNotificationsStore: show older after delete (BUG-3707)', () => {
 
       expect(ids(store.items())).toEqual(ids(api.rows));
     });
+  });
+});
+
+/** BUG-5327: a double click on "delete" sends one DELETE, and a late 404 can't lower the totals twice. */
+describe('AdminNotificationsStore: delete in flight (BUG-5327)', () => {
+  let store: AdminNotificationsStore;
+  let api: FakeNotificationsApi;
+
+  beforeEach(() => {
+    api = new FakeNotificationsApi();
+    api.rows = Array.from({ length: 21 }, (_, i) => notification(i + 1, i % 2 === 0 ? COMPLAINT : ALERT));
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AdminNotificationsService, useValue: api },
+        { provide: LoginService, useValue: { loggingOut$: new Subject<void>(), getToken: () => '' } },
+        {
+          provide: CoreService,
+          useValue: { getLanguage: () => 'ar', getOptionsSignal: () => signal({ language: 'ar' }) },
+        },
+        { provide: ToastrService, useValue: { info: jasmine.createSpy('info') } },
+      ],
+    });
+    store = TestBed.inject(AdminNotificationsStore);
+    store.refresh();
+  });
+
+  /** Holds every DELETE open until the test answers it, like a slow server. */
+  const slowDelete = () => {
+    const pending: Subject<{ success: boolean; message: string }>[] = [];
+    spyOn(api, 'delete').and.callFake(() => {
+      const reply = new Subject<{ success: boolean; message: string }>();
+      pending.push(reply);
+      return reply.asObservable();
+    });
+    return pending;
+  };
+  const succeed = (reply: Subject<{ success: boolean; message: string }>) => {
+    reply.next({ success: true, message: '' });
+    reply.complete();
+  };
+
+  it('two clicks while the first DELETE runs → one request, id locked until it answers', async () => {
+    const pending = slowDelete();
+    const first = store.delete('n1');
+    const second = store.delete('n1');
+
+    expect(api.delete).toHaveBeenCalledTimes(1);
+    expect(store.deletingIds().has('n1')).toBeTrue();
+    await expectAsync(second).toBeResolvedTo(true); // ignored, so no error toast
+
+    succeed(pending[0]);
+    await expectAsync(first).toBeResolvedTo(true);
+    expect(store.deletingIds().has('n1')).toBeFalse();
+    expect(ids(store.items())).not.toContain('n1');
+  });
+
+  it('a 500 → one failure, the item stays and can be deleted again', async () => {
+    const pending = slowDelete();
+    const first = store.delete('n1');
+    void store.delete('n1');
+    pending[0].error(new HttpErrorResponse({ status: 500 }));
+
+    await expectAsync(first).toBeResolvedTo(false);
+    expect(api.delete).toHaveBeenCalledTimes(1);
+    expect(store.deletingIds().has('n1')).toBeFalse();
+    expect(ids(store.items())).toContain('n1');
+
+    void store.delete('n1');
+    expect(api.delete).toHaveBeenCalledTimes(2); // retry is allowed after the failure
+  });
+
+  it('only that item is locked; another notification deletes in parallel', () => {
+    slowDelete();
+    void store.delete('n1');
+    void store.delete('n2');
+
+    expect(api.delete).toHaveBeenCalledTimes(2);
+    expect(store.deletingIds().has('n1')).toBeTrue();
+    expect(store.deletingIds().has('n2')).toBeTrue();
+  });
+
+  it('a late 404 for an id already dropped → totals stay, "show older" still loads the last item', async () => {
+    await store.delete('n1'); // 21 → 20 on the server, 19 shown, total 20
+    expect(store.hasMore()).toBeTrue();
+
+    spyOn(api, 'delete').and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    await expectAsync(store.delete('n1')).toBeResolvedTo(true);
+
+    expect(store.hasMore()).toBeTrue();
+    store.loadMore();
+    expect(ids(store.items())).toEqual(ids(api.rows));
+    expect(store.items().length).toBe(20);
+  });
+
+  it('a late 404 does not lower the category tab total either', async () => {
+    api.rows = Array.from({ length: 41 }, (_, i) => notification(i + 1, i % 2 === 0 ? COMPLAINT : ALERT));
+    store.refresh();
+    store.setCategoryTypes([COMPLAINT]); // 21 complaints: 20 on page 1, one older
+    const id = store.categoryItems()[0].id;
+    await store.delete(id);
+    expect(store.categoryItems().length).toBe(19);
+    expect(store.categoryHasMore()).toBeTrue();
+
+    spyOn(api, 'delete').and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    await store.delete(id);
+
+    expect(store.categoryHasMore()).toBeTrue();
+    store.loadMoreCategory();
+    expect(ids(store.categoryItems())).toEqual(ids(api.rows.filter(n => n.type === COMPLAINT)));
+    expect(store.categoryItems().length).toBe(20);
   });
 });
 

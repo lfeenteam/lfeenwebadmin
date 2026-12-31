@@ -82,6 +82,18 @@ const LATE_MS = 24 * 3600 * 1000;
 /** A renewal row names the nearest expiry (when the sent document is unknown) only within this many days. */
 const NEAR_EXPIRY_DAYS = 60;
 
+/**
+ * TAS-4157: whole days from today (the viewer's calendar day) to a yyyy-MM-dd date: 0 today,
+ * negative once past; null when there is no readable date.
+ */
+export function daysUntil(date: string | null, now: Date = new Date()): number | null {
+  const m = date ? /^(\d{4})-(\d{2})-(\d{2})/.exec(date) : null;
+  if (!m) return null;
+  const target = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target - today) / 86400000);
+}
+
 /** TAS-4157: a request row's wait — since sent / sent back / started, or (unknown) the last update. */
 export interface RideRequestWait {
   kind: 'waiting' | 'returned' | 'started' | 'updated';
@@ -441,12 +453,15 @@ export class RideDriversComponent implements OnInit {
       case 'renewal_pending': {
         const doc = r.renewalDocType ?? null;
         const title = doc ? t('renewalOf', { doc: this.docName(doc) }) : t('renewal');
-        // The nearest expiry describes the sent document only when it is that one (or unknown).
+        // The sent document's current copy, when the backend says when it expires (exact).
+        const currentDays = doc ? daysUntil(r.renewalCurrentExpiresOn ?? null) : null;
+        // Otherwise the nearest expiry describes the sent document only when it is that one (or unknown).
         const sameDoc = !doc || doc === r.nearestExpiryDocType;
-        const days = sameDoc ? r.nearestExpiresInDays : null;
-        // Without the sent document, a far expiry ("in 4,369 days") says nothing: only the near ones.
-        if (days === null || !r.nearestExpiryDocType || (!doc && days > NEAR_EXPIRY_DAYS)) return { icon: 'file-certificate', title, detail: null };
-        const docName = this.docName(r.nearestExpiryDocType);
+        const days = currentDays ?? (sameDoc ? r.nearestExpiresInDays : null);
+        const expiryDoc = currentDays !== null ? doc : r.nearestExpiryDocType;
+        // A far expiry ("in 4,368 days") says nothing to the reviewer: only the near or past ones.
+        if (days === null || !expiryDoc || days > NEAR_EXPIRY_DAYS) return { icon: 'file-certificate', title, detail: null };
+        const docName = this.docName(expiryDoc);
         const detail = days < 0
           ? translatePlural(this.translate, doc ? 'd3.ride.drivers.queue.expiredAgo' : 'd3.ride.drivers.queue.nearestExpiredAgo', -days, { doc: docName })
           : days === 0
@@ -456,8 +471,10 @@ export class RideDriversComponent implements OnInit {
       }
       case 'vehicle_change_pending': {
         const nv = r.newVehicle ?? null;
-        const title = nv?.kind === 'replace' ? t('carReplace') : nv?.kind === 'edit' ? t('carEdit') : t('carRequest');
-        return { icon: 'car', title, detail: null, fromCar: r.vehicleLabel, toCar: nv?.label ?? null };
+        const title = nv?.kind === 'replace' ? t('carReplace') : nv?.kind === 'edit' ? t('carEdit') : nv?.kind === 'add' ? t('carAdd') : t('carRequest');
+        const toCar = [nv?.label, nv?.plateNumber].filter(Boolean).join(' · ') || null;
+        // Adding a car keeps the current one: show only the new car, no "old → new" arrow.
+        return { icon: 'car', title, detail: null, fromCar: nv?.kind === 'add' ? null : r.vehicleLabel, toCar };
       }
       case 'onboarding':
         return { icon: 'user-plus', title: t('onboarding'), pct: r.documentsPercent, detail: r.documentsPercent === null ? null : t('docsPct', { n: r.documentsPercent }) };

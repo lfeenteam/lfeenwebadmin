@@ -37,6 +37,9 @@
             <h2 class="rsd-title">{{ 'd3.ride.safety.detail.title' | translate }} <span class="rsd-ltr">{{ ref() }}</span></h2>
             <span class="rs-status" [class]="'is-' + i.statusKey">{{ text('status', i.statusKey) }}</span>
             <span class="rd-pill is-plain">{{ text('role', i.reporterRole) }}</span>
+            @if (i.isAutomatic) {
+              <span class="rsd-auto"><i-tabler name="device-mobile" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.safety.automatic' | translate }}</span>
+            }
             @if (refreshing()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
             @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.safety.localData' | translate }}</span> }
           </div>
@@ -44,7 +47,7 @@
             {{ 'd3.ride.safety.detail.reportedAt' | translate: { day: time(i.reportedAtUtc).day, time: time(i.reportedAtUtc).time } }}
             · {{ 'd3.ride.safety.detail.tripRef' | translate: { id: tripRef() } }}
             @if (i.tripStatusAtReport) { ({{ 'd3.ride.safety.atReport' | translate: { status: tripStatus(i.tripStatusAtReport) } }}) }
-            · {{ 'd3.ride.safety.detail.presses' | appPlural: i.pressCount }}
+            · @if (i.pressCount === 0) { {{ 'd3.ride.safety.detail.noPress' | translate }} } @else { {{ 'd3.ride.safety.detail.presses' | appPlural: i.pressCount }} }
           </p>
         </div>
 
@@ -91,6 +94,14 @@
           }
         </div>
       </header>
+
+      @if (i.isAutomatic) {
+        <!-- TAS-4113: why this report came with nobody pressing the button. -->
+        <div class="rsd-auto-note" role="note">
+          <span class="rsd-auto-icon" aria-hidden="true"><i-tabler name="device-mobile" class="icon-18"></i-tabler></span>
+          <span><strong>{{ 'd3.ride.safety.detail.automatic.title' | translate }}</strong>{{ 'd3.ride.safety.detail.automatic.text' | translate }}</span>
+        </div>
+      }
 
       <div class="rsd-grid">
         <div class="rsd-main">
@@ -173,7 +184,18 @@
             <h3 id="rsd-facts" class="rd-card-title">{{ 'd3.ride.safety.detail.facts' | translate }}</h3>
             <dl class="rsd-kv">
               <div><dt>{{ 'd3.ride.safety.detail.reporter' | translate }}</dt><dd>{{ i.reporterName || '—' }} · {{ text('role', i.reporterRole) }}</dd></div>
-              <div><dt>{{ 'd3.ride.safety.detail.lastPress' | translate }}</dt><dd>{{ time(i.lastPressedAtUtc || i.reportedAtUtc).time }}</dd></div>
+              @if (i.isAutomatic) {
+                <div><dt>{{ 'd3.ride.safety.detail.sentBy' | translate }}</dt><dd>{{ 'd3.ride.safety.automatic' | translate }}</dd></div>
+              }
+              @if (i.pressCount > 0) {
+                <div><dt>{{ 'd3.ride.safety.detail.lastPress' | translate }}</dt><dd>{{ time(i.lastPressedAtUtc || i.reportedAtUtc).time }}</dd></div>
+              }
+              @if (i.crashDetectedAtUtc) {
+                <div><dt>{{ 'd3.ride.safety.detail.crashDetectedAt' | translate }}</dt><dd [attr.title]="time(i.crashDetectedAtUtc).full">{{ time(i.crashDetectedAtUtc).time }}</dd></div>
+              }
+              @if (i.reporterSaidSafeAtUtc) {
+                <div><dt>{{ 'd3.ride.safety.detail.saidSafeAt' | translate }}</dt><dd [attr.title]="time(i.reporterSaidSafeAtUtc).full">{{ time(i.reporterSaidSafeAtUtc).time }}</dd></div>
+              }
               <div><dt>{{ 'd3.ride.safety.detail.alertsSent' | translate }}</dt><dd>{{ i.alertsSent }}</dd></div>
               <div><dt>{{ 'd3.ride.safety.detail.nextAlert' | translate }}</dt><dd>{{ nextAlert() }}</dd></div>
               @if (i.statusKey !== 'open' && i.acknowledgedAtUtc) {
@@ -194,6 +216,11 @@
             }
           </section>
 
+          <!-- TAS-4113: what the captain recorded after the accident (hidden when nothing) -->
+          @if (d.accidents.length) {
+            <app-ride-trip-accidents [accidents]="d.accidents" [currentIncidentId]="i.incidentId"></app-ride-trip-accidents>
+          }
+
           <!-- The trip -->
           <section class="rd-card rsd-card" aria-labelledby="rsd-trip">
             <div class="rsd-card-head">
@@ -201,11 +228,20 @@
               @if (d.trip; as t) { <span class="rt-badge" [class]="tripTone(t.trip.statusKey)">{{ tripStatus(t.trip.statusKey, t.trip.statusText) }}</span> }
             </div>
             @if (d.trip; as t) {
+              @if (t.passenger) {
+                <p class="rd-alert rsd-other-alert" role="note"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.passenger.sosAlert' | translate }}</p>
+              }
               <div class="rsd-person">
                 <span class="rsd-avatar" aria-hidden="true">{{ initials(t.rider?.name) }}</span>
-                <span class="rsd-person-text"><span class="rd-muted">{{ 'd3.ride.safety.detail.rider' | translate }}</span><strong>{{ t.rider?.name || '—' }}</strong></span>
+                <span class="rsd-person-text"><span class="rd-muted">{{ (t.passenger ? 'd3.ride.trips.passenger.bookedBy' : 'd3.ride.safety.detail.rider') | translate }}</span><strong>{{ t.rider?.name || '—' }}</strong></span>
                 @if (i.reporterRole === 'rider') { <span class="rsd-tag">{{ 'd3.ride.safety.detail.reporterTag' | translate }}</span> }
               </div>
+              @if (t.passenger; as p) {
+                <app-ride-trip-passenger [tripId]="t.trip.tripId || i.tripId" [passenger]="p" [canReveal]="canManageTrips()"></app-ride-trip-passenger>
+                @if (i.reporterRole === 'rider') {
+                  <p class="rd-alert is-info rsd-other-where"><i-tabler name="map-pin" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.passenger.sosLocation' | translate }}</p>
+                }
+              }
               <div class="rsd-person">
                 <span class="rsd-avatar is-dark" aria-hidden="true">{{ initials(t.driver?.name) }}</span>
                 <span class="rsd-person-text">

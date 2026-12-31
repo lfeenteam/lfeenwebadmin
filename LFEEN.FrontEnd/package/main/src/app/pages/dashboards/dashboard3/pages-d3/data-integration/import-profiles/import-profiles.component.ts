@@ -15,7 +15,7 @@ import { CoreService } from 'src/app/services/core.service';
 import { languageSwitches } from '../../../utils/language-switch.util';
 import {
   ImportProfile, ImportProfilePage, PROFILE_KINDS, PROFILE_SCOPE_FILTERS, ProfileAccountLabel, ProfileScopeFilter,
-  profileAccountLabel,
+  lastPageIfBeyond, pageFromQuery, profileAccountLabel,
 } from '../data-integration.model';
 import { diDate, diNumber } from '../data-integration-format';
 
@@ -63,7 +63,7 @@ export class ImportProfilesComponent implements OnInit {
       this.scope = s && this.scopes.includes(s) ? s : 'all';
       const k = q.get('kind');
       this.kind = k && (this.kinds as readonly string[]).includes(k) ? k : null;
-      this.pageNumber = Math.max(1, Number(q.get('page')) || 1);
+      this.pageNumber = pageFromQuery(q.get('page'));
       this.load();
     });
     // TAS-4095: accountName and the field names come in the request's language — read them again on a switch.
@@ -85,6 +85,12 @@ export class ImportProfilesComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: page => {
+          // An address past the last page (BUG-5322): step back to it instead of «no saved mapping»; loading stays on.
+          const last = lastPageIfBeyond(page, this.pageNumber);
+          if (last !== null) {
+            this.navigate({ page: last > 1 ? last : null }, true);
+            return;
+          }
           this.page = page;
           this.loading = false;
         },
@@ -110,8 +116,8 @@ export class ImportProfilesComponent implements OnInit {
     this.navigate({ page: n > 1 ? n : null });
   }
 
-  private navigate(queryParams: Record<string, string | number | null>): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge' });
+  private navigate(queryParams: Record<string, string | number | null>, replaceUrl = false): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl });
   }
 
   open(p: ImportProfile): void {

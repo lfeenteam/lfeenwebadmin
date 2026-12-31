@@ -78,6 +78,19 @@ describe('Ride trips normalize (TAS-3596)', () => {
     // Only `true` allows the emergency end.
     expect(toTripDetail({ canEndForEmergency: 'yes' }, 'x').canEndForEmergency).toBeFalse();
   });
+
+  it('BUG-5252: reads the relay\'s reason words when sent, and adds nothing when not', () => {
+    const withText = toTripDetail({
+      endReason: 'rider_unreachable', endReasonText: 'تعذّر التواصل مع الراكب',
+      events: [{ to: 'cancelled', reason: 'rider_unreachable', reasonText: 'تعذّر التواصل مع الراكب' }],
+    }, 't');
+    expect(withText.endReason).toBe('rider_unreachable');
+    expect(withText.endReasonText).toBe('تعذّر التواصل مع الراكب');
+    expect(withText.events[0].reasonText).toBe('تعذّر التواصل مع الراكب');
+    const without = toTripDetail({ endReason: 'changed_mind', events: [{ to: 'cancelled', reason: 'changed_mind' }] }, 't');
+    expect('endReasonText' in without).toBeFalse();
+    expect('reasonText' in without.events[0]).toBeFalse();
+  });
 });
 
 describe('Ride pricing normalize (TAS-3596)', () => {

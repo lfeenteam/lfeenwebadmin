@@ -6,7 +6,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, catchError, of, switchMap, tap } from 'rxjs';
 import { BookingDetailApiItem, BookingStatus, BookingStayOccasion } from '../../interfaces/booking.model';
-import { BookingService } from '../../services/booking.service';
+import { BookingService, bookingStatusLabelKey, unmappedStatusLabel } from '../../services/booking.service';
 import { BookingFinanceTabComponent } from '../booking-finance-tab/booking-finance-tab.component';
 import { BookingServicesTabComponent } from '../booking-services-tab/booking-services-tab.component';
 import { BookingLogTabComponent } from '../booking-log-tab/booking-log-tab.component';
@@ -22,6 +22,8 @@ type BookingDetailTab =   'details' | 'finance' |  'log' | 'services'  ;
 interface BookingDetailView {
   number: string;
   status: BookingStatus;
+  /** The server's label when its status key is one this build doesn't know yet; null otherwise. */
+  serverStatusLabel: string | null;
   guest: {
     initials: string;
     colorIndex: number;
@@ -207,24 +209,12 @@ export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
   }
 
   statusLabel(status: BookingStatus): string {
-    const map: Record<BookingStatus, string> = {
-      blocked:           'd3.bookings.status.blocked',
-      cancelled:         'd3.bookings.status.cancelled',
-      expired:           'd3.bookings.status.expired',
-      no_show:           'd3.bookings.status.noShow',
-      completed:         'd3.bookings.status.completed',
-      awaiting_checkout: 'd3.bookings.status.awaitingCheckout',
-      awaiting_previous_checkout: 'd3.bookings.status.awaitingPreviousCheckout',
-      checked_in:       'd3.bookings.status.checkedIn',
-      awaiting_checkin:  'd3.bookings.status.awaitingCheckin',
-      awaiting_ack:      'd3.bookings.status.awaitingAck',
-      confirmed:         'd3.bookings.status.confirmed',
-      pending:           'd3.bookings.status.pending',
-      on_hold:           'd3.bookings.status.onHold',
-      unconfirmed:       'd3.bookings.status.unconfirmed',
-      unknown:           'd3.bookings.status.unknown',
-    };
-    return this.translate.instant(map[status]);
+    return this.translate.instant(bookingStatusLabelKey(status));
+  }
+
+  /** The badge text: the server's label for a key we don't know yet (BUG-5321), else ours. */
+  statusText(detail: BookingDetailView): string {
+    return detail.serverStatusLabel ?? this.statusLabel(detail.status);
   }
 
   private fetchBookingDetail(bookingId: string): void {
@@ -241,12 +231,14 @@ export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
     const companions: string[] = (item.companions ?? [])
       .map(c => c.name?.trim())
       .filter((name): name is string => !!name);
-    const status = this.bookingService.mapStatus(item.displayStatusKey);
+    const status = this.bookingService.resolveStatus(item.displayStatusKey, item.displayStatus);
 
     return {
       // Bare number: the template adds the "#" and the copy button copies it as is.
       number: item.bookingNumber?.toString().trim() ?? '',
       status,
+      serverStatusLabel: unmappedStatusLabel(
+        this.bookingService.mapStatus(item.displayStatusKey), item.displayStatusKey, item.displayStatusLabel),
       hold: this.mapHold(item, status),
       guest: {
         initials: this.bookingService.getInitials(item.customerName),
@@ -285,10 +277,11 @@ export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
 
   /**
    * Why an OnHold booking is still alive (BUG-4181): kept by a payment being settled, or the time
-   * it expires. Other statuses, or an older API with neither field, show nothing.
+   * it expires. AwaitingPayment is an OnHold booking too (BUG-5321). Other statuses, or an
+   * older API with neither field, show nothing.
    */
   private mapHold(item: BookingDetailApiItem, status: BookingStatus): BookingDetailView['hold'] {
-    if (status !== 'on_hold') return null;
+    if (status !== 'on_hold' && status !== 'awaiting_payment') return null;
     const keptByPayment = item.holdKeptByPayment === true;
     const expiresAt = this.formatDateParts(item.holdExpiresAtUtc ?? null);
     if (!keptByPayment && !expiresAt) return null;

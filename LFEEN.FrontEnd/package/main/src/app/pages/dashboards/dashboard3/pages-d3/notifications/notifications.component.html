@@ -89,6 +89,8 @@
                 class="delete-btn"
                 type="button"
                 [attr.aria-label]="item.title ? ('d3.notifications.deleteAria' | translate: { name: item.title }) : ('d3.notifications.delete' | translate)"
+                [disabled]="store.deletingIds().has(item.id)"
+                [attr.aria-busy]="store.deletingIds().has(item.id) || null"
                 (click)="remove(item, $event)">
                 <i-tabler name="trash" class="icon-16"></i-tabler>
               </button>

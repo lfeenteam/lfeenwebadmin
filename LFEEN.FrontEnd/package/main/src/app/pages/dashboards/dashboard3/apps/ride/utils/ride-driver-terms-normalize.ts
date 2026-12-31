@@ -1,5 +1,6 @@
 import {
-  RideDriverTermsAcceptance, RideDriverTermsAcceptancesPage, RideDriverTermsDetail, RideDriverTermsSummary,
+  RideDriverTermsAcceptance, RideDriverTermsAcceptancesPage, RideDriverTermsDetail, RideDriverTermsPending, RideDriverTermsPendingPage,
+  RideDriverTermsSummary,
 } from '../interfaces/ride-driver-terms.model';
 
 /**
@@ -90,5 +91,32 @@ export function toDriverTermsAcceptancesPage(raw: unknown, q: { pageNumber: numb
     totalPages: Math.max(1, num(r['totalPages']) ?? Math.ceil(totalCount / pageSize)),
     approvedDriversCount: count(r['approvedDriversCount']),
     notAcceptedCount: count(r['notAcceptedCount']),
+  };
+}
+
+/** TAS-4145: one captain who hasn't accepted; a row without a driverId is dropped. */
+export function toDriverTermsPending(raw: unknown): RideDriverTermsPending | null {
+  const r = obj(raw);
+  const driverId = str(r?.['driverId']);
+  if (!r || !driverId) return null;
+  return {
+    driverId,
+    userId: str(r['userId']),
+    driverName: str(r['driverName']),
+    phone: str(r['phone']) ?? str(r['mobile']),
+  };
+}
+
+export function toDriverTermsPendingPage(raw: unknown, q: { pageNumber: number; pageSize: number }): RideDriverTermsPendingPage {
+  const r = unwrap(raw, 'items') ?? {};
+  const items = arr(r['items']).map(toDriverTermsPending).filter((x): x is RideDriverTermsPending => !!x);
+  const pageSize = Math.max(1, num(r['pageSize']) ?? q.pageSize);
+  const totalCount = Math.max(0, num(r['totalCount']) ?? items.length);
+  return {
+    items,
+    totalCount,
+    pageNumber: Math.max(1, num(r['pageNumber']) ?? q.pageNumber),
+    pageSize,
+    totalPages: Math.max(1, num(r['totalPages']) ?? Math.ceil(totalCount / pageSize)),
   };
 }

@@ -1,6 +1,6 @@
 <section class="rs" [attr.aria-busy]="status() === 'loading'">
   <div class="rs-inner">
-    @if (status() === 'loading' && !data()) {
+    @if (status() === 'loading' && !detail()) {
       <div class="rs-skeleton" aria-hidden="true">
         <span class="rd-skel rs-skel-card"></span>
         <span class="rd-skel rs-skel-table"></span>
@@ -34,8 +34,21 @@
         </div>
         <div class="rs-head-actions">
           <button type="button" class="rd-btn rd-btn-ghost" (click)="toVersion()"><i-tabler name="eye" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.acc.viewText' | translate }}</button>
+          @if (d.isPublished) {
+            <button type="button" class="rd-btn rd-btn-ghost rdt-export-btn" (click)="exportCsv()"
+                    [disabled]="exporting() || !listTotal()" [attr.aria-busy]="exporting()"
+                    [attr.title]="(tab() === 'pending' ? 'd3.ride.driverTerms.acc.exportPendingHint' : filtered() ? 'd3.ride.driverTerms.acc.exportFilteredHint' : 'd3.ride.driverTerms.acc.exportHint') | translate">
+              @if (exporting()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+              @else { <i-tabler name="download" class="icon-16" aria-hidden="true"></i-tabler> }
+              {{ 'd3.ride.driverTerms.acc.export' | translate }}
+            </button>
+          }
         </div>
       </header>
+
+      @if (exportError(); as msg) {
+        <p class="rd-alert rdt-export-error" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ msg }}</p>
+      }
 
       @if (state() === 'previous') {
         <p class="rd-alert is-info rdt-previous-note"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.acc.previousNote' | translate: { v: currentVersion() } }}</p>
@@ -43,36 +56,136 @@
         <p class="rd-alert is-info"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.acc.draftNote' | translate }}</p>
       }
 
-      @if (data(); as p) {
+      @if (listReady() || pageLoading()) {
         @if (d.isPublished) {
+          @if (topStats(); as s) {
           <div class="rd-card rdt-sum">
             <span class="rdt-ring is-big" [style.--p]="shown(acceptedPercent())" [attr.aria-label]="'d3.ride.driverTerms.acc.percentLabel' | translate: { p: acceptedPercent() }"><b>{{ shown(acceptedPercent()) }}%</b></span>
             <div class="rdt-figs">
               <div class="rdt-fig is-warn rdt-fig-pending">
                 <span>{{ 'd3.ride.driverTerms.acc.pending' | translate }}</span>
-                <b class="rdt-count" [attr.aria-label]="p.notAcceptedCount">{{ shown(p.notAcceptedCount) }}</b>
-                <small>{{ (state() === 'current' ? 'd3.ride.driverTerms.acc.pendingHint' : 'd3.ride.driverTerms.acc.pendingHintOld') | appPlural: p.approvedDriversCount }}</small>
+                <b class="rdt-count" [attr.aria-label]="s.notAcceptedCount">{{ shown(s.notAcceptedCount) }}</b>
+                <small>{{ (state() === 'current' ? 'd3.ride.driverTerms.acc.pendingHint' : 'd3.ride.driverTerms.acc.pendingHintOld') | appPlural: s.approvedDriversCount }}</small>
               </div>
               <div class="rdt-fig is-ok">
                 <span>{{ 'd3.ride.driverTerms.acc.accepted' | translate }}</span>
-                <b class="rdt-count" [attr.aria-label]="p.totalCount">{{ shown(p.totalCount) }}</b>
+                <b class="rdt-count" [attr.aria-label]="s.totalCount">{{ shown(s.totalCount) }}</b>
                 <small>{{ 'd3.ride.driverTerms.acc.acceptedHint' | translate }}</small>
               </div>
               <div class="rdt-fig">
                 <span>{{ 'd3.ride.driverTerms.acc.approved' | translate }}</span>
-                <b class="rdt-count" [attr.aria-label]="p.approvedDriversCount">{{ shown(p.approvedDriversCount) }}</b>
+                <b class="rdt-count" [attr.aria-label]="s.approvedDriversCount">{{ shown(s.approvedDriversCount) }}</b>
                 <small>{{ 'd3.ride.driverTerms.acc.approvedHint' | translate }}</small>
               </div>
             </div>
           </div>
+          }
         }
 
         <section class="rd-card rs-card">
           <div class="rs-card-head">
-            <strong>{{ 'd3.ride.driverTerms.acc.who' | translate }}</strong>
-            <span class="rs-count">{{ p.totalCount }}</span>
+            @if (d.isPublished) {
+              <div class="rs-tabs rdt-tabs" role="tablist" [attr.aria-label]="'d3.ride.driverTerms.acc.tabs' | translate">
+                <button type="button" class="rs-tab rdt-tab-accepted" role="tab" [attr.aria-selected]="tab() === 'accepted'" (click)="tab() !== 'accepted' && setTab('accepted')">
+                  {{ 'd3.ride.driverTerms.acc.who' | translate }}
+                  <span class="rs-count">{{ tab() === 'accepted' ? listTotal() : (topStats()?.totalCount ?? 0) }}</span>
+                </button>
+                <button type="button" class="rs-tab rdt-tab-pending" role="tab" [attr.aria-selected]="tab() === 'pending'" (click)="tab() !== 'pending' && setTab('pending')">
+                  {{ 'd3.ride.driverTerms.acc.pending' | translate }}
+                  <span class="rs-count">{{ tab() === 'pending' ? listTotal() : (topStats()?.notAcceptedCount ?? 0) }}</span>
+                </button>
+              </div>
+              <div class="rdt-filters">
+                @if (tab() === 'accepted') {
+                  <div class="rdt-seg" role="group" [attr.aria-label]="'d3.ride.driverTerms.acc.platformFilter' | translate">
+                    <button type="button" class="rdt-seg-btn" [attr.aria-pressed]="!platformFilter()" (click)="setPlatform(null)">{{ 'd3.ride.driverTerms.acc.allPlatforms' | translate }}</button>
+                    @for (pf of platforms; track pf) {
+                      <button type="button" class="rdt-seg-btn" [attr.data-platform]="pf" [attr.aria-pressed]="platformFilter() === pf" (click)="setPlatform(pf)">
+                        @if (pf !== 'unknown') { <i-tabler [name]="platformIcon(pf)" class="icon-14" aria-hidden="true"></i-tabler> }
+                        {{ platformFilterLabel(pf) }}
+                      </button>
+                    }
+                  </div>
+                }
+                <form class="rdt-search" role="search" (submit)="$event.preventDefault(); submitSearch()">
+                  <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
+                  <input type="search" name="q" [(ngModel)]="searchText" autocomplete="off" [maxlength]="searchMax"
+                         [placeholder]="'d3.ride.driverTerms.acc.searchPlaceholder' | translate"
+                         [attr.aria-label]="'d3.ride.driverTerms.acc.searchPlaceholder' | translate" />
+                  @if (search() || searchText) {
+                    <button type="button" class="rd-icon-btn rdt-search-clear" (click)="clearSearch()" [attr.aria-label]="'d3.ride.driverTerms.acc.clearSearch' | translate">
+                      <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+                    </button>
+                  }
+                </form>
+              </div>
+            } @else {
+              <strong>{{ 'd3.ride.driverTerms.acc.who' | translate }}</strong>
+              <span class="rs-count">{{ listTotal() }}</span>
+            }
           </div>
-          @if (items().length) {
+          @if (filterError(); as msg) {
+            <p class="rd-alert rdt-filter-error" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ msg }}</p>
+          }
+
+          @if (tab() === 'pending') {
+            <!-- TAS-4145: approved captains who haven't accepted this version yet. -->
+            @if (pendingItems().length || pageLoading()) {
+              <div class="rs-scroll">
+                <table class="rs-table rdt-table rdt-pending-table">
+                  <caption class="rd-sr">{{ 'd3.ride.driverTerms.acc.pending' | translate }}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ 'd3.ride.driverTerms.acc.cols.captain' | translate }}</th>
+                      <th scope="col">{{ 'd3.ride.driverTerms.acc.phoneCol' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @if (pageLoading()) {
+                      @for (sk of skeletonRows; track sk) {
+                        <tr class="rdt-acc-skel" aria-hidden="true">
+                          <td><span class="rs-who"><span class="rd-skel rdt-skel-dot"></span><span class="rd-skel rdt-skel-line is-wide"></span></span></td>
+                          <td><span class="rd-skel rdt-skel-line"></span></td>
+                        </tr>
+                      }
+                    } @else {
+                      @for (c of pendingItems(); track c.driverId; let i = $index) {
+                        <tr tabindex="0" class="rdt-acc-row rdt-pending-row" [style.--i]="i" (click)="openCaptain(c)" (keydown)="onRowKey($event, c)">
+                          <td>
+                            <span class="rs-who">
+                              <span class="rs-avatar rdt-acc-avatar" aria-hidden="true">{{ initial(c.driverName) }}</span>
+                              <span class="rs-who-text">
+                                <strong>{{ c.driverName || ('d3.ride.driverTerms.acc.noName' | translate) }}</strong>
+                                <span class="rdt-ltr">#{{ ref(c.driverId) }}</span>
+                              </span>
+                            </span>
+                          </td>
+                          <td>
+                            @if (c.phone) { <span class="rdt-ltr">{{ c.phone }}</span> }
+                            @else { <span class="rdt-acc-muted">{{ 'd3.ride.driverTerms.acc.notRecorded' | translate }}</span> }
+                          </td>
+                        </tr>
+                      }
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else if (filtered()) {
+              <div class="rs-empty rdt-no-match">
+                <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="search-off" class="icon-24"></i-tabler></span>
+                <strong>{{ 'd3.ride.driverTerms.acc.noMatch.title' | translate }}</strong>
+                <span>{{ 'd3.ride.driverTerms.acc.noMatch.text' | translate }}</span>
+                <button type="button" class="rd-btn rd-btn-ghost rdt-clear-filters" (click)="clearFilters()">{{ 'd3.ride.driverTerms.acc.clearFilters' | translate }}</button>
+              </div>
+            } @else {
+              <div class="rs-empty rdt-pending-empty">
+                <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="circle-check" class="icon-24"></i-tabler></span>
+                <strong>{{ 'd3.ride.driverTerms.acc.pendingEmpty.title' | translate }}</strong>
+                <span>{{ 'd3.ride.driverTerms.acc.pendingEmpty.text' | translate }}</span>
+              </div>
+            }
+          } @else {
+          @if (items().length || pageLoading()) {
             <div class="rs-scroll">
               <table class="rs-table rdt-table">
                 <caption class="rd-sr">{{ 'd3.ride.driverTerms.acc.who' | translate }}</caption>
@@ -137,6 +250,13 @@
                 </tbody>
               </table>
             </div>
+          } @else if (filtered()) {
+            <div class="rs-empty rdt-no-match">
+              <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="search-off" class="icon-24"></i-tabler></span>
+              <strong>{{ 'd3.ride.driverTerms.acc.noMatch.title' | translate }}</strong>
+              <span>{{ 'd3.ride.driverTerms.acc.noMatch.text' | translate }}</span>
+              <button type="button" class="rd-btn rd-btn-ghost rdt-clear-filters" (click)="clearFilters()">{{ 'd3.ride.driverTerms.acc.clearFilters' | translate }}</button>
+            </div>
           } @else {
             <div class="rs-empty">
               <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="users" class="icon-24"></i-tabler></span>
@@ -144,15 +264,16 @@
               <span>{{ (d.isPublished ? 'd3.ride.driverTerms.acc.empty.text' : 'd3.ride.driverTerms.acc.empty.draftText') | translate }}</span>
             </div>
           }
+          }
           <div class="rs-foot">
-            <span>{{ 'd3.ride.driverTerms.acc.order' | translate }}</span>
-            @if (p.totalPages > 1) {
+            <span>{{ (tab() === 'pending' ? 'd3.ride.driverTerms.acc.pendingOrder' : 'd3.ride.driverTerms.acc.order') | translate }}</span>
+            @if (listPages() > 1) {
               <nav class="rs-pager" [attr.aria-label]="'d3.ride.driverTerms.acc.pager' | translate">
                 <button type="button" class="rd-icon-btn" (click)="goPage(page() - 1)" [disabled]="page() <= 1" [attr.aria-label]="'d3.ride.support.pager.prev' | translate">
                   <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
                 </button>
-                <span>{{ 'd3.ride.support.pager.of' | translate: { page: page(), pages: p.totalPages } }}</span>
-                <button type="button" class="rd-icon-btn" (click)="goPage(page() + 1)" [disabled]="page() >= p.totalPages" [attr.aria-label]="'d3.ride.support.pager.next' | translate">
+                <span>{{ 'd3.ride.support.pager.of' | translate: { page: page(), pages: listPages() } }}</span>
+                <button type="button" class="rd-icon-btn" (click)="goPage(page() + 1)" [disabled]="page() >= listPages()" [attr.aria-label]="'d3.ride.support.pager.next' | translate">
                   <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
                 </button>
               </nav>

@@ -36,8 +36,8 @@ describe('BUG-4517 – Notifications: the tab and loaded pages survive Back / re
   function makeStore(initialized = true) {
     return {
       items: signal<ReturnType<typeof item>[]>([]), categoryItems: signal<ReturnType<typeof item>[]>([]),
-      unreadCount: signal(0), markingAll: signal(false), forbidden: signal(false),
-      initialized: signal(initialized), loading: signal(false), loadingMore: signal(false),
+      unreadCount: signal(0), markingAll: signal(false), deletingIds: signal<ReadonlySet<string>>(new Set()),
+      forbidden: signal(false), initialized: signal(initialized), loading: signal(false), loadingMore: signal(false),
       listError: signal(false), loadMoreError: signal(false), hasMore: signal(true),
       categoryLoading: signal(false), categoryLoadingMore: signal(false),
       categoryListError: signal(false), categoryLoadMoreError: signal(false), categoryHasMore: signal(true),

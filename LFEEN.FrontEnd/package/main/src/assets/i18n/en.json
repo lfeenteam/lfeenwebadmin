@@ -1682,6 +1682,7 @@
         "pages": {
           "dashboard": "Dashboard",
           "operations-map": "Operations map",
+          "demand-map": "Demand map",
           "trips": "Trips",
           "dispatch": "Dispatch monitor",
           "approvals": "Approval requests",
@@ -1821,6 +1822,19 @@
             "failed": "Couldn't load the map; type the coordinates in the two fields."
           },
           "pointInvalid": "Enter valid coordinates, e.g. 24.7136, 46.6753",
+          "stops": {
+            "title": "Stops",
+            "add": "Add a stop",
+            "optional": "(optional, up to {{max}})",
+            "count": "{{n}} of {{max}}",
+            "label": "Stop {{n}}",
+            "short": "Stop {{n}}",
+            "remove": "Remove stop {{n}}",
+            "fillFirst": "Fill in the last stop before adding another.",
+            "max": "You reached the limit: {{max}} stops, as in the rider app.",
+            "order": "The route runs in order: pickup, the stops by number, then the drop-off.",
+            "via": { "zero": "no stops", "one": "via 1 stop", "other": "via {{count}} stops" }
+          },
           "category": "Category",
           "nowHint": "The city comes from the pickup point; the price uses the rules in force when you press «Calculate».",
           "calculate": "Calculate",
@@ -1833,6 +1847,8 @@
             "fare": { "title": "No pricing rule", "text": "No pricing rule is in force for this category in this zone, so no price is shown." },
             "category": { "title": "Category not available", "text": "This category is unknown or inactive in this zone." },
             "invalid": { "title": "Invalid details", "text": "Check the coordinates and the category, then try again." },
+            "stopsOff": { "title": "Stops are off", "text": "The stops feature is switched off on the platform, so a trip with stops can't be priced. Remove the stops to price a direct trip." },
+            "tooManyStops": { "title": "Too many stops", "text": "The platform's stop limit is lower than the stops entered. Remove one or more stops, then press «Calculate»." },
             "empty": { "title": "No price returned", "text": "The answer carried no fare, so no price is shown. Try again." },
             "failed": { "title": "Couldn't price the trip", "text": "Something went wrong during the simulation. Try again shortly." }
           },
@@ -2359,7 +2375,8 @@
           "nearestExpiredAgo": { "one": "{{doc}} expired 1 day ago", "other": "{{doc}} expired {{count}} days ago" },
           "carRequest": "Car change request",
           "carEdit": "Edit car",
-          "carReplace": "Replace car"
+          "carReplace": "Replace car",
+          "carAdd": "Add a car"
         },
         "time": {
           "minutes": { "one": "1 min ago", "other": "{{count}} min ago" },
@@ -2754,6 +2771,81 @@
           "general": "Something went wrong. Try again."
         }
       },
+      "demandMap": {
+        "title": "Demand map",
+        "subtitle": "Places in the city where riders ask for more than the captains around them can take.",
+        "updated": "Live · updated {{time}}",
+        "updatedFailed": "Update failed · showing {{time}}",
+        "refresh": "Refresh",
+        "retry": "Try again",
+        "unavailable": "Unavailable",
+        "driversUnavailable": "Captains’ locations are unavailable right now, so requests and riders show without the demand level or captain counts.",
+        "approxHint": "With all categories the counts are added up, so the colour is approximate. Pick a category to see the exact colour captains see.",
+        "mapTitle": "Demand hotspots",
+        "showAll": "Show every square",
+        "scale": "Square = {{m}} m",
+        "filters": {
+          "allZones": "All zones",
+          "allCategories": "All categories",
+          "window": "Window",
+          "minutes": "{{n}} min"
+        },
+        "kpi": {
+          "label": "Demand summary",
+          "requests": "Requests",
+          "riders": "Riders",
+          "noCaptain": "Ended without a captain",
+          "onlineDrivers": "Available captains"
+        },
+        "level": {
+          "high": "High demand",
+          "medium": "Medium demand",
+          "normal": "Normal"
+        },
+        "table": {
+          "title": "Hotspot numbers",
+          "count": "{{n}} places · last {{m}} minutes",
+          "level": "Demand",
+          "place": "Location",
+          "riders": "Riders",
+          "nearbyDrivers": "Nearby captains",
+          "requests": "Requests",
+          "noCaptain": "No captain",
+          "onlineDrivers": "Available in square",
+          "all": "Show all ({{n}})",
+          "less": "Show less"
+        },
+        "empty": {
+          "noPressure": "No demand pressure in this window: there are enough captains everywhere.",
+          "noData": "No requests or captains in this window. Try a longer window or another zone."
+        },
+        "map": {
+          "aria": "Map of demand hotspots",
+          "loading": "Loading the map…",
+          "failed": "The map couldn’t load. The numbers are in the table."
+        },
+        "blocker": {
+          "unavailable": {
+            "title": "Lfeen Ride isn’t connected",
+            "text": "The demand map is unavailable until Ride is connected to the admin panel."
+          },
+          "forbidden": {
+            "title": "You can’t view the demand map",
+            "text": "It needs the trips view permission (RideTrips.View). Ask your administrator."
+          },
+          "error": {
+            "title": "The demand map couldn’t load",
+            "text": "Check your connection, then try again."
+          }
+        },
+        "errors": {
+          "unavailable": "Lfeen Ride isn’t connected.",
+          "forbidden": "You can’t view the demand map.",
+          "filter": "The chosen filters were refused, so every zone and category for the last 15 minutes is shown. Pick an active zone and an existing category.",
+          "network": "Couldn’t reach the server.",
+          "general": "Something went wrong."
+        }
+      },
       "liveMap": {
         "title": "Live operations map",
         "subtitle": "Captains working now and where they are.",
@@ -2951,7 +3043,198 @@
           "cases": "Cases",
           "disputes": "Rating disputes",
           "disputesOpen": "{{count}} open disputes",
-          "mismatch": "Mismatch"
+          "mismatch": "Mismatch",
+          "refunds": "Refund requests",
+          "refundsWaiting": { "one": "1 refund request waiting", "other": "{{count}} refund requests waiting" }
+        },
+        "refunds": {
+          "subtitle": "Riders' requests to get back part of what a trip cost. Take a request, then approve an amount or reject it. Amounts above the support limit are confirmed by another admin before they're sent.",
+          "listLabel": "Refund requests",
+          "openRefund": "Open request {{number}}",
+          "captainShort": "Captain: {{name}}",
+          "notTaken": "Not taken yet",
+          "ofRequested": "of {{amount}} asked",
+          "order": "Waiting requests first, the oldest on top.",
+          "pager": "Refund request pages",
+          "note": "Support's note is internal: the rider and the captain never see it. The rider does see the rejection reason.",
+          "oldest": "Oldest waiting request: {{age}} ago",
+          "search": "Request number RF-…",
+          "searchLabel": "Search by request number",
+          "searchMin": "Type at least {{min}} characters of the request number.",
+          "clearSearch": "Clear search",
+          "kpi": {
+            "label": "Waiting refund requests",
+            "requested": "Not taken",
+            "requestedHint": "New requests nobody took",
+            "inReview": "In review",
+            "inReviewHint": "Taken, not decided yet",
+            "awaitingApproval": "Awaiting second approval",
+            "awaitingApprovalHint": "Above the support limit, waiting for another admin",
+            "failed": "Approved, not sent",
+            "failedHint": "The card refused it or the rider's account is deleted"
+          },
+          "filters": {
+            "label": "Filter refund requests",
+            "active": "Waiting on support",
+            "awaiting_approval": "Awaiting second approval",
+            "failed": "Not sent",
+            "approved": "Approved",
+            "refunded": "Refunded",
+            "rejected": "Rejected",
+            "withdrawn": "Withdrawn",
+            "all": "All"
+          },
+          "status": {
+            "requested": "Not taken",
+            "in_review": "In review",
+            "awaiting_approval": "Awaiting second approval",
+            "approved": "Approved",
+            "failed": "Not sent",
+            "refunded": "Refunded",
+            "rejected": "Rejected",
+            "withdrawn": "Withdrawn"
+          },
+          "reason": {
+            "longer_route": "Longer route than usual",
+            "overcharged": "Charged more than expected",
+            "charged_twice": "Charged twice",
+            "trip_not_taken": "The trip didn't happen",
+            "other": "Other"
+          },
+          "rejection": {
+            "amount_correct": "The amount is correct",
+            "not_enough_information": "Not enough information",
+            "already_settled": "Already settled",
+            "other": "Other"
+          },
+          "method": {
+            "card": "to the card",
+            "points": "as wallet points"
+          },
+          "cols": {
+            "number": "Request",
+            "people": "Rider and captain",
+            "reason": "Reason",
+            "amount": "Amount",
+            "status": "Status",
+            "owner": "Handled by",
+            "requestedAt": "Waiting",
+            "open": "Open"
+          },
+          "empty": {
+            "active": { "title": "No requests waiting on support", "text": "New refund requests show here as soon as they arrive." },
+            "other": { "title": "No requests in this filter", "text": "Try another filter or show all." },
+            "search": { "title": "No request with this number", "text": "Nothing matches \"{{number}}\". Check the number the rider sent." }
+          },
+          "blocker": {
+            "forbidden": { "title": "You can't view refund requests", "text": "Viewing them needs the RideSupport.View permission. Ask your system admin for it." },
+            "unavailable": { "title": "Ride is unavailable right now", "text": "Refund requests couldn't be reached. Try again shortly." },
+            "error": { "title": "Refund requests didn't load", "text": "Something went wrong while loading. Try again." },
+            "notFound": { "title": "Refund request not found", "text": "It may have been removed, or the link is wrong." }
+          },
+          "errors": {
+            "unavailable": "Ride is unavailable right now.",
+            "decided": "This request was already decided; it was reloaded.",
+            "anotherAgent": "Another admin, not the one who approved it, must confirm it.",
+            "conflict": "The request just changed; it was reloaded.",
+            "amountTooHigh": "The most you can refund is {{max}} SAR.",
+            "amountInvalid": "Enter a valid amount above zero.",
+            "captainTooHigh": "The most the captain can carry is {{max}} SAR.",
+            "noteRequired": "Explain why the captain carries part of the amount.",
+            "noteTooLong": "The note is longer than {{max}} characters.",
+            "rejectionRequired": "Pick a rejection reason.",
+            "rejectionInvalid": "Pick a rejection reason from the list.",
+            "filter": "The filter value isn't valid.",
+            "notFound": "Refund request not found.",
+            "forbidden": "You don't have permission for this action.",
+            "network": "Couldn't connect. Check the network and try again.",
+            "general": "The action didn't go through. Try again."
+          },
+          "detail": {
+            "pageTitle": "Refund request",
+            "back": "Back to refund requests",
+            "title": "Refund request",
+            "requestedAt": "Asked by {{name}} · {{when}} ({{age}} ago)",
+            "steps": {
+              "label": "Request steps",
+              "requested": "Requested",
+              "taken": "Taken",
+              "decided": "Decision",
+              "rejected": "Rejected",
+              "confirmed": "Second approval",
+              "waitingSecond": "Waiting for another admin",
+              "sent": "Sent"
+            },
+            "banner": {
+              "awaitingYou": "{{name}} approved {{amount}} SAR, above the support limit ({{limit}} SAR). Your confirmation sends it to the rider.",
+              "awaitingOther": "You approved {{amount}} SAR, above the support limit ({{limit}} SAR). It waits for another admin to confirm; nothing is sent before that.",
+              "cardRefused": "The card refused the approved refund, so nothing was sent. You can send the amount as points instead.",
+              "noWallet": "It couldn't be sent because the rider's account is deleted.",
+              "refundedCard": "{{amount}} SAR was sent to the rider's card.",
+              "refundedPoints": "{{amount}} SAR was sent as points to the rider's wallet ({{points}} points).",
+              "rejected": "Rejected: {{reason}}. The rider sees this reason.",
+              "withdrawn": "The rider withdrew the request.",
+              "takenByOther": "{{name}} took this request; the decision is theirs."
+            },
+            "money": "Amounts",
+            "returnsBy": "Goes back {{method}}",
+            "requested": "Rider asked",
+            "paid": "Actually paid",
+            "refundable": "Most that can go back",
+            "approved": "Approved amount",
+            "lfeenCarries": "Lfeen carries",
+            "captainCarries": "Captain carries",
+            "captainDeducted": "Actually taken from the captain",
+            "method": "Sent",
+            "points": "{{points}} points",
+            "limitNote": "Amounts up to {{limit}} SAR are sent on approval; above it another admin confirms.",
+            "reasonTitle": "The rider's request",
+            "noReasonText": "The rider wrote no details.",
+            "internalNote": "Support's note (internal)",
+            "decidedBy": "Decided by",
+            "decidedAt": "Decided at",
+            "confirmedBy": "Confirmed by",
+            "rejectionReason": "Rejection reason",
+            "viewOnlyText": "Deciding needs the RideRefunds.Approve permission. You can only view this request.",
+            "internal": "Lfeen carries the amount by default. The captain carries part of it only when the review shows the mistake was theirs.",
+            "decide": {
+              "title": "Decision",
+              "take": "Take request",
+              "takeHelp": "Take the request so it's yours, then approve or reject it.",
+              "approve": "Approve…",
+              "reject": "Reject…",
+              "confirm": "Confirm and send",
+              "confirmAgain": "Click again to confirm sending",
+              "confirmHelp": "{{name}} approved {{amount}} SAR going back {{method}}. Your confirmation sends it now.",
+              "points": "Send as points",
+              "pointsAgain": "Click again to confirm sending as points",
+              "pointsHelp": "The card refused the approved amount. You can send it as points to the rider's wallet instead.",
+              "amount": "Amount to refund",
+              "amountHint": "Leave empty to refund everything asked. At most {{max}} SAR.",
+              "captain": "Captain carries",
+              "captainHint": "Only when the mistake was the captain's; it comes off their balance. At most {{max}} SAR.",
+              "note": "Internal note",
+              "notePlaceholder": "What did you check? The rider and the captain never see it.",
+              "noteHint": "Internal; the rider and the captain never see it",
+              "summary": "{{amount}} SAR goes back {{method}}.",
+              "needsSecond": "The amount is above the support limit ({{limit}} SAR), so another admin confirms it before it's sent.",
+              "approveSend": "Approve and send",
+              "approveForSecond": "Approve for confirmation",
+              "reason": "Rejection reason",
+              "reasonPick": "Pick a reason",
+              "reasonHint": "The rider sees this reason in the app",
+              "rejectSend": "Reject request",
+              "cancel": "Cancel"
+            },
+            "done": {
+              "take": "You took request {{number}}.",
+              "approve": "Request {{number}} approved and sent.",
+              "approvedAwaiting": "Request {{number}} approved; it waits for another admin.",
+              "confirm": "Request {{number}} confirmed and sent.",
+              "reject": "Request {{number}} rejected.",
+              "send-as-points": "Request {{number}} sent as points."
+            }
+          }
         },
         "mismatch": {
           "subtitle": "Riders' reports that the car or captain who came doesn't match the app. The trip goes back to finding another captain at no charge, and three different riders reporting the same captain within 30 days suspend them automatically.",
@@ -3474,6 +3757,10 @@
         "atReport": "{{status}} when reported",
         "lastPress": "Last press {{time}}",
         "pressesAria": { "one": "Button pressed once", "other": "Button pressed {{count}} times" },
+        "noPress": "Not pressed",
+        "noPressAria": "Nobody pressed the button; the report was sent automatically",
+        "automatic": "Auto-detected",
+        "automaticHint": "The captain's phone detected a crash and the captain did not answer, so the report was sent automatically",
         "noLocation": "No location",
         "meters": "{{n}} m",
         "alerts": "Alerts: {{n}}",
@@ -3537,6 +3824,28 @@
           "vehicle_breakdown": "Vehicle breakdown",
           "other": "Other reason"
         },
+        "accidents": {
+          "title": "Accident record",
+          "hint": "What the captain recorded after the accident: photos and a note",
+          "detected": "The phone detected a crash and the captain answered \"We are fine\"",
+          "manual": "The captain opened the accident guide himself",
+          "recordedAt": "Recorded {{day}} {{time}}",
+          "occurredAt": "Accident time",
+          "tripStatus": "Trip status",
+          "location": "Location",
+          "openMap": "Open in Google Maps",
+          "noLocation": "Not available",
+          "sos": "SOS report",
+          "noSos": "None sent",
+          "openSos": "Open SOS report {{id}}",
+          "noNote": "The captain wrote no note.",
+          "noPhotos": "The captain uploaded no photos.",
+          "photo": "Photo {{n}} of {{total}}",
+          "photoFailed": "Couldn't show the photo",
+          "prev": "Previous photo",
+          "next": "Next photo",
+          "error": "Couldn't load the accident record."
+        },
         "alertError": {
           "WEBHOOK_NOT_SET": "The operations chat link isn't set, so the alert didn't reach the chat. The report is saved and shows here.",
           "default": "The last alert couldn't be sent to the operations chat. It is retried automatically.",
@@ -3580,6 +3889,16 @@
           "reportedAt": "Sent {{day}} {{time}}",
           "tripRef": "Trip #{{id}}",
           "presses": { "one": "Button pressed once", "other": "Button pressed {{count}} times" },
+          "noPress": "The captain did not press the button",
+          "automatic": {
+            "title": "The captain's phone sent this report automatically",
+            "text": "The phone detected a crash and the captain did not answer within 60 seconds. It may be a false alarm, so contact the captain before acting."
+          },
+          "stillOpen": "The report stays open until the team closes it.",
+          "reopenedByCrash": "The phone detected a new crash after the report was acknowledged.",
+          "sentBy": "Sent by",
+          "crashDetectedAt": "Last crash the phone detected",
+          "saidSafeAt": "Said they are safe",
           "waiting": "Waiting for acknowledgement",
           "ackedBy": "Acknowledged by {{name}}",
           "resolvedAs": "Closed · {{outcome}}",
@@ -3597,6 +3916,7 @@
           "noHistory": "No events yet.",
           "event": {
             "reported": "The {{actor}} sent the report",
+            "reported_auto": "The captain's phone sent the report automatically",
             "pressed_again": "The {{actor}} pressed SOS again",
             "alert_sent": "Alert sent to the operations team",
             "escalated": "Alert escalated: not acknowledged yet",
@@ -3607,6 +3927,7 @@
             "trip_ended_by_driver": "The captain ended the trip for an emergency",
             "crash_detected": "A crash was detected automatically",
             "reporter_safe": "The reporter confirmed they are safe",
+            "reporter_safe_driver": "The captain said he is safe",
             "reopened": "Report reopened",
             "alerts_closed": "Alerts stopped",
             "unknown": "{{kind}}"
@@ -3869,6 +4190,36 @@
         },
         "openTrip": "Open trip {{id}}",
         "noDriver": "No captain",
+        "passenger": {
+          "forOther": "Booked for someone else",
+          "bookedBy": "Booked by (account holder)",
+          "booked": "booked",
+          "inCar": "In the car",
+          "inCarShort": "in the car",
+          "actual": "Actual rider",
+          "reveal": "Show number",
+          "revealing": "Showing…",
+          "copy": "Copy",
+          "copied": "Copied",
+          "logged": "Your view of this number was recorded in the activity log.",
+          "notKept": "The number is no longer kept. It is erased 7 days after the trip ends.",
+          "forbidden": "You don't have permission to view the rider's number.",
+          "error": "Couldn't show the number. Try again.",
+          "needsManage": "Showing the full number needs the Manage trips permission.",
+          "message": "Trip message:",
+          "messagesLeft": { "zero": "No messages left", "one": "1 message left", "other": "{{count}} messages left" },
+          "status": {
+            "waiting_for_captain": "Waiting for a captain",
+            "sending": "Sending",
+            "pending": "Sending",
+            "sent": "Message sent",
+            "failed": "Couldn't send",
+            "limit_reached": "Message limit reached",
+            "not_sent": "Not sent"
+          },
+          "sosAlert": "The rider is someone other than the account holder. Contact the person in the car.",
+          "sosLocation": "The report came from the account holder, so its location is the captain's last point, not their phone."
+        },
         "from": "From",
         "to": "To",
         "noRoute": "No route recorded",
@@ -3912,6 +4263,11 @@
           "rider_reported_mismatch": "Rider reported the captain or car doesn't match",
           "ordered_by_mistake": "Ordered by mistake",
           "driver_asked_to_cancel": "The captain asked to cancel",
+          "driver_too_far": "The captain is too far",
+          "wrong_pickup": "Wrong pickup location",
+          "rider_unreachable": "Couldn't reach the rider",
+          "unsafe_pickup": "Unsafe pickup location",
+          "pickup_too_far": "The pickup is too far",
           "other": "Other reason"
         },
         "duration": { "seconds": "{{n}} sec", "minutes": "{{n}} min" },
@@ -5102,6 +5458,7 @@
           "done": "Version {{v}} is published. Captains will be asked to accept it."
         },
         "errors": {
+          "filter": "The search or platform isn't valid; the search is up to 100 characters.",
           "title": "The title is required in both languages, up to 200 characters.",
           "body": "The text is required in both languages, up to 50,000 characters.",
           "published": "This version is already published and its text can't change. Write a new version instead.",
@@ -5194,7 +5551,27 @@
             "draftText": "Acceptances start once this version is published."
           },
           "order": "Newest first",
-          "pager": "Acceptance pages"
+          "pager": "Acceptance pages",
+          "export": "Export CSV",
+          "exportHint": "Download every acceptance of this version as a CSV file",
+          "exportFilteredHint": "Download the current search and filter results as a CSV file",
+          "platformFilter": "Filter by platform",
+          "allPlatforms": "All",
+          "clearSearch": "Clear search",
+          "clearFilters": "Clear search and filter",
+          "searchPlaceholder": "Search by name, mobile or plate",
+          "exportPendingHint": "Download the captains who haven't accepted yet as a CSV file",
+          "tabs": "Acceptance lists",
+          "phoneCol": "Mobile",
+          "pendingOrder": "Approved captains who haven't accepted this version",
+          "pendingEmpty": {
+            "title": "Every approved captain has accepted",
+            "text": "No approved captain is waiting to accept this version."
+          },
+          "noMatch": {
+            "title": "No matching results",
+            "text": "Try another name or number, or another platform."
+          }
         }
       },
       "payments": {
@@ -5441,6 +5818,7 @@
           "done": "Version {{v}} is published. Riders will be asked to accept it."
         },
         "errors": {
+          "filter": "The search or platform isn't valid; the search is up to 100 characters.",
           "title": "The title is required in both languages, up to 200 characters.",
           "body": "The text is required in both languages, up to 50,000 characters.",
           "published": "This version is already published and its text can't change. Write a new version instead.",
@@ -5550,10 +5928,30 @@
             "draftText": "Acceptances start once this version is published."
           },
           "order": "Newest first",
-          "pager": "Acceptance pages"
+          "pager": "Acceptance pages",
+          "export": "Export CSV",
+          "exportHint": "Download every acceptance of this version as a CSV file",
+          "exportFilteredHint": "Download the current search and filter results as a CSV file",
+          "platformFilter": "Filter by platform",
+          "allPlatforms": "All",
+          "clearSearch": "Clear search",
+          "clearFilters": "Clear search and filter",
+          "searchPlaceholder": "Search by rider name",
+          "noMatch": {
+            "title": "No matching acceptances",
+            "text": "Try another name or platform."
+          }
         }
       },
       "finance": {
+        "refunds": {
+          "title": "Refunds to riders",
+          "hint": "In the selected period",
+          "card": "Refunded to cards",
+          "points": "Refunded as points",
+          "captain": "Carried by captains",
+          "note": "Counted when the refund was actually sent, not when it was asked. What captains carried is what actually came off their ledgers."
+        },
         "localData": "Sample data",
         "retry": "Try again",
         "riyadh": "Riyadh time",
@@ -10916,7 +11314,8 @@
       },
       "actions": {
         "reject": "Reject Request",
-        "approve": "Approve Final Decision"
+        "approve": "Approve Final Decision",
+        "saving": "Saving…"
       },
       "confirm": {
         "basicInfoApproveTitle": "Approve Basic Info?",
@@ -11651,6 +12050,7 @@
         "pending": "Pending",
         "unconfirmed": "Unconfirmed",
         "onHold": "On Hold",
+        "awaitingPayment": "Awaiting Payment",
         "awaitingAck": "Awaiting Customer Acknowledgement",
         "blocked": "Blocked",
         "noShow": "No Show",

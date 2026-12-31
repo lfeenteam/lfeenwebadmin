@@ -9,7 +9,9 @@ import { TranslateService } from '@ngx-translate/core';
  */
 export type RideRiderTermsErrorTarget =
   | 'title' | 'body' | 'published' | 'outdated' | 'conflict'
-  | 'notFound' | 'forbidden' | 'unavailable' | 'network' | 'general';
+  | 'notFound' | 'forbidden' | 'unavailable' | 'network' | 'general'
+  /** TAS-4145: the acceptances search / platform was refused; shown by the search, not over the page. */
+  | 'filter';
 
 export interface RideRiderTermsError {
   target: RideRiderTermsErrorTarget;
@@ -30,6 +32,7 @@ const BY_CODE: Record<string, RideRiderTermsErrorTarget> = {
   RIDER_TERMS_VERSION_OUTDATED: 'outdated',
   RIDER_TERMS_VERSION_CONFLICT: 'conflict',
   RIDER_TERMS_VERSION_NOT_FOUND: 'notFound',
+  RIDER_TERMS_ACCEPTANCES_FILTER_INVALID: 'filter',
   RIDE_ADMIN_NOT_CONFIGURED: 'unavailable',
 };
 

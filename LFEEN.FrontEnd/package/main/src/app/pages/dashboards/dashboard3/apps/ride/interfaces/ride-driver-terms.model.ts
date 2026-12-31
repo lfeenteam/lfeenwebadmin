@@ -63,3 +63,20 @@ export interface RideDriverTermsAcceptancesPage {
   /** Approved captains who have not accepted this very version. */
   notAcceptedCount: number;
 }
+
+/** TAS-4145: an approved captain who has not accepted this version yet (…/not-accepted). */
+export interface RideDriverTermsPending {
+  driverId: string;
+  userId: string | null;
+  driverName: string | null;
+  /** Merged from Core by the relay; null when it has none. */
+  phone: string | null;
+}
+
+export interface RideDriverTermsPendingPage {
+  items: RideDriverTermsPending[];
+  totalCount: number;
+  pageNumber: number;
+  pageSize: number;
+  totalPages: number;
+}

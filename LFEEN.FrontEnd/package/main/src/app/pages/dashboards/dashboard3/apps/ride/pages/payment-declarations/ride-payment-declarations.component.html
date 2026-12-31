@@ -43,7 +43,7 @@
         @if (counts()) {
           <button type="button" class="rpd-card is-total" [attr.aria-pressed]="!state().outcome" (click)="setOutcome(null)">
             <span class="rpd-card-label">{{ 'd3.ride.declarations.summary.total' | translate }}</span>
-            <span class="rpd-card-value">{{ filterError() ? '—' : (data()?.totalCount ?? 0) }}</span>
+            <span class="rpd-card-value">{{ filterError() ? '—' : (countsTotal() ?? 0) }}</span>
             <span class="rpd-card-hint">{{ 'd3.ride.declarations.summary.inPeriod' | translate }}</span>
           </button>
           @for (o of outcomes; track o) {

@@ -4,7 +4,8 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { GoogleMapsLoaderService } from 'src/app/services/google-maps-loader.service';
 import { RideLatLng } from '../../interfaces/ride-admin-screens.model';
 
-export type RideSimPointKind = 'pickup' | 'dropoff';
+/** TAS-3994: stop1… stop3 are the stops in trip order. */
+export type RideSimPointKind = 'pickup' | 'dropoff' | 'stop1' | 'stop2' | 'stop3';
 
 /** The trip map's colours (ride-trip-map): green pickup, red destination, Google's route blue. */
 const PICKUP_COLOR = '#16A34A';
@@ -24,6 +25,11 @@ const PICKUP_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="4
 const DROPOFF_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="48" viewBox="0 0 34 48">`
   + `<path d="M17 45.5S3 30.6 3 17.5a14 14 0 1 1 28 0C31 30.6 17 45.5 17 45.5z" fill="${DROPOFF_COLOR}" stroke="#A51C1C" stroke-width="1.5"/>`
   + `<circle cx="17" cy="17.5" r="5.5" fill="#6E1212"/></svg>`;
+
+/** TAS-3994: a stop: a black badge with its number (the admin's ink; green / red stay pickup / drop-off). */
+const stopSvg = (n: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30">`
+  + `<circle cx="15" cy="15" r="12.5" fill="#111111" stroke="#ffffff" stroke-width="3"/>`
+  + `<text x="15" y="19.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#ffffff">${n}</text></svg>`;
 
 /** Google's colours, only the clutter hidden (the trip map's own style). */
 const MAP_STYLES = [
@@ -75,6 +81,8 @@ export class RideSimPointMapComponent implements AfterViewInit, OnDestroy {
 
   readonly pickup = input<RideLatLng | null>(null);
   readonly dropoff = input<RideLatLng | null>(null);
+  /** TAS-3994: the stops in trip order; null = a row not (validly) filled yet, drawn nowhere. */
+  readonly stops = input<(RideLatLng | null)[]>([]);
   /** The point a click sets. */
   readonly picking = input<RideSimPointKind>('pickup');
   /** «14.4 كم · 15 د», once priced. */
@@ -85,15 +93,21 @@ export class RideSimPointMapComponent implements AfterViewInit, OnDestroy {
 
   @ViewChild('canvas', { static: true }) private canvas!: ElementRef<HTMLDivElement>;
   private map: any = null;
-  private markers: Record<RideSimPointKind, any> = { pickup: null, dropoff: null };
+  private markers: Partial<Record<RideSimPointKind, any>> = {};
   private line: any = null;
   private listener: any = null;
 
   constructor() {
     effect(() => {
-      const p = { pickup: this.pickup(), dropoff: this.dropoff() };
+      const p = this.pointsNow();
       if (this.map) this.draw(p);
     });
+  }
+
+  private pointsNow(): Partial<Record<RideSimPointKind, RideLatLng | null>> {
+    const p: Partial<Record<RideSimPointKind, RideLatLng | null>> = { pickup: this.pickup(), dropoff: this.dropoff() };
+    this.stops().slice(0, 3).forEach((s, i) => (p[`stop${i + 1}` as RideSimPointKind] = s));
+    return p;
   }
 
   ngAfterViewInit(): void {
@@ -104,8 +118,7 @@ export class RideSimPointMapComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.markers.pickup?.setMap(null);
-    this.markers.dropoff?.setMap(null);
+    Object.values(this.markers).forEach((m) => m?.setMap(null));
     this.line?.setMap(null);
     this.listener?.remove?.();
   }
@@ -128,7 +141,7 @@ export class RideSimPointMapComponent implements AfterViewInit, OnDestroy {
     });
     this.listener = this.map.addListener('click', (e: any) => this.zone.run(() => this.emit(this.picking(), e.latLng)));
     this.state.set('ready');
-    this.draw({ pickup: this.pickup(), dropoff: this.dropoff() });
+    this.draw(this.pointsNow());
   }
 
   private emit(kind: RideSimPointKind, latLng: any): void {
@@ -136,38 +149,44 @@ export class RideSimPointMapComponent implements AfterViewInit, OnDestroy {
     this.picked.emit({ kind, point: { lat: round6(latLng.lat()), lng: round6(latLng.lng()) } });
   }
 
-  private draw(p: Record<RideSimPointKind, RideLatLng | null>): void {
+  private draw(p: Partial<Record<RideSimPointKind, RideLatLng | null>>): void {
     const g = (window as any).google?.maps;
     if (!g || !this.map) return;
 
-    (['pickup', 'dropoff'] as const).forEach((k) => {
+    (['pickup', 'stop1', 'stop2', 'stop3', 'dropoff'] as const).forEach((k) => {
       const at = p[k];
       if (!at) {
         this.markers[k]?.setMap(null);
-        this.markers[k] = null;
+        delete this.markers[k];
         return;
       }
       if (this.markers[k]) {
         this.markers[k].setPosition(at);
         return;
       }
+      const n = k.startsWith('stop') ? Number(k.slice(4)) : 0;
       const icon = k === 'pickup'
         ? { url: svgUrl(PICKUP_SVG), scaledSize: new g.Size(40, 40), anchor: new g.Point(20, 20) }
-        : { url: svgUrl(DROPOFF_SVG), scaledSize: new g.Size(26, 37), anchor: new g.Point(13, 35) };
+        : n
+          ? { url: svgUrl(stopSvg(n)), scaledSize: new g.Size(30, 30), anchor: new g.Point(15, 15) }
+          : { url: svgUrl(DROPOFF_SVG), scaledSize: new g.Size(26, 37), anchor: new g.Point(13, 35) };
       const marker = new g.Marker({
-        position: at, map: this.map, icon, draggable: true, zIndex: 3, optimized: false,
-        title: this.translate.instant(`d3.ride.screens.sim.${k}`),
+        position: at, map: this.map, icon, draggable: true, zIndex: n ? 4 : 3, optimized: false,
+        title: n ? this.translate.instant('d3.ride.screens.sim.stops.short', { n }) : this.translate.instant(`d3.ride.screens.sim.${k}`),
       });
       marker.addListener('dragend', (e: any) => this.zone.run(() => this.emit(k, e.latLng)));
       this.markers[k] = marker;
     });
+
+    // The trip's order: pickup, the filled stops, the drop-off.
+    const path = [p.pickup, p.stop1, p.stop2, p.stop3, p.dropoff].filter((x): x is RideLatLng => !!x);
 
     this.line?.setMap(null);
     this.line = null;
     if (p.pickup && p.dropoff) {
       // Dashes: a direction, honestly not the road (the API measures the road).
       this.line = new g.Polyline({
-        map: this.map, path: [p.pickup, p.dropoff], strokeOpacity: 0, zIndex: 2, clickable: false,
+        map: this.map, path, strokeOpacity: 0, zIndex: 2, clickable: false,
         icons: [{ icon: { path: 'M 0,-1 0,1', strokeColor: ROUTE_COLOR, strokeOpacity: 0.85, strokeWeight: 4, scale: 3 }, offset: '0', repeat: '14px' }],
       });
     }
@@ -175,10 +194,9 @@ export class RideSimPointMapComponent implements AfterViewInit, OnDestroy {
     // Reframe only when a point is out of view (typed, or the sample): a click is always in view, so
     // the admin's zoom stays while picking.
     if (p.pickup && p.dropoff) {
-      if (!this.inView(p.pickup) || !this.inView(p.dropoff)) {
+      if (path.some((x) => !this.inView(x))) {
         const bounds = new g.LatLngBounds();
-        bounds.extend(p.pickup);
-        bounds.extend(p.dropoff);
+        path.forEach((x) => bounds.extend(x));
         this.map.fitBounds(bounds, { top: 60, bottom: 40, left: 40, right: 40 });
       }
     } else {

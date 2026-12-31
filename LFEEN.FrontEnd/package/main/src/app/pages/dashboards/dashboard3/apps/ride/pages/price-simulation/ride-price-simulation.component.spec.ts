@@ -126,6 +126,113 @@ describe('RidePriceSimulationComponent (TAS-3728)', () => {
     expect(cmp().result()).toBeNull();
   });
 
+  describe('TAS-3994: stops', () => {
+    const addFilled = (...points: string[]) => points.forEach((p) => {
+      cmp().addStop();
+      cmp().setStop(cmp().form().stops.length - 1, p);
+    });
+
+    it('starts with no stops: one «add» button, and the request has no stops key', () => {
+      setup();
+      expect(cmp().form().stops).toEqual([]);
+      expect(el().querySelector('.rps-add-stop.is-first')).not.toBeNull();
+      expect(el().querySelector('.rps-stops')).toBeNull();
+      cmp().useSample();
+      cmp().calculate();
+      expect('stops' in calls[0]).toBeFalse();
+    });
+
+    it('sends the stops in order and says the route went through them', () => {
+      setup();
+      cmp().useSample();
+      addFilled('24.7225, 46.6835', '24.7318, 46.6912');
+      cmp().calculate();
+      fixture.detectChanges();
+      expect(calls[0].stops).toEqual([{ lat: 24.7225, lng: 46.6835 }, { lat: 24.7318, lng: 46.6912 }]);
+      expect(cmp().pricedStops()).toBe(2);
+      expect(el().querySelectorAll('.rps-stop').length).toBe(2);
+    });
+
+    it('a new stop only after the last is filled, never past 3', () => {
+      setup();
+      cmp().addStop();
+      expect(cmp().canAddStop()).toBeFalse(); // stop 1 still empty
+      cmp().addStop();
+      expect(cmp().form().stops.length).toBe(1);
+      cmp().setStop(0, '24.72, 46.68');
+      addFilled('24.73, 46.69', '24.735, 46.695');
+      expect(cmp().form().stops.length).toBe(3);
+      expect(cmp().canAddStop()).toBeFalse();
+      cmp().addStop();
+      expect(cmp().form().stops.length).toBe(3);
+      fixture.detectChanges();
+      expect(el().querySelector('.rps-add-stop')).toBeNull();
+      expect(el().textContent).toContain('d3.ride.screens.sim.stops.max');
+    });
+
+    it('an empty or wrong stop blocks the price (never dropped silently)', () => {
+      setup();
+      cmp().useSample();
+      cmp().addStop();
+      cmp().calculate();
+      expect(calls.length).toBe(0);
+      cmp().setStop(0, '24.73');
+      cmp().calculate();
+      fixture.detectChanges();
+      expect(calls.length).toBe(0);
+      expect(el().querySelectorAll('.rps-stop-err').length).toBe(1);
+      cmp().removeStop(0);
+      cmp().calculate();
+      expect(calls.length).toBe(1);
+      expect('stops' in calls[0]).toBeFalse();
+    });
+
+    it('removing the middle stop renumbers the rest (no gap)', () => {
+      setup();
+      cmp().useSample();
+      addFilled('24.72, 46.68', '24.73, 46.69', '24.735, 46.695');
+      cmp().removeStop(1);
+      cmp().calculate();
+      expect(calls[0].stops).toEqual([{ lat: 24.72, lng: 46.68 }, { lat: 24.735, lng: 46.695 }]);
+    });
+
+    it('the map picker lists the stops, and a click fills the picked stop', () => {
+      setup();
+      cmp().useSample();
+      cmp().addStop();
+      expect(cmp().pointKinds()).toEqual(['pickup', 'stop1', 'dropoff']);
+      expect(cmp().picking()).toBe('stop1');
+      cmp().onPicked({ kind: 'stop1', point: { lat: 24.72, lng: 46.68 } });
+      expect(cmp().form().stops[0]).toBe('24.72, 46.68');
+      cmp().removeStop(0);
+      expect(cmp().picking()).toBe('pickup');
+    });
+
+    it('a changed stop marks the shown price as stale', () => {
+      setup();
+      cmp().useSample();
+      addFilled('24.72, 46.68');
+      cmp().calculate();
+      expect(cmp().stale()).toBeFalse();
+      cmp().setStop(0, '24.725, 46.685');
+      expect(cmp().stale()).toBeTrue();
+    });
+
+    it('explains the stop refusals without a retry button', () => {
+      setup();
+      cmp().useSample();
+      addFilled('24.72, 46.68');
+      for (const [code, kind] of [['RIDE_STOPS_NOT_AVAILABLE', 'stopsOff'], ['RIDE_TOO_MANY_STOPS', 'tooManyStops']]) {
+        answer = () => throwError(() => new HttpErrorResponse({ status: 400, error: { errorCode: code } }));
+        cmp().calculate();
+        fixture.detectChanges();
+        expect(cmp().failure()).withContext(code).toBe(kind as never);
+        expect(el().textContent).toContain(`d3.ride.screens.sim.fail.${kind}.title`);
+        expect(el().querySelector('.rd-blocker .rd-btn')).withContext(code).toBeNull();
+      }
+    });
+  });
+
   describe('BUG-5250: brings the result into view when the columns stack', () => {
     let scroll: jasmine.Spy;
     let top: number;

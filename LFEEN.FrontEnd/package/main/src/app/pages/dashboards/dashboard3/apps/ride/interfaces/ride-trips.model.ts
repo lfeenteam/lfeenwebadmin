@@ -100,6 +100,8 @@ export interface RideTripEvent {
   actor: string | null;
   occurredAtUtc: string | null;
   reason: string | null;
+  /** BUG-5252: the reason in words, ready in the request's language, when the relay sends it. */
+  reasonText?: string | null;
 }
 
 export interface RideTripOffer {
@@ -189,11 +191,43 @@ export interface RideTripSnapshot {
   etaSeconds: number | null;
 }
 
+/**
+ * TAS-4127: the person in the car when the account holder booked the trip for someone else
+ * («رحلة لشخص آخر»). The phone comes masked; the full number is read on demand only
+ * (passenger-phone, RideTrips.Manage, written to the audit log by the admin API).
+ */
+export interface RideTripPassenger {
+  name: string;
+  phoneMasked: string | null;
+  /** waiting_for_captain | sending | pending | sent | failed | limit_reached | not_sent (lower-cased). */
+  messageStatusKey: string | null;
+  messagesLeft: number | null;
+}
+
+/** TAS-4127: the full number, read only when the admin presses "Show number" (never stored). */
+export interface RideTripPassengerPhone {
+  name: string;
+  phone: string;
+}
+
+/** The trip-message statuses the page has words for; any other key shows no status chip. */
+export const RIDE_PASSENGER_MESSAGE_STATUSES: readonly string[] = [
+  'waiting_for_captain', 'sending', 'pending', 'sent', 'failed', 'limit_reached', 'not_sent',
+];
+
 export interface RideTripDetail {
   trip: RideTripSnapshot;
+  /** Who booked the trip (the account holder). */
   rider: RideTripPerson | null;
+  /**
+   * TAS-4127: set only when the trip is for another person; absent / null = the rider is in the
+   * car. Optional so the details other pages build (support, disputes, refunds…) stay as they are.
+   */
+  passenger?: RideTripPassenger | null;
   driver: RideTripPerson | null;
   endReason: string | null;
+  /** BUG-5252: the end reason in words, ready in the request's language, when the relay sends it. */
+  endReasonText?: string | null;
   endedBy: string | null;
   canEndForEmergency: boolean;
   events: RideTripEvent[];

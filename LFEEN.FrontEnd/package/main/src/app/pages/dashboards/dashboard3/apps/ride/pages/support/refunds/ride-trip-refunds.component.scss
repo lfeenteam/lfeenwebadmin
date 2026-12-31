@@ -1,0 +1,100 @@
+@use '../../drivers/drivers-ui' as *;
+@use 'refunds-ui';
+
+// TAS-4090 the refund requests tab. The SOS list's styles come first (styleUrls); this file only adds
+// the four counts, the oldest-waiting line, the search box, and the row's status pill. Ink palette;
+// colour only where it means something (amber = waiting on a second admin, red = not sent, green = sent).
+
+.rtr { display: flex; flex-direction: column; gap: 16px; }
+
+.rtr-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.rtr-oldest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $paper;
+  color: $sub;
+  font-size: 12.5px;
+  font-weight: 700;
+
+  i-tabler { color: $faint; }
+}
+
+// ── Toolbar ──────────────────────────────────────────────────────────────────
+.rtr-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
+
+.rtr-search {
+  position: relative;
+  width: 230px;
+  max-width: 100%;
+
+  > i-tabler { position: absolute; inset-inline-start: 11px; top: 50%; color: $faint; transform: translateY(-50%); pointer-events: none; }
+}
+
+.rtr-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 32px 0 34px;
+  box-sizing: border-box;
+  border: 1px solid $line-strong;
+  border-radius: 10px;
+  background: $paper;
+  color: $ink;
+  font: inherit;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+
+  &::placeholder { color: $faint; }
+  &:focus { outline: none; border-color: $ink; box-shadow: var(--d3-focus-ring); }
+  &::-webkit-search-cancel-button { display: none; }
+}
+
+// The input is ltr (RF-…), so its padding is set physically for the icon (start) and the clear button.
+:host-context([dir='rtl']) .rtr-input { padding: 0 34px 0 32px; }
+
+.rtr-clear {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: $faint;
+  cursor: pointer;
+  transform: translateY(-50%);
+
+  &:hover { background: $soft; color: $ink; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+
+.rtr-search-hint { flex-basis: 100%; color: $faint; font-size: 11.5px; text-align: end; }
+
+.rtr-count-warn { background: $warn-soft; color: $warn-text; }
+
+// ── Rows ─────────────────────────────────────────────────────────────────────
+.rtr-table tbody tr { cursor: pointer; }
+.rtr-number { direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
+.rtr-amount { display: inline-flex; align-items: baseline; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.rtr-reason-cell {
+  max-width: 260px;
+
+  strong { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+.rtr-note { margin: 0; }
+
+@media (max-width: 900px) {
+  .rtr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rtr-tools { margin-inline-start: 0; width: 100%; }
+  .rtr-search { flex: 1; width: auto; }
+}

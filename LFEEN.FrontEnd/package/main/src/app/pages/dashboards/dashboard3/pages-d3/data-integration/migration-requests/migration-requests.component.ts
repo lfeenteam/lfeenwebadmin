@@ -10,7 +10,9 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { DataMigrationRequestsService } from '../../../services/data-migration-requests.service';
 import { transportErrorMessage } from '../../../utils/transport-error.util';
-import { MIGRATION_FILTERS, MigrationFilter, MigrationPage, MigrationRequest } from '../data-integration.model';
+import {
+  MIGRATION_FILTERS, MigrationFilter, MigrationPage, MigrationRequest, lastPageIfBeyond, pageFromQuery,
+} from '../data-integration.model';
 import { diDateTime, diFileSize, diNumber, diStatusText } from '../data-integration-format';
 
 const PAGE_SIZE = 20;
@@ -52,7 +54,7 @@ export class MigrationRequestsComponent implements OnInit {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(q => {
       const f = q.get('status') as MigrationFilter | null;
       this.filter = f && this.filters.includes(f) ? f : 'open';
-      this.pageNumber = Math.max(1, Number(q.get('page')) || 1);
+      this.pageNumber = pageFromQuery(q.get('page'));
       this.load();
     });
   }
@@ -66,6 +68,12 @@ export class MigrationRequestsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: page => {
+          // An address past the last page (BUG-5322): step back to it instead of «no requests»; loading stays on.
+          const last = lastPageIfBeyond(page, this.pageNumber);
+          if (last !== null) {
+            this.navigate({ page: last > 1 ? last : null }, true);
+            return;
+          }
           this.page = page;
           this.loading = false;
         },
@@ -88,8 +96,8 @@ export class MigrationRequestsComponent implements OnInit {
     this.navigate({ status: this.filter === 'open' ? null : this.filter, page: n > 1 ? n : null });
   }
 
-  private navigate(queryParams: Record<string, string | number | null>): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge' });
+  private navigate(queryParams: Record<string, string | number | null>, replaceUrl = false): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl });
   }
 
   open(r: MigrationRequest): void {

@@ -67,6 +67,8 @@ export function toFinanceDashboard(raw: unknown): RideFinanceDashboard {
   const ledger = obj(r['ledger']) ?? {};
   const debts = obj(r['riderDebts']) ?? {};
   const ep = obj(r['electronicPayments']) ?? {};
+  // TAS-4090: only when the relay sends it, so an older relay's answer keeps its shape.
+  const refunds = obj(r['refunds']);
 
   const byPaymentMethod: RideFinanceByMethod[] = (Array.isArray(r['byPaymentMethod']) ? r['byPaymentMethod'] : [])
     .map((x: unknown) => obj(x))
@@ -124,6 +126,15 @@ export function toFinanceDashboard(raw: unknown): RideFinanceDashboard {
       failedCount: amount(ep['failedCount']),
       ...sent('paidRatePercent', relayPercent(ep, 'paidRatePercent')),
     },
+    ...(refunds
+      ? {
+        refunds: {
+          cardRefundedHalalas: amount(refunds['cardRefundedHalalas']),
+          pointsRefundedHalalas: amount(refunds['pointsRefundedHalalas']),
+          captainBorneHalalas: amount(refunds['captainBorneHalalas']),
+        },
+      }
+      : {}),
   };
 }
 

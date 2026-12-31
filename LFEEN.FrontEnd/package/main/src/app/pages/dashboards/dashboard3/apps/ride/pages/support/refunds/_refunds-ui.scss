@@ -1,0 +1,28 @@
+@use '../../drivers/drivers-ui' as *;
+
+// TAS-4090: what the refunds tab and one refund's page share: the status pill. Ink palette; colour only
+// where it means something (amber = waiting on a second admin, red = not sent, green = sent).
+
+.rtr-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 3px 12px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: $paper;
+  color: $sub;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  &.is-requested { border-color: $ink; color: $ink; }
+  &.is-in_review { background: $soft; }
+  &.is-awaiting_approval { border-color: $warn-line; background: $warn-soft; color: $warn-text; }
+  &.is-failed { border-color: $danger-line; background: $danger-soft; color: $danger; }
+  &.is-refunded { border-color: $ok-line; background: $ok-soft; color: $ok-text; }
+  &.is-rejected, &.is-withdrawn { color: $faint; }
+}

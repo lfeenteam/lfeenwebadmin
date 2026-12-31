@@ -1,0 +1,107 @@
+@if (items().length || state() === 'error') {
+  <section class="rd-card rta" aria-labelledby="rta-title">
+    <div class="rta-head">
+      <h3 id="rta-title" class="rd-card-title">{{ 'd3.ride.safety.accidents.title' | translate }}</h3>
+      <span class="rd-muted">{{ 'd3.ride.safety.accidents.hint' | translate }}</span>
+    </div>
+
+    @if (state() === 'error') {
+      <div class="rta-error" role="alert">
+        <span>{{ 'd3.ride.safety.accidents.error' | translate }}</span>
+        <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="load()">
+          <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.safety.retry' | translate }}
+        </button>
+      </div>
+    }
+
+    @for (a of items(); track a.accidentId) {
+      <article class="rta-item">
+        <div class="rta-top">
+          <span class="rta-icon" aria-hidden="true"><i-tabler [name]="a.detected ? 'device-mobile' : 'camera'" class="icon-16"></i-tabler></span>
+          <span class="rta-top-text">
+            <strong>{{ (a.detected ? 'd3.ride.safety.accidents.detected' : 'd3.ride.safety.accidents.manual') | translate }}</strong>
+            <span class="rd-muted">
+              {{ 'd3.ride.safety.accidents.recordedAt' | translate: { time: time(a.reportedAtUtc).time, day: time(a.reportedAtUtc).day } }}
+              @if (a.driverName) { · {{ a.driverName }} }
+            </span>
+          </span>
+        </div>
+
+        <dl class="rta-facts">
+          <div><dt>{{ 'd3.ride.safety.accidents.occurredAt' | translate }}</dt><dd [attr.title]="time(a.occurredAtUtc).full">{{ time(a.occurredAtUtc).time || '—' }}</dd></div>
+          <div><dt>{{ 'd3.ride.safety.accidents.tripStatus' | translate }}</dt><dd>{{ tripStatus(a.tripStatusAtReport) }}</dd></div>
+          <div>
+            <dt>{{ 'd3.ride.safety.accidents.location' | translate }}</dt>
+            <dd>
+              @if (mapLink(a); as link) {
+                <a class="rta-link" [href]="link" target="_blank" rel="noopener noreferrer">
+                  <i-tabler name="map-pin" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.safety.accidents.openMap' | translate }}
+                </a>
+              } @else {
+                {{ 'd3.ride.safety.accidents.noLocation' | translate }}
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'd3.ride.safety.accidents.sos' | translate }}</dt>
+            <dd>
+              @if (a.sosIncidentId) { <span class="rta-ltr">{{ ref(a.sosIncidentId) }}</span> }
+              @else { {{ 'd3.ride.safety.accidents.noSos' | translate }} }
+            </dd>
+          </div>
+        </dl>
+
+        @if (a.note) {
+          <p class="rta-note">{{ a.note }}</p>
+        } @else {
+          <p class="rta-note is-empty">{{ 'd3.ride.safety.accidents.noNote' | translate }}</p>
+        }
+
+        @if (a.photos.length) {
+          <div class="rta-photos">
+            @for (p of a.photos; track p.photoId; let n = $index) {
+              @let url = photoUrl(a, p.photoId);
+              <button type="button" class="rta-photo" [class.is-failed]="url === ''" (click)="openPhoto(a, n)" [disabled]="!url"
+                      [attr.aria-label]="'d3.ride.safety.accidents.photo' | translate: { n: n + 1, total: a.photos.length }">
+                @if (url) { <img [src]="url" alt="" loading="lazy"> }
+                @else if (url === '') { <span class="rta-photo-failed"><i-tabler name="photo-off" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.safety.accidents.photoFailed' | translate }}</span> }
+                @else { <span class="rd-skel rta-photo-skel" aria-hidden="true"></span> }
+              </button>
+            }
+          </div>
+        } @else {
+          <p class="rd-muted rta-none">{{ 'd3.ride.safety.accidents.noPhotos' | translate }}</p>
+        }
+
+        @if (showReportLink(a)) {
+          <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm rta-report" (click)="openReport(a.sosIncidentId!)">
+            <i-tabler name="shield-exclamation" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.safety.accidents.openSos' | translate: { id: ref(a.sosIncidentId) } }}
+          </button>
+        }
+      </article>
+    }
+  </section>
+}
+
+@if (viewer(); as v) {
+  @let current = v.accident.photos[v.index];
+  <div class="rd-scrim" aria-hidden="true" (click)="closePhoto()"></div>
+  <div class="rta-viewer" role="dialog" aria-modal="true" [attr.aria-label]="'d3.ride.safety.accidents.photo' | translate: { n: v.index + 1, total: v.accident.photos.length }"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <img [src]="photoUrl(v.accident, current.photoId)" alt="">
+    <div class="rta-viewer-foot">
+      <span class="rd-muted">{{ 'd3.ride.safety.accidents.photo' | translate: { n: v.index + 1, total: v.accident.photos.length } }}</span>
+      <span class="rta-viewer-actions">
+        @if (v.accident.photos.length > 1) {
+          <button type="button" class="rd-icon-btn" (click)="step(-1)" [attr.aria-label]="'d3.ride.safety.accidents.prev' | translate">
+            <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+          </button>
+          <button type="button" class="rd-icon-btn" (click)="step(1)" [attr.aria-label]="'d3.ride.safety.accidents.next' | translate">
+            <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+          </button>
+        }
+        <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="closePhoto()">{{ 'd3.ride.safety.close' | translate }}</button>
+      </span>
+    </div>
+  </div>
+}

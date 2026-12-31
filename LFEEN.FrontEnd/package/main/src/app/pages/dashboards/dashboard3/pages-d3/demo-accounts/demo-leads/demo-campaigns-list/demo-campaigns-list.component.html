@@ -103,7 +103,7 @@
                   @if (canManage() && state(c) !== 'ended') {
                     <mat-slide-toggle [checked]="state(c) === 'active'" [disabled]="busyId === c.id"
                                       [attr.aria-label]="'d3.demoLeads.campaigns.toggle' | translate: { name: c.name }"
-                                      (change)="toggle(c)" (click)="$event.stopPropagation()">
+                                      (change)="toggle(c, $event)" (click)="$event.stopPropagation()">
                       {{ ('d3.demoLeads.campaigns.state.' + state(c)) | translate }}
                     </mat-slide-toggle>
                   } @else {

@@ -71,12 +71,12 @@
   </section>
 
   <div class="action-buttons">
-    <button class="btn btn-reject" type="button" [disabled]="!rejectionNote.trim()" (click)="submitDecision('rejected')">
-      <span>{{ 'd3.unitReview.depositView.rejectBtn' | translate }}</span>
+    <button class="btn btn-reject" type="button" [disabled]="!rejectionNote.trim() || isSubmitting" (click)="submitDecision('rejected')">
+      <span>{{ (submittingDecision === 'rejected' ? 'd3.unitReview.actions.saving' : 'd3.unitReview.depositView.rejectBtn') | translate }}</span>
       <i-tabler name="circle-x"></i-tabler>
     </button>
-    <button class="btn btn-approve" type="button" [disabled]="!!rejectionNote.trim() || !hasDepositData" (click)="submitDecision('approved')">
-      <span>{{ 'd3.unitReview.depositView.approveBtn' | translate }}</span>
+    <button class="btn btn-approve" type="button" [disabled]="!!rejectionNote.trim() || !hasDepositData || isSubmitting" (click)="submitDecision('approved')">
+      <span>{{ (submittingDecision === 'approved' ? 'd3.unitReview.actions.saving' : 'd3.unitReview.depositView.approveBtn') | translate }}</span>
       <i-tabler name="circle-check"></i-tabler>
     </button>
   </div>

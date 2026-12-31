@@ -550,6 +550,38 @@ describe('BookingFinanceTabComponent (BUG-4648: otherAdjustmentsAmount on its ow
     expect(otherRow(el)).toBeNull();
   });
 
+  describe('REL-1058 retest: API sends discountReason "EarlyCheckout" as a flag next to the real discount', () => {
+    it('261029045842149 (1600 − 700 − 100 + 400 = 1200): −700 early checkout and «الخصم −100», not «100 أُسقطت»', () => {
+      const el = render({ nights: 2, pricePerNight: 800, baseRentAmount: 1600, discountAmount: 100, additionalFeesAmount: 400,
+        discountReason: 'EarlyCheckout', earlyCheckoutReductionAmount: 700, otherAdjustmentsAmount: null, totalRentAmount: 1200 });
+      expect(text(el, '[data-testid=finance-hero-breakdown]'))
+        .toBe('إيجار 1,600.00 − 700.00 أُسقطت بسبب الخروج المبكر − خصم 100.00 + رسوم 400.00');
+      expect(text(el, '[data-testid=finance-early-checkout-row]')).toContain('−700.00');
+      expect(text(el, '[data-testid=finance-reduction-row]')).toContain('الخصم');
+      expect(text(el, '[data-testid=finance-reduction-row]')).toContain('−100.00');
+    });
+
+    it('261027192502723 (1500 − 700 − 450 = 350): early checkout row −700 next to «تعديلات أخرى −450»', () => {
+      const el = render({ nights: 3, pricePerNight: 500, baseRentAmount: 1500, discountAmount: 0, additionalFeesAmount: 0,
+        discountReason: 'EarlyCheckout', earlyCheckoutReductionAmount: 700, otherAdjustmentsAmount: -450, totalRentAmount: 350 });
+      expect(text(el, '[data-testid=finance-hero-breakdown]'))
+        .toBe('إيجار 1,500.00 − 700.00 أُسقطت بسبب الخروج المبكر − تعديلات أخرى 450.00');
+      expect(text(el, '[data-testid=finance-early-checkout-row]')).toContain('−700.00');
+      expect(el.querySelector('[data-testid=finance-reduction-row]')).toBeNull();
+    });
+
+    it('260916082821314 (600 − 150 + 75 = 525): early checkout row −150 next to «تعديلات أخرى 75»', () => {
+      const el = render({ nights: 2, pricePerNight: 300, baseRentAmount: 600, discountAmount: 0, additionalFeesAmount: 0,
+        discountReason: 'EarlyCheckout', earlyCheckoutReductionAmount: 150, otherAdjustmentsAmount: 75,
+        totalRentAmount: 525, paidRentAmount: 375, remainingRentAmount: 150 });
+      expect(text(el, '[data-testid=finance-hero-breakdown]'))
+        .toBe('إيجار 600.00 − 150.00 أُسقطت بسبب الخروج المبكر + تعديلات أخرى 75.00');
+      expect(text(el, '[data-testid=finance-early-checkout-row]')).toContain('−150.00');
+      expect(text(el, '[data-testid=finance-other-adjustments-row]')).toContain('75.00');
+      expect(text(el, '[data-testid=finance-remaining]')).toBe('150.00');
+    });
+  });
+
   it('cancelled booking with total 0: the cancellation note only, no other-adjustments row', () => {
     const el = render({ baseRentAmount: 500, discountAmount: 500, additionalFeesAmount: 0, otherAdjustmentsAmount: 20, totalRentAmount: 0 }, 'cancelled');
     expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('أُلغي الحجز، فلا يوجد مبلغ مستحق');

@@ -23,6 +23,7 @@ import {
   statusTone,
 } from 'src/app/pages/dashboards/dashboard3/interfaces/sanction.model';
 import { isForbiddenError } from 'src/app/pages/dashboards/dashboard3/utils/transport-error.util';
+import { readGuidParam } from 'src/app/pages/dashboards/dashboard3/utils/guid-param.util';
 import { plural, riyadhDate, sanctionErrorCode } from '../sanction-ui.util';
 import { SanctionSelectComponent, SanctionSelectOption } from '../sanction-select/sanction-select.component';
 
@@ -79,7 +80,16 @@ export class SanctionsLogComponent implements OnInit {
 
   ngOnInit(): void {
     const q = this.route.snapshot.queryParamMap;
-    this.targetId = q.get(this.isMerchant ? 'accountId' : 'userId');
+    // BUG-5315: a merchant accountId that isn't a GUID (old or hand-edited link) is dropped
+    // from the URL and the list opens on everyone — else the API answers 400 and Retry loops.
+    let dropTarget = false;
+    if (this.isMerchant) {
+      const acc = readGuidParam(q.get('accountId'));
+      this.targetId = acc.id;
+      dropTarget = acc.invalid;
+    } else {
+      this.targetId = q.get('userId');
+    }
     const st = (q.get('status') ?? '').toLowerCase();
     if ((STATUS_FILTERS as readonly string[]).includes(st)) this.status = st;
     const lv = q.get('level') ?? '';
@@ -95,6 +105,7 @@ export class SanctionsLogComponent implements OnInit {
         this.load();
       });
 
+    if (dropTarget) this.syncUrl();
     this.load();
   }
 

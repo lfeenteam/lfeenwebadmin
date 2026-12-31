@@ -10,7 +10,7 @@ import { RideLiveDriver, RideLivePage } from '../../interfaces/ride-live-drivers
 import { RideLiveDriversApi } from '../../services/ride-live-drivers.service';
 import { RideZonesApi } from '../../services/ride-zones.service';
 import { RideDriversApi, RideDriversLocalService, RideDriversQueue } from '../../services/ride-drivers.service';
-import { RideDriversComponent, countOf, readState } from './ride-drivers.component';
+import { RideDriversComponent, countOf, daysUntil, readState } from './ride-drivers.component';
 
 /** The local source answers after 300 ms. */
 const WAIT = 350;
@@ -225,6 +225,61 @@ describe('RideDriversComponent (TAS-3518)', () => {
     expect(rows()[0].querySelector('.rdl-req-title')!.textContent).toContain('d3.ride.drivers.queue.carReplace');
     flush();
   }));
+
+  it('TAS-4157: adding a car shows only the new car (with its plate), no arrow', fakeAsync(() => {
+    queueSetup('vehicle_change_pending', [{
+      ...emptyRow(), driverId: 'v1', name: 'بندر', vehicleLabel: 'Toyota Camry 2017',
+      newVehicle: { kind: 'add', label: 'Hyundai Elantra 2024', plateNumber: 'ا ب ج 1234' },
+    }]);
+    const row = rows()[0];
+    expect(row.querySelector('.rdl-req-title')!.textContent).toContain('d3.ride.drivers.queue.carAdd');
+    const sub = row.querySelector('.rdl-req-sub')!;
+    expect(sub.textContent).toContain('Hyundai Elantra 2024 · ا ب ج 1234');
+    expect(sub.textContent).not.toContain('Toyota Camry 2017');
+    expect(sub.querySelector('.rdl-car-old')).toBeNull();
+    flush();
+  }));
+
+  it('TAS-4157: a car request without newVehicle still shows the current car and the general title', fakeAsync(() => {
+    queueSetup('vehicle_change_pending', [{ ...emptyRow(), driverId: 'v1', name: 'بندر', vehicleLabel: 'Toyota Camry 2017' }]);
+    const row = rows()[0];
+    expect(row.querySelector('.rdl-req-title')!.textContent).toContain('d3.ride.drivers.queue.carRequest');
+    expect(row.querySelector('.rdl-req-sub')!.textContent).toContain('Toyota Camry 2017');
+    expect(row.querySelector('.rdl-wait.is-late')).toBeNull();
+    flush();
+  }));
+
+  it('TAS-4157: a renewal reads the current copy\'s expiry date over the nearest expiry', fakeAsync(() => {
+    const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    queueSetup('renewal_pending', [{
+      ...emptyRow(), driverId: 'r1', name: 'حسن', atUtc: ago(240 * H), renewalPending: true, requestSubmittedAtUtc: ago(2 * H),
+      // The nearest expiry is another document, far away: without the date the row had no detail.
+      renewalDocType: 'driving_license', renewalCurrentExpiresOn: inDays(5), nearestExpiryDocType: 'vehicle_insurance', nearestExpiresInDays: 300,
+    }]);
+    const sub = rows()[0].querySelector('.rdl-req-sub')!;
+    expect(sub.textContent).toContain('d3.ride.drivers.queue.expiresIn');
+    expect(sub.querySelector('.is-warn')).not.toBeNull();
+    expect(rows()[0].querySelector('.rdl-wait.is-late')).toBeNull(); // sent 2 hours ago
+    flush();
+    // A far current expiry (the test site's 4,368 days) shows no line, only the title.
+    TestBed.resetTestingModule();
+    queueSetup('renewal_pending', [{
+      ...emptyRow(), driverId: 'r1', name: 'حسن', renewalPending: true, renewalDocType: 'driving_license',
+      renewalCurrentExpiresOn: inDays(4368), nearestExpiryDocType: 'driving_license', nearestExpiresInDays: 4368,
+    }]);
+    expect(rows()[0].querySelector('.rdl-req-title')!.textContent).toContain('d3.ride.drivers.queue.renewalOf');
+    expect(rows()[0].querySelector('.rdl-req-sub')).toBeNull();
+    flush();
+  }));
+
+  it('TAS-4157: daysUntil counts calendar days and ignores bad dates', () => {
+    const now = new Date(2026, 11, 31, 23, 30);
+    expect(daysUntil('2027-01-05', now)).toBe(5);
+    expect(daysUntil('2026-12-31', now)).toBe(0);
+    expect(daysUntil('2026-12-29T00:00:00Z', now)).toBe(-2);
+    expect(daysUntil('غير معروف', now)).toBeNull();
+    expect(daysUntil(null, now)).toBeNull();
+  });
 
   it('shows each captain as a card and adds the next page with "Show more"', fakeAsync(() => {
     const item = (i: number): RideDriverListItem => ({

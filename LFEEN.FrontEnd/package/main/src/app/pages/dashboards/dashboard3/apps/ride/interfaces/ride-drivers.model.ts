@@ -271,20 +271,24 @@ export interface RideDriverListItem {
   rating: number | null;
   tripCount: number | null;
   /**
-   * TAS-4157 (asked of the backend; absent until it sends them): when the request itself was sent
+   * TAS-4157 (optional; null when it doesn't apply): when the request itself was sent
    * (statusChangedAtUtc is the captain's own change — for an approved captain, his approval),
-   * the document sent for renewal, why a request was sent back, and the car asked for.
+   * the document sent for renewal and when its current copy expires, why a request was sent back,
+   * and the car asked for.
    */
   requestSubmittedAtUtc?: string | null;
   renewalDocType?: string | null;
+  /** The current (pre-renewal) copy's expiry date (yyyy-MM-dd), not the new one's. */
+  renewalCurrentExpiresOn?: string | null;
   returnReason?: string | null;
   newVehicle?: RideRequestedVehicle | null;
 }
 
-/** TAS-4157: the car a vehicle request asks for (edit the current one, or replace it). */
+/** TAS-4157: the car a vehicle request asks for (edit the current one, replace it, or add another). */
 export interface RideRequestedVehicle {
-  kind: 'edit' | 'replace' | null;
+  kind: 'edit' | 'replace' | 'add' | null;
   label: string | null;
+  plateNumber?: string | null;
 }
 
 /** TAS-3849: documentsStatus, and the list's `documents` filter. */

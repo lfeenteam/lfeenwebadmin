@@ -8,9 +8,10 @@ import { toOptions } from '../utils/ride-pricing-normalize';
 import { environment } from '../../../../../../../environments/environment';
 import {
   RIDE_TRIP_EMERGENCY_STATUSES, RIDE_TRIP_LIVE_STATUSES, RIDE_TRIP_STATUSES, RIDE_TRIPS_RULES,
-  RideTripDetail, RideTripEvent, RideTripListItem, RideTripOffer, RideTripPerson, RideTripsPage, RideTripsQuery,
+  RideTripDetail, RideTripEvent, RideTripListItem, RideTripOffer, RideTripPassengerPhone, RideTripPerson, RideTripsPage,
+  RideTripsQuery,
 } from '../interfaces/ride-trips.model';
-import { daysInRange, isDay, toTripDetail, toTripsPage } from '../utils/ride-trips-normalize';
+import { daysInRange, isDay, toPassengerPhone, toTripDetail, toTripsPage } from '../utils/ride-trips-normalize';
 
 /**
  * TAS-3596: true = the trips pages work on local sample data with no request to the admin API (a
@@ -25,6 +26,13 @@ export abstract class RideTripsApi {
   abstract get(tripId: string): Observable<RideTripDetail>;
   /** Ends a trip from assigned … in_progress; answers the trip's details after it closes. */
   abstract emergencyEnd(tripId: string, reason: string): Observable<RideTripDetail>;
+  /**
+   * TAS-4127: the full number of the person in the car (a trip booked for someone else). Asked only
+   * when the admin presses "Show number" (RideTrips.Manage); every read is written to the audit log
+   * by the admin API, so it is sent once (no retry) and the answer is never cached.
+   * 404 RIDE_PASSENGER_PHONE_NOT_KEPT = no other passenger, or the number was erased.
+   */
+  abstract passengerPhone(tripId: string): Observable<RideTripPassengerPhone>;
   /**
    * The platform's vehicle categories (key → Arabic / English name), so a trip's category shows by
    * its real name, a newly added one too. Best effort: without access to the list it is empty and
@@ -58,6 +66,17 @@ export class RideTripsHttpService extends RideTripsApi {
     return this.http
       .post<unknown>(`${this.base}/${encodeURIComponent(tripId)}/emergency-end`, { reason })
       .pipe(map((raw) => toTripDetail(raw, tripId)));
+  }
+
+  passengerPhone(tripId: string): Observable<RideTripPassengerPhone> {
+    return this.http.get<unknown>(`${this.base}/${encodeURIComponent(tripId)}/passenger-phone`).pipe(
+      map((raw) => {
+        const phone = toPassengerPhone(raw);
+        // An answer without a number reads like "not kept" (nothing to show).
+        if (!phone) throw fail(404, 'RIDE_PASSENGER_PHONE_NOT_KEPT', '');
+        return phone;
+      })
+    );
   }
 
   categories(): Observable<RidePricingOption[]> {
@@ -231,8 +250,16 @@ function sampleTrip(i: number, now: number): LocalTrip {
         })
       : null,
   };
+  // TAS-4127: one sample trip booked for someone else (the second in_progress one, so the trips the
+  // tests pick by status stay as they were).
+  if (i === PASSENGER_SAMPLE_INDEX) {
+    detail.passenger = { name: 'أم سارة العتيبي', phoneMasked: '05****4567', messageStatusKey: 'sent', messagesLeft: 2 };
+  }
   return { ...item, detail };
 }
+
+const PASSENGER_SAMPLE_INDEX = 5;
+const PASSENGER_SAMPLE_PHONE = '+966551234567';
 
 const fail = (status: number, errorCode: string, message: string) =>
   new HttpErrorResponse({ status, error: { success: false, errorCode, message } });
@@ -325,6 +352,14 @@ export class RideTripsLocalService extends RideTripsApi {
       t.detail.endedBy = 'admin';
       t.detail.canEndForEmergency = false;
       return structuredClone(t.detail);
+    });
+  }
+
+  passengerPhone(tripId: string): Observable<RideTripPassengerPhone> {
+    return this.reply(() => {
+      const passenger = this.trips.find((x) => x.tripId === tripId)?.detail.passenger;
+      if (!passenger) throw fail(404, 'RIDE_PASSENGER_PHONE_NOT_KEPT', 'رقم الراكب غير محفوظ.');
+      return { name: passenger.name, phone: PASSENGER_SAMPLE_PHONE };
     });
   }
 

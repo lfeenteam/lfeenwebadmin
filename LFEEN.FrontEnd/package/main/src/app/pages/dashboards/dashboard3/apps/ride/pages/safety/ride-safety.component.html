@@ -124,7 +124,15 @@
                     <td>
                       <div class="rs-who">
                         <span class="rs-avatar" [class.is-driver]="i.reporterRole === 'driver'" aria-hidden="true">{{ initials(i.reporterName) }}</span>
-                        <span class="rs-who-text"><strong>{{ i.reporterName || '—' }}</strong><span>{{ text('role', i.reporterRole) }}</span></span>
+                        <span class="rs-who-text"><strong>{{ i.reporterName || '—' }}</strong>
+                          <span class="rs-role">{{ text('role', i.reporterRole) }}
+                            @if (i.isAutomatic) {
+                              <span class="rs-auto" [attr.title]="'d3.ride.safety.automaticHint' | translate">
+                                <i-tabler name="device-mobile" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.safety.automatic' | translate }}
+                              </span>
+                            }
+                          </span>
+                        </span>
                       </div>
                     </td>
                     <td>
@@ -139,7 +147,12 @@
                       </span>
                     </td>
                     <td>
-                      <span class="rs-presses" [class.is-hot]="i.pressCount > 1" [attr.aria-label]="'d3.ride.safety.pressesAria' | appPlural: i.pressCount">×{{ i.pressCount }}</span>
+                      @if (i.pressCount === 0) {
+                        <!-- TAS-4113: the phone sent the report itself; nobody pressed the button. -->
+                        <span class="rs-no-press" [attr.aria-label]="'d3.ride.safety.noPressAria' | translate"><strong aria-hidden="true">—</strong><span aria-hidden="true">{{ 'd3.ride.safety.noPress' | translate }}</span></span>
+                      } @else {
+                        <span class="rs-presses" [class.is-hot]="i.pressCount > 1" [attr.aria-label]="'d3.ride.safety.pressesAria' | appPlural: i.pressCount">×{{ i.pressCount }}</span>
+                      }
                     </td>
                     <td>
                       <span class="rs-loc" [class.is-weak]="i.locationSource === 'driver_last_point'">

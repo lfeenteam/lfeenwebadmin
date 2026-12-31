@@ -92,9 +92,9 @@ export function groupMarkerHtml(members: LiveMapPin[]): { html: string; size: nu
 
 /**
  * Google's map in greys, so the only colours on it are the captains' statuses. Places, transit and
- * road badges hidden; parks and water kept as soft greys for orientation.
+ * road badges hidden; parks and water kept as soft greys for orientation. Shared with the demand map (TAS-4211).
  */
-const MAP_STYLES = [
+export const MAP_STYLES = [
   { elementType: 'geometry', stylers: [{ color: '#F3F3F2' }] },
   { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
   { elementType: 'labels.text.fill', stylers: [{ color: '#7C7C7A' }] },

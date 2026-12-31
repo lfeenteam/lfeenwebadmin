@@ -1,0 +1,179 @@
+@if (status() === 'loading' && !data()) {
+  <div class="rs-skeleton" aria-hidden="true">
+    <div class="rs-kpis rtr-kpis">
+      @for (k of [1, 2, 3, 4]; track k) { <span class="rd-skel rs-skel-card"></span> }
+    </div>
+    <span class="rd-skel rs-skel-table"></span>
+  </div>
+} @else if (status() !== 'ready' && status() !== 'loading') {
+  <div class="rd-card rd-blocker" role="alert">
+    <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+      <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+    </span>
+    <h2>{{ 'd3.ride.support.refunds.blocker.' + status() + '.title' | translate }}</h2>
+    <p>{{ 'd3.ride.support.refunds.blocker.' + status() + '.text' | translate }}</p>
+    @if (status() !== 'forbidden') {
+      <button type="button" class="rd-btn" (click)="load()">
+        <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.retry' | translate }}
+      </button>
+    }
+  </div>
+} @else {
+  <div class="rtr">
+    <!-- The four waiting counts (over every refund, whatever the filter) -->
+    <section class="rs-kpis rtr-kpis" [attr.aria-label]="'d3.ride.support.refunds.kpi.label' | translate">
+      <div class="rs-kpi" [class.is-warn]="counts().requested > 0">
+        <div class="rs-kpi-top">{{ 'd3.ride.support.refunds.kpi.requested' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="inbox" class="icon-16"></i-tabler></span></div>
+        <strong class="rs-kpi-value">{{ counts().requested }}</strong>
+        <span class="rs-kpi-hint">{{ 'd3.ride.support.refunds.kpi.requestedHint' | translate }}</span>
+      </div>
+      <div class="rs-kpi">
+        <div class="rs-kpi-top">{{ 'd3.ride.support.refunds.kpi.inReview' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="user-check" class="icon-16"></i-tabler></span></div>
+        <strong class="rs-kpi-value">{{ counts().inReview }}</strong>
+        <span class="rs-kpi-hint">{{ 'd3.ride.support.refunds.kpi.inReviewHint' | translate }}</span>
+      </div>
+      <div class="rs-kpi" [class.is-warn]="counts().awaitingApproval > 0">
+        <div class="rs-kpi-top">{{ 'd3.ride.support.refunds.kpi.awaitingApproval' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="users" class="icon-16"></i-tabler></span></div>
+        <strong class="rs-kpi-value">{{ counts().awaitingApproval }}</strong>
+        <span class="rs-kpi-hint">{{ 'd3.ride.support.refunds.kpi.awaitingApprovalHint' | translate }}</span>
+      </div>
+      <div class="rs-kpi" [class.is-danger]="counts().failed > 0">
+        <div class="rs-kpi-top">{{ 'd3.ride.support.refunds.kpi.failed' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="credit-card" class="icon-16"></i-tabler></span></div>
+        <strong class="rs-kpi-value">{{ counts().failed }}</strong>
+        <span class="rs-kpi-hint">{{ 'd3.ride.support.refunds.kpi.failedHint' | translate }}</span>
+      </div>
+    </section>
+
+    @if (oldestAge()) {
+      <div class="rtr-oldest" role="status">
+        <i-tabler name="clock" class="icon-16" aria-hidden="true"></i-tabler>
+        <span>{{ 'd3.ride.support.refunds.oldest' | translate: { age: oldestAge() } }}</span>
+      </div>
+    }
+
+    <section class="rd-card rs-card">
+      <div class="rs-card-head rtr-head">
+        <div class="rs-tabs" role="tablist" [attr.aria-label]="'d3.ride.support.refunds.filters.label' | translate">
+          @for (f of filters; track f) {
+            <button type="button" class="rs-tab" role="tab" [attr.aria-selected]="filter() === f" (click)="setFilter(f)">
+              {{ text('filters', f) }}
+              @if (f === 'active' && counts().requested + counts().inReview > 0) {
+                <span class="rs-count">{{ counts().requested + counts().inReview }}</span>
+              } @else if (f === 'awaiting_approval' && counts().awaitingApproval > 0) {
+                <span class="rs-count rtr-count-warn">{{ counts().awaitingApproval }}</span>
+              } @else if (f === 'failed' && counts().failed > 0) {
+                <span class="rs-count is-red">{{ counts().failed }}</span>
+              }
+            </button>
+          }
+        </div>
+        <div class="rtr-tools">
+          <div class="rtr-search">
+            <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
+            <input id="rtr-search" type="search" class="rtr-input" dir="ltr" autocomplete="off" [value]="search()" (input)="onSearchInput($any($event.target).value)"
+                   (keydown.enter)="applySearch(search())" [placeholder]="'d3.ride.support.refunds.search' | translate"
+                   [attr.aria-label]="'d3.ride.support.refunds.searchLabel' | translate" [attr.aria-describedby]="searchTooShort() ? 'rtr-search-hint' : null">
+            @if (search()) {
+              <button type="button" class="rtr-clear" (click)="clearSearch()" [attr.aria-label]="'d3.ride.support.refunds.clearSearch' | translate">
+                <i-tabler name="x" class="icon-14" aria-hidden="true"></i-tabler>
+              </button>
+            }
+          </div>
+          @if (refreshing() || (status() === 'loading' && data())) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+          @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.support.localData' | translate }}</span> }
+          <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="load(true)" [disabled]="status() === 'loading' || refreshing()">
+            <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refresh' | translate }}
+          </button>
+        </div>
+        @if (searchTooShort()) { <span id="rtr-search-hint" class="rtr-search-hint">{{ 'd3.ride.support.refunds.searchMin' | translate: { min: numberMin } }}</span> }
+      </div>
+
+      @if (items().length) {
+        <div class="rs-scroll">
+          <table class="rs-table rtr-table">
+            <caption class="rd-sr">{{ 'd3.ride.support.refunds.listLabel' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'd3.ride.support.refunds.cols.number' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.refunds.cols.people' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.refunds.cols.reason' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.refunds.cols.amount' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.refunds.cols.status' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.refunds.cols.owner' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.refunds.cols.requestedAt' | translate }}</th>
+                <th scope="col"><span class="rd-sr">{{ 'd3.ride.support.refunds.cols.open' | translate }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of items(); track r.refundId) {
+                <tr [class]="'rtr-row is-' + shown(r)" tabindex="0" [attr.aria-label]="'d3.ride.support.refunds.openRefund' | translate: { number: r.number || r.refundId }"
+                    (click)="open(r)" (keydown)="onRowKey($event, r)">
+                  <td><span class="rs-ref rtr-number">{{ r.number || '—' }}</span></td>
+                  <td>
+                    <div class="rs-who">
+                      <span class="rs-avatar" aria-hidden="true">{{ initials(r.riderName) }}</span>
+                      <span class="rs-who-text">
+                        <strong>{{ r.riderName || '—' }}</strong>
+                        <span>{{ 'd3.ride.support.refunds.captainShort' | translate: { name: r.driverName || '—' } }}</span>
+                      </span>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="rs-stack rtr-reason-cell">
+                      <span>{{ reason(r) }}</span>
+                      @if (r.reasonText) { <strong [attr.title]="r.reasonText">{{ r.reasonText }}</strong> }
+                    </span>
+                  </td>
+                  <td>
+                    <span class="rs-stack">
+                      <strong class="rtr-amount">{{ amount(r) }}<app-ride-riyal></app-ride-riyal></strong>
+                      @if (partly(r)) { <span>{{ 'd3.ride.support.refunds.ofRequested' | translate: { amount: money(r.requestedHalalas) } }}</span> }
+                    </span>
+                  </td>
+                  <td><span class="rtr-status" [class]="'is-' + shown(r)">{{ text('status', shown(r)) }}</span></td>
+                  <td>
+                    @if (owner(r); as o) {
+                      <span class="rs-stack"><strong>{{ o }}</strong></span>
+                    } @else {
+                      <span class="rd-muted">{{ 'd3.ride.support.refunds.notTaken' | translate }}</span>
+                    }
+                  </td>
+                  <td>
+                    <span class="rs-stack"><strong [attr.title]="time(r.requestedAtUtc).full">{{ age(r.requestedAtUtc) || '—' }}</strong>
+                      <span>{{ time(r.requestedAtUtc).day || time(r.requestedAtUtc).time }}</span>
+                    </span>
+                  </td>
+                  <td><div class="rs-row-actions"><i-tabler name="chevron-left" class="icon-18 rs-go rd-flip" aria-hidden="true"></i-tabler></div></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        @let emptyKey = number() ? 'search' : filter() === 'active' || filter() === 'all' ? 'active' : 'other';
+        <div class="rs-empty">
+          <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="receipt-refund" class="icon-24"></i-tabler></span>
+          <strong>{{ 'd3.ride.support.refunds.empty.' + emptyKey + '.title' | translate }}</strong>
+          <span>{{ 'd3.ride.support.refunds.empty.' + emptyKey + '.text' | translate: { number: number() } }}</span>
+        </div>
+      }
+
+      <div class="rs-foot">
+        <span>{{ 'd3.ride.support.refunds.order' | translate }}</span>
+        @if ((data()?.totalPages ?? 1) > 1) {
+          <nav class="rs-pager" [attr.aria-label]="'d3.ride.support.refunds.pager' | translate">
+            <button type="button" class="rd-icon-btn" (click)="goPage(pageNumber() - 1)" [disabled]="pageNumber() <= 1" [attr.aria-label]="'d3.ride.support.pager.prev' | translate">
+              <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+            </button>
+            <span>{{ 'd3.ride.support.pager.of' | translate: { page: pageNumber(), pages: data()?.totalPages } }}</span>
+            <button type="button" class="rd-icon-btn" (click)="goPage(pageNumber() + 1)" [disabled]="pageNumber() >= (data()?.totalPages ?? 1)" [attr.aria-label]="'d3.ride.support.pager.next' | translate">
+              <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+            </button>
+          </nav>
+        }
+      </div>
+    </section>
+
+    <p class="rd-alert is-info rtr-note"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refunds.note' | translate }}</p>
+  </div>
+}

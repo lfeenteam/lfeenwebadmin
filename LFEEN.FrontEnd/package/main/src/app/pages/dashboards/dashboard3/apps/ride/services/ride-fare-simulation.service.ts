@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { environment } from '../../../../../../../environments/environment';
-import { RideFareSimulation, RideFareSimulationInput } from '../interfaces/ride-admin-screens.model';
+import { RIDE_SIM_MAX_STOPS, RideFareSimulation, RideFareSimulationInput } from '../interfaces/ride-admin-screens.model';
 import { RidePricingOption } from '../interfaces/ride-pricing.model';
 import { toFareSimulation } from '../utils/ride-admin-screens-normalize';
 import { toOptions } from '../utils/ride-pricing-normalize';
@@ -29,12 +29,16 @@ export class RideFareSimulationHttpService extends RideFareSimulationApi {
   private categoriesUrl = `${environment.apiBaseUrl}/api/admin/ride/vehicle-categories`;
 
   simulate(input: RideFareSimulationInput): Observable<RideFareSimulation | null> {
-    const params = new HttpParams()
+    let params = new HttpParams()
       .set('pickupLatitude', String(input.pickup.lat))
       .set('pickupLongitude', String(input.pickup.lng))
       .set('dropoffLatitude', String(input.dropoff.lat))
       .set('dropoffLongitude', String(input.dropoff.lng))
       .set('categoryKey', input.categoryKey);
+    // TAS-3994: the stops in order, numbered from 1 with no gap, each as a whole lat + lng pair.
+    (input.stops ?? []).slice(0, RIDE_SIM_MAX_STOPS).forEach((s, i) => {
+      params = params.set(`stop${i + 1}Latitude`, String(s.lat)).set(`stop${i + 1}Longitude`, String(s.lng));
+    });
     return this.http.get<unknown>(this.url, { params }).pipe(map(toFareSimulation));
   }
 

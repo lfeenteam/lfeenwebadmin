@@ -1,0 +1,47 @@
+<div class="rtp" role="group" [attr.aria-label]="'d3.ride.trips.passenger.inCar' | translate">
+  <div class="rtp-person">
+    <span class="rtp-avatar" aria-hidden="true">{{ initial() }}</span>
+    <span class="rtp-text">
+      <span class="rtp-muted">{{ 'd3.ride.trips.passenger.inCar' | translate }}</span>
+      <strong class="rtp-name">{{ passenger().name || '—' }}</strong>
+    </span>
+    <span class="rtp-chip">{{ 'd3.ride.trips.passenger.actual' | translate }}</span>
+  </div>
+
+  <div class="rtp-phone-row" aria-live="polite">
+    <span class="rtp-phone" dir="ltr">{{ phone() ?? passenger().phoneMasked ?? '—' }}</span>
+    @if (canReveal()) {
+      @if (phone()) {
+        <button type="button" class="rtp-btn rtp-copy" (click)="copy()">
+          <i-tabler [name]="copied() ? 'check' : 'copy'" class="icon-16" aria-hidden="true"></i-tabler>
+          {{ (copied() ? 'd3.ride.trips.passenger.copied' : 'd3.ride.trips.passenger.copy') | translate }}
+        </button>
+      } @else if (state() !== 'notKept' && state() !== 'forbidden') {
+        <button type="button" class="rtp-btn rtp-reveal" [disabled]="state() === 'loading'" [attr.aria-busy]="state() === 'loading'" (click)="reveal()">
+          <i-tabler name="eye" class="icon-16" aria-hidden="true"></i-tabler>
+          {{ (state() === 'loading' ? 'd3.ride.trips.passenger.revealing' : 'd3.ride.trips.passenger.reveal') | translate }}
+        </button>
+      }
+    }
+  </div>
+
+  @if (statusKey(); as key) {
+    <div class="rtp-msg">
+      <span class="rtp-muted">{{ 'd3.ride.trips.passenger.message' | translate }}</span>
+      <span class="rtp-status" [class]="statusTone()">{{ 'd3.ride.trips.passenger.status.' + key | translate }}</span>
+      @if (passenger().messagesLeft !== null) {
+        <span class="rtp-muted">· {{ 'd3.ride.trips.passenger.messagesLeft' | appPlural: passenger().messagesLeft }}</span>
+      }
+    </div>
+  }
+
+  @switch (state()) {
+    @case ('shown') { <p class="rtp-note">{{ 'd3.ride.trips.passenger.logged' | translate }}</p> }
+    @case ('notKept') { <p class="rtp-note is-danger">{{ 'd3.ride.trips.passenger.notKept' | translate }}</p> }
+    @case ('forbidden') { <p class="rtp-note is-danger">{{ 'd3.ride.trips.passenger.forbidden' | translate }}</p> }
+    @case ('error') { <p class="rtp-note is-danger">{{ 'd3.ride.trips.passenger.error' | translate }}</p> }
+    @default {
+      @if (!canReveal()) { <p class="rtp-note">{{ 'd3.ride.trips.passenger.needsManage' | translate }}</p> }
+    }
+  }
+</div>

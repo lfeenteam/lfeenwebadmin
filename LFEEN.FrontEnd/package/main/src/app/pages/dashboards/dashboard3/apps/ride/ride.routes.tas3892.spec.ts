@@ -32,6 +32,8 @@ const EXPECTED: Record<string, string> = {
   'captain-terms/:version': 'RideDrivers.View',
   'captain-terms/:version/acceptances': 'RideDrivers.View',
   'operations-map': 'RideDrivers.View',
+  // TAS-4211: the relay reads the demand map with RideTrips.View.
+  'demand-map': 'RideTrips.View',
   trips: 'RideTrips.View',
   'trips/reports': 'RideTrips.View',
   'trips/:tripId': 'RideTrips.View',
@@ -47,6 +49,8 @@ const EXPECTED: Record<string, string> = {
   'sos/:incidentId': 'RideSafety.View',
   support: 'RideSupport.View',
   'support/disputes/:disputeId': 'RideSupport.View',
+  // TAS-4090: one refund request, under the support page's guard.
+  'support/refunds/:refundId': 'RideSupport.View',
   'support/:caseId': 'RideSupport.View',
   finance: 'RideFinance.View',
   'financial-reports': 'RideFinance.View',

@@ -25,6 +25,7 @@ import { ConnectConfirmData, ConnectConfirmDialogComponent, ConnectConfirmResult
 import { canManageConnect, connectDate, connectErrorMessage, labelOr, readConnectError } from '../connectivity.util';
 import { ISSUE_SEVERITY_TONES, ISSUE_STATUS_TONES } from '../connectivity.labels';
 import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
+import { readGuidParam } from '../../../utils/guid-param.util';
 
 const PAGE_SIZE = 20;
 /** The two calendar (iCal) issue types are new — marked in the list. */
@@ -83,12 +84,19 @@ export class ChannelIssuesComponent implements OnInit {
   ngOnInit(): void {
     // ?status=&type=&accountId=&page= — the URL is the source of truth.
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      // BUG-5315: an accountId that isn't a GUID (old or hand-edited link) is taken out of
+      // the URL — the next emission loads every account; no 400 that Retry can't get past.
+      const account = readGuidParam(params.get('accountId'));
+      if (account.invalid) {
+        this.updateQuery({ accountId: null, page: null }, true);
+        return;
+      }
       const status = params.get('status') as ChannelIssueStatusFilter | null;
       const type = params.get('type');
       const page = Number(params.get('page'));
       this.status = status && CHANNEL_ISSUE_STATUS_FILTERS.includes(status) ? status : 'open';
       this.type = type && (CHANNEL_ISSUE_TYPES as readonly string[]).includes(type) ? type : null;
-      this.accountId = params.get('accountId');
+      this.accountId = account.id;
       this.page = Number.isInteger(page) && page > 0 ? page : 1;
       this.load();
     });

@@ -103,6 +103,19 @@ export interface RideFinanceDashboard {
   ledger: RideFinanceLedger;
   riderDebts: RideFinanceRiderDebts;
   electronicPayments: RideFinanceElectronicPayments;
+  /** TAS-4090: refunds sent in the period; left out by a relay older than it (the card then hides). */
+  refunds?: RideFinanceRefunds;
+}
+
+/**
+ * TAS-4090: riders' trip refunds sent in the period (counted when sent, not when asked), from
+ * ride.TripRefunds. captainBorneHalalas = what actually came off captains' ledgers (may be less
+ * than the share asked at approval).
+ */
+export interface RideFinanceRefunds {
+  cardRefundedHalalas: number;
+  pointsRefundedHalalas: number;
+  captainBorneHalalas: number;
 }
 
 /** The four CSV reports (A-037), each under …/finance-dashboard/export/{kind}. */

@@ -16,7 +16,7 @@
                 [title]="(numberCopied ? 'd3.bookings.detail.copied' : 'd3.bookings.detail.copyNumber') | translate">
                 <i-tabler [name]="numberCopied ? 'check' : 'copy'" class="icon-16" [class.tw-text-emerald-600]="numberCopied"></i-tabler>
               </button>
-              <span class="status-badge" [class]="'status-' + bookingDetail.status">{{ statusLabel(bookingDetail.status) }}</span>
+              <span class="status-badge" [class]="'status-' + bookingDetail.status">{{ statusText(bookingDetail) }}</span>
             }
           </div>
         </div>

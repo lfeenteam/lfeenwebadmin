@@ -145,7 +145,13 @@
               </span>
             </div>
 
-            <div class="col-updated" role="cell">{{ lastUpdated(f) }}</div>
+            @let updated = lastUpdatedParts(f);
+            <div class="col-updated hfq-updated" role="cell">
+              <span class="hfq-updated-date">{{ updated.date }}</span>
+              @if (updated.time) {
+                <span class="hfq-updated-time">{{ updated.time }}</span>
+              }
+            </div>
 
             <div class="col-actions sfq-actions" role="cell">
               @if (can().update) {

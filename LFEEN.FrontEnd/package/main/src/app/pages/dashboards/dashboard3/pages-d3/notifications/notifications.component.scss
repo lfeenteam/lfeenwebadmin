@@ -252,10 +252,18 @@
   opacity: 0.6;
   transition: opacity 0.15s, background 0.15s, color 0.15s;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: var(--d3-red-50);
     color: var(--d3-red-600);
   }
+
+}
+
+// BUG-5327: locked while its DELETE runs. Scoped under the row so it beats the row-hover
+// `opacity: 1` (the pointer is on the row while clicking).
+.notification-item .delete-btn:disabled {
+  cursor: wait;
+  opacity: 0.35;
 }
 
 .chevron-icon {

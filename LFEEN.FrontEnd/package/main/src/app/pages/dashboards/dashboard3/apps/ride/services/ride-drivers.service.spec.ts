@@ -194,6 +194,29 @@ describe('Ride drivers data (TAS-3518)', () => {
       expect(toDriverPage({ items: [] }, 3, 20).totalCount).toBeNull();
     });
 
+    it('TAS-4157: reads the request fields (REL-1050), and null when absent', () => {
+      const page = toDriverPage({ items: [
+        { driverId: 'r1', statusKey: 'approved', statusChangedAtUtc: '2026-12-20T09:00:00Z', requestSubmittedAtUtc: '2026-12-28T14:12:00Z',
+          renewalDocType: 'driving_license', renewalCurrentExpiresOn: '2027-01-05' },
+        { driverId: 'v1', vehicleMake: 'Toyota', vehicleModel: 'Camry', vehicleYear: 2017,
+          newVehicle: { kind: 'ADD', make: 'Hyundai', model: 'Elantra', year: 2024, plateNumber: 'ا ب ج 1234' } },
+        { driverId: 'v2', newVehicle: { kind: 'other', make: null, model: null, year: null, plateNumber: null } },
+        { driverId: 'c1', returnReason: 'صورة الاستمارة غير واضحة' },
+        { driverId: 'x1' },
+      ] }, 1, 20);
+      const [r, v, empty, c, none] = page.items;
+      expect(r).toEqual(jasmine.objectContaining({
+        requestSubmittedAtUtc: '2026-12-28T14:12:00Z', atUtc: '2026-12-20T09:00:00Z', renewalDocType: 'driving_license', renewalCurrentExpiresOn: '2027-01-05',
+      }));
+      expect(v.newVehicle).toEqual({ kind: 'add', label: 'Hyundai Elantra 2024', plateNumber: 'ا ب ج 1234' });
+      expect(v.vehicleLabel).toBe('Toyota Camry 2017');
+      expect(empty.newVehicle).toBeNull(); // an unknown kind with no car says nothing
+      expect(c.returnReason).toBe('صورة الاستمارة غير واضحة');
+      expect(none).toEqual(jasmine.objectContaining({
+        requestSubmittedAtUtc: null, renewalDocType: null, renewalCurrentExpiresOn: null, returnReason: null, newVehicle: null,
+      }));
+    });
+
     it('reads the detail: Core, registration and decisions', () => {
       const d = toDriverDetail({
         core: { fullName: 'محمد', isVerified: true },

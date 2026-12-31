@@ -98,6 +98,9 @@ export class AdminNotificationsStore {
   readonly loading = signal(false);
   readonly loadingMore = signal(false);
   readonly markingAll = signal(false);
+  /** BUG-5327: ids with a DELETE in flight, so a second click on the same item sends nothing. */
+  private readonly deletingIdsSig = signal<ReadonlySet<string>>(new Set());
+  readonly deletingIds = this.deletingIdsSig.asReadonly();
   readonly listError = signal(false);
   readonly loadMoreError = signal(false);
   readonly forbidden = signal(false);
@@ -399,22 +402,36 @@ export class AdminNotificationsStore {
 
   /** Resolves false only on a real failure; a 404 means it's already gone, so it's dropped locally too. */
   async delete(id: string): Promise<boolean> {
+    // BUG-5327: one DELETE per item at a time; a repeat click while it runs is ignored (no request, no toast).
+    if (this.deletingIdsSig().has(id)) return true;
+    this.deletingIdsSig.update(set => new Set(set).add(id));
     try {
-      await firstValueFrom(this.api.delete(id));
-    } catch (err) {
-      if (!(err instanceof HttpErrorResponse && err.status === 404)) return false;
+      try {
+        await firstValueFrom(this.api.delete(id));
+      } catch (err) {
+        if (!(err instanceof HttpErrorResponse && err.status === 404)) return false;
+      }
+      // Gone on the server either way (a 404 too), so both totals drop. The "all" feed holds
+      // every type, so it always counts; a category feed only when the item was in it or is of its types.
+      const item = this.items().find(n => n.id === id);
+      const inCategoryList = this.categoryItems().some(n => n.id === id);
+      // BUG-5327: already dropped locally (an earlier delete of the same id) → the totals were
+      // lowered then; lowering them again would hide "show older" one item too early.
+      if (!item && !inCategoryList) return true;
+      const inCategory = inCategoryList || (!!item && !!this.categoryTypes?.includes(item.type));
+      this.items.update(list => list.filter(n => n.id !== id));
+      this.categoryItems.update(list => list.filter(n => n.id !== id));
+      this.totalCount.update(c => Math.max(0, c - 1));
+      if (inCategory) this.categoryTotalCount.update(c => Math.max(0, c - 1));
+      this.refreshUnreadCount();
+      return true;
+    } finally {
+      this.deletingIdsSig.update(set => {
+        const next = new Set(set);
+        next.delete(id);
+        return next;
+      });
     }
-    // Gone on the server either way (a 404 too), so both totals drop. The "all" feed holds
-    // every type, so it always counts; a category feed only when the item was in it or is of its types.
-    const item = this.items().find(n => n.id === id);
-    const inCategory =
-      this.categoryItems().some(n => n.id === id) || (!!item && !!this.categoryTypes?.includes(item.type));
-    this.items.update(list => list.filter(n => n.id !== id));
-    this.categoryItems.update(list => list.filter(n => n.id !== id));
-    this.totalCount.update(c => Math.max(0, c - 1));
-    if (inCategory) this.categoryTotalCount.update(c => Math.max(0, c - 1));
-    this.refreshUnreadCount();
-    return true;
   }
 
   private receive(event: AdminNotificationRealtimeEvent): void {
@@ -656,6 +673,7 @@ export class AdminNotificationsStore {
     this.loading.set(false);
     this.loadingMore.set(false);
     this.markingAll.set(false);
+    this.deletingIdsSig.set(new Set());
     this.listError.set(false);
     this.loadMoreError.set(false);
     this.forbidden.set(false);
